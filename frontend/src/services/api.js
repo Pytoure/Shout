@@ -5,7 +5,7 @@ import { toast } from "react-toastify";
 // On récupère l'URL du backend depuis l'env, sinon on met l'IP par défaut
 const API_URL = process.env.REACT_APP_API_URL
   ? process.env.REACT_APP_API_URL.replace(/\/$/, "") // Supprime le slash final si présent
-  : "http://192.168.144.108:5000"; // ⚠️ Mets ici ton IP locale + port
+  : "https://shout-backend.onrender.com"; // ⚠️ Mets ici ton IP locale + port
 
 const axiosInstance = axios.create({
   baseURL: API_URL,
