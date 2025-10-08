@@ -11,7 +11,7 @@ function initializeSocket(server) {
   ioInstance = new Server(server, {
     cors: {
       origin: [
-        process.env.FRONTEND_URL || "https://shout-frontend-3xlt.onrender.com.",
+        process.env.FRONTEND_URL || "https://shout-frontend-3xlt.onrender.com",
       ],
       methods: ["GET", "POST"],
       credentials: true,
