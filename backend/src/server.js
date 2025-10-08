@@ -33,7 +33,7 @@ app.use(morgan("dev"));
 
 // -------------------- CORS --------------------
 const allowedOrigins = [
-  process.env.FRONTEND_URL || "https://Pytoure.github.io/Shout",
+  process.env.FRONTEND_URL || "https://shout-frontend-3xlt.onrender.com.",
 ];
 
 app.use(
