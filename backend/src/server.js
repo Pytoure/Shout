@@ -34,6 +34,7 @@ app.use(morgan("dev"));
 // -------------------- CORS --------------------
 const allowedOrigins = [
   process.env.FRONTEND_URL || "https://shout-frontend-3xlt.onrender.com",
+  "http://localhost:3000",
 ];
 
 app.use(
