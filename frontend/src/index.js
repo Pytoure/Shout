@@ -12,4 +12,4 @@ root.render(
 );
 
 // ✅ Activer la PWA
-serviceWorkerRegistration.unregister();
+serviceWorkerRegistration.register();
