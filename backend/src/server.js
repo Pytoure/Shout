@@ -1,10 +1,10 @@
-// server.js
 const express = require("express");
 const dotenv = require("dotenv");
 const cors = require("cors");
 const helmet = require("helmet");
 const morgan = require("morgan");
 const http = require("http");
+const path = require("path");
 const connectDB = require("./config/db");
 
 // Routes
@@ -19,7 +19,7 @@ const { initializeSocket } = require("./socket");
 
 dotenv.config();
 
-// Connexion à MongoDB
+// -------------------- CONNEXION DB --------------------
 connectDB();
 
 const app = express();
@@ -33,7 +33,7 @@ app.use(morgan("dev"));
 
 // -------------------- CORS --------------------
 const allowedOrigins = [
-  process.env.FRONTEND_URL || "https://shout-frontend-3xlt.onrender.com.",
+  process.env.FRONTEND_URL || "https://shout-frontend-3xlt.onrender.com",
 ];
 
 app.use(
@@ -51,13 +51,24 @@ app.use(
   })
 );
 
-// -------------------- ROUTES --------------------
+// -------------------- ROUTES API --------------------
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/shouts", shoutRoutes);
 app.use("/api/posts", postRoutes);
 app.use("/api/confide", confideRoutes);
 
+// -------------------- FRONTEND BUILD (⚡ Correction Render) --------------------
+if (process.env.NODE_ENV === "production") {
+  const buildPath = path.join(__dirname, "../frontend/build");
+  app.use(express.static(buildPath));
+
+  app.get("*", (req, res) => {
+    res.sendFile(path.join(buildPath, "index.html"));
+  });
+}
+
+// -------------------- TEST ROUTE --------------------
 app.get("/", (req, res) => res.send("🚀 API Shout fonctionne avec Socket.IO !"));
 
 // -------------------- ERREURS --------------------
@@ -67,8 +78,8 @@ app.use((err, req, res, next) => {
   res.status(500).json({ message: "Erreur serveur", error: err.message });
 });
 
-// -------------------- INITIALISATION SOCKET --------------------
-const io = initializeSocket(server); // ⚡ On initialise Socket.IO ici
+// -------------------- SOCKET.IO --------------------
+const io = initializeSocket(server);
 
 // -------------------- LANCEMENT SERVEUR --------------------
 const PORT = process.env.PORT || 5000;
