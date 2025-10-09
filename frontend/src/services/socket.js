@@ -1,7 +1,7 @@
 // frontend/src/services/socket.js
 import { io } from "socket.io-client";
 
-const SERVER_URL = process.env.REACT_APP_SOCKET_URL || (process.env.REACT_APP_API_URL ? process.env.REACT_APP_API_URL.replace(/\/$/, "") : "http://localhost:5000");
+const SERVER_URL = process.env.REACT_APP_SOCKET_URL || (process.env.REACT_APP_API_URL ? process.env.REACT_APP_API_URL.replace(/\/$/, "") : "https://shout-backend.onrender.com");
 
 const socket = io(SERVER_URL, {
   autoConnect: false,

@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const API_URL = "http:// http://192.168.67.108:3000 :5000/api/confide";
+const API_URL = "https://shout-backend.onrender.com/api/confide";
 
 export const fetchMessages = async (token, pairId) => {
   const res = await axios.get(`${API_URL}/${pairId}`, {
