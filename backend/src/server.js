@@ -52,6 +52,13 @@ app.use(
   })
 );
 
+app.options("*",cors({
+  origin: allowedOrigins,
+  methods:
+  ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+  credentials: true,
+}))
+
 // -------------------- ROUTES API --------------------
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
