@@ -1,4 +1,3 @@
-// src/App.js
 import React from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
@@ -34,7 +33,7 @@ function App() {
           <Route path="/post/:id" element={<PostDetail />} />
           <Route path="/shout/:id" element={<ShoutDetail />} />
 
-          {/* Page principale après connexion */}
+          {/* Pages protégées */}
           <Route
             path="/landing"
             element={
@@ -43,8 +42,6 @@ function App() {
               </ProtectedRoute>
             }
           />
-
-          {/* Pages protégées */}
           <Route
             path="/profile"
             element={
@@ -109,8 +106,6 @@ function App() {
               </ProtectedRoute>
             }
           />
-
-          {/* Nouvelle page des demandes de pair */}
           <Route
             path="/demandespair"
             element={

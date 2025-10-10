@@ -5,30 +5,32 @@ const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
-    const storedUser = localStorage.getItem("user");
-    return storedUser ? JSON.parse(storedUser) : null;
+    try {
+      const storedUser = localStorage.getItem("user");
+      return storedUser ? JSON.parse(storedUser) : null;
+    } catch {
+      return null;
+    }
   });
 
   const [token, setToken] = useState(() => localStorage.getItem("token") || null);
   const [loading, setLoading] = useState(true);
 
-  // --- ✅ Vérifie le token et recharge le profil au démarrage ---
+  // 🔁 Vérifie le token au démarrage
   useEffect(() => {
     const initAuth = async () => {
       if (token) {
         try {
           const data = await getProfile(token);
-
           if (data) {
             setUser(data);
           } else {
-            console.warn("⚠ Aucun profil renvoyé par l'API, token probablement expiré.");
-            setUser(null);
+            console.warn("⚠️ Token expiré ou profil introuvable");
+            logout();
           }
         } catch (err) {
-          console.warn("⚠ Impossible de récupérer le profil :", err.message);
-          // On ne fait PAS logout ici pour éviter la redirection forcée
-          setUser(null);
+          console.warn("⚠️ Erreur profil :", err.message);
+          logout();
         }
       }
       setLoading(false);
@@ -36,7 +38,7 @@ export const AuthProvider = ({ children }) => {
     initAuth();
   }, [token]);
 
-  // --- ✅ Connexion réussie ---
+  // ✅ Login réussi
   const login = (userData, tokenData) => {
     setUser(userData);
     setToken(tokenData);
@@ -44,7 +46,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem("token", tokenData);
   };
 
-  // --- ✅ Déconnexion manuelle ---
+  // ✅ Logout manuel ou automatique
   const logout = () => {
     setUser(null);
     setToken(null);
@@ -52,7 +54,6 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem("token");
   };
 
-  // --- ✅ Chargement pendant la vérification du token ---
   if (loading) return <div className="text-center mt-10">Chargement...</div>;
 
   return (
@@ -62,5 +63,4 @@ export const AuthProvider = ({ children }) => {
   );
 };
 
-// --- ✅ Hook personnalisé pour utiliser l'auth ---
 export const useAuth = () => useContext(AuthContext);

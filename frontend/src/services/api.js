@@ -1,20 +1,19 @@
 import axios from "axios";
 import { toast } from "react-toastify";
 
-// -------------------- CONFIGURATION AXIOS --------------------
-// On récupère l'URL du backend depuis l'env, sinon on met l'IP par défaut
+// --- Configuration de base ---
 const API_URL = process.env.REACT_APP_API_URL
-  ? process.env.REACT_APP_API_URL.replace(/\/$/, "") // Supprime le slash final si présent
-  : "https://shout-backend.onrender.com"; // ⚠️ Mets ici ton IP locale + port
+  ? process.env.REACT_APP_API_URL.replace(/\/$/, "")
+  : "https://shout-backend.onrender.com";
 
 const axiosInstance = axios.create({
   baseURL: API_URL,
   timeout: 15000,
   headers: { "Content-Type": "application/json" },
-  withCredentials: false, // Mettre false si tu n'utilises pas de cookies
+  withCredentials: false,
 });
 
-// -------------------- UTILITAIRES --------------------
+// --- Gestion d'erreurs ---
 const handleError = (error, context = "") => {
   if (!error.response) {
     console.error(`[${context}] Erreur réseau :`, error);
@@ -23,15 +22,13 @@ const handleError = (error, context = "") => {
   }
   console.error(`[${context}] Erreur API :`, error.response.data);
   toast.error(`Erreur API (${context})`);
-  throw new Error(error.response.data?.message || `Erreur inconnue dans ${context}`);
+  throw new Error(error.response.data?.message || `Erreur dans ${context}`);
 };
 
-// -------------------- UTILISATEUR --------------------
+// --- AUTH ---
 export const registerUser = async (data) => {
-  console.log("[DEBUG] Tentative d'inscription avec :", data);
   try {
     const response = await axiosInstance.post("/auth/register", data);
-    console.log("[DEBUG] Inscription réussie :", response.data);
     return response.data;
   } catch (error) {
     handleError(error, "registerUser");
@@ -39,10 +36,8 @@ export const registerUser = async (data) => {
 };
 
 export const loginUser = async (data) => {
-  console.log("[DEBUG] Tentative de login avec :", data);
   try {
     const response = await axiosInstance.post("/auth/login", data);
-    console.log("[DEBUG] Login réussi :", response.data);
     return response.data;
   } catch (error) {
     handleError(error, "loginUser");
@@ -50,12 +45,10 @@ export const loginUser = async (data) => {
 };
 
 export const getProfile = async (token) => {
-  console.log("[DEBUG] Récupération profil avec token :", token);
   try {
     const response = await axiosInstance.get("/users/profile", {
       headers: { Authorization: `Bearer ${token}` },
     });
-    console.log("[DEBUG] Profil récupéré :", response.data);
     return response.data;
   } catch (error) {
     handleError(error, "getProfile");
