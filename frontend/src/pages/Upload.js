@@ -20,7 +20,6 @@ const Upload = () => {
   const [caption, setCaption] = useState("");
   const [uploadProgress, setUploadProgress] = useState({}); // {fileName: %}
 
-  // Nettoyage des URLs objets
   useEffect(() => {
     return () => {
       selectedFiles.forEach((f) => f.url && URL.revokeObjectURL(f.url));
@@ -57,6 +56,7 @@ const Upload = () => {
     const toRemove = selectedFiles[index];
     if (toRemove?.url) URL.revokeObjectURL(toRemove.url);
     setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
+    if (currentIndex >= selectedFiles.length - 1) setCurrentIndex(selectedFiles.length - 2 >= 0 ? selectedFiles.length - 2 : 0);
   };
 
   const addTag = () => {
@@ -88,12 +88,15 @@ const Upload = () => {
     setUploadProgress({});
 
     const token = localStorage.getItem("token");
+    if (!token) {
+      setError("Vous devez être connecté pour publier");
+      setPublishing(false);
+      return;
+    }
 
     try {
       const uploadPromises = selectedFiles.map(async (item) => {
         let fileToSend = item.file;
-
-        // Forcer .mp4 pour les vidéos non mp4
         if (item.type === "video" && !item.file.type.includes("mp4")) {
           fileToSend = new File([item.file], item.file.name.split(".")[0] + ".mp4", { type: "video/mp4" });
         }
@@ -102,7 +105,8 @@ const Upload = () => {
         const emotions = tags.filter((t) => t.startsWith("@")).map((t) => t.trim());
 
         try {
-          await createPost(token, fileToSend, { hashtags, emotions, caption: caption.trim() });
+          const result = await createPost(token, fileToSend, { hashtags, emotions, caption: caption.trim() });
+          if (!result || !result._id) throw new Error("Post non créé");
           setUploadProgress((prev) => ({ ...prev, [item.name]: 100 }));
         } catch (err) {
           console.warn("Échec upload :", item.file.name, err);
@@ -112,7 +116,6 @@ const Upload = () => {
 
       await Promise.allSettled(uploadPromises);
 
-      // Nettoyage après publication
       selectedFiles.forEach((s) => s.url && URL.revokeObjectURL(s.url));
       setSelectedFiles([]);
       setTags([]);
@@ -175,7 +178,6 @@ const Upload = () => {
 
           {error && <p className="text-red-500 mb-2">{error}</p>}
 
-          {/* Barre de progression miniature */}
           {selectedFiles.map((f) => (
             <div key={f.name} className="mb-1 flex items-center gap-2">
               <span className="flex-1">{f.name}</span>
