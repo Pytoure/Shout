@@ -1,3 +1,4 @@
+// src/context/AuthContext.js
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { getProfile } from "../services/api";
 
@@ -6,8 +7,8 @@ const AuthContext = createContext();
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
     try {
-      const storedUser = localStorage.getItem("user");
-      return storedUser ? JSON.parse(storedUser) : null;
+      const saved = localStorage.getItem("user");
+      return saved ? JSON.parse(saved) : null;
     } catch {
       return null;
     }
@@ -16,29 +17,32 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(() => localStorage.getItem("token") || null);
   const [loading, setLoading] = useState(true);
 
-  // 🔁 Vérifie le token au démarrage
+  // 🔁 Vérifie et restaure la session au démarrage
   useEffect(() => {
-    const initAuth = async () => {
-      if (token) {
-        try {
-          const data = await getProfile(token);
-          if (data) {
-            setUser(data);
-          } else {
-            console.warn("⚠️ Token expiré ou profil introuvable");
-            logout();
-          }
-        } catch (err) {
-          console.warn("⚠️ Erreur profil :", err.message);
+    const restoreSession = async () => {
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const data = await getProfile(token);
+        if (data) {
+          setUser(data);
+        } else {
+          console.warn("⚠️ Token invalide ou expiré");
           logout();
         }
+      } catch (err) {
+        console.warn("⚠️ Erreur profil :", err.message);
+        logout();
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     };
-    initAuth();
-  }, [token]);
+    restoreSession();
+  }, []); // ✅ pas de dépendance sur [token] pour éviter les recharges inutiles
 
-  // ✅ Login réussi
+  // ✅ Login (sauvegarde complète)
   const login = (userData, tokenData) => {
     setUser(userData);
     setToken(tokenData);
@@ -46,7 +50,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem("token", tokenData);
   };
 
-  // ✅ Logout manuel ou automatique
+  // ✅ Logout (suppression complète)
   const logout = () => {
     setUser(null);
     setToken(null);
@@ -54,7 +58,9 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem("token");
   };
 
-  if (loading) return <div className="text-center mt-10">Chargement...</div>;
+  if (loading) {
+    return <div className="text-center mt-10">Chargement...</div>;
+  }
 
   return (
     <AuthContext.Provider value={{ user, token, login, logout }}>
