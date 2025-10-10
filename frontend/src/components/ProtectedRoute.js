@@ -1,17 +1,16 @@
-// src/components/ProtectedRoute.js
 import React from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 const ProtectedRoute = ({ children }) => {
-  const { user } = useAuth(); // ✅ on utilise le hook fourni
+  const { user, loading } = useAuth();
 
-  // Si l'utilisateur n'est pas connecté, on le redirige vers /login
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
+  // Affiche un chargement pendant la récupération du profil
+  if (loading) return <div className="text-center mt-10">Chargement...</div>;
 
-  // Si l'utilisateur est connecté, on l'autorise à accéder à la page
+  // Redirige vers login si pas connecté
+  if (!user) return <Navigate to="/login" replace />;
+
   return children;
 };
 

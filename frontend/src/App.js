@@ -34,86 +34,28 @@ function App() {
           <Route path="/shout/:id" element={<ShoutDetail />} />
 
           {/* Pages protégées */}
-          <Route
-            path="/landing"
-            element={
-              <ProtectedRoute>
-                <Landing />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/profile"
-            element={
-              <ProtectedRoute>
-                <Profile />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/createshout"
-            element={
-              <ProtectedRoute>
-                <CreateShout />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/videos"
-            element={
-              <ProtectedRoute>
-                <Videos />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/meconfier"
-            element={
-              <ProtectedRoute>
-                <MeConfier />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/chatconfie"
-            element={
-              <ProtectedRoute>
-                <ChatConfie />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/upload"
-            element={
-              <ProtectedRoute>
-                <Upload />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/gem"
-            element={
-              <ProtectedRoute>
-                <GEM />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/edit-profile"
-            element={
-              <ProtectedRoute>
-                <EditProfile />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/demandespair"
-            element={
-              <ProtectedRoute>
-                <DemandesPair />
-              </ProtectedRoute>
-            }
-          />
+          {[
+            { path: "/landing", Component: Landing },
+            { path: "/profile", Component: Profile },
+            { path: "/createshout", Component: CreateShout },
+            { path: "/videos", Component: Videos },
+            { path: "/meconfier", Component: MeConfier },
+            { path: "/chatconfie", Component: ChatConfie },
+            { path: "/upload", Component: Upload },
+            { path: "/gem", Component: GEM },
+            { path: "/edit-profile", Component: EditProfile },
+            { path: "/demandespair", Component: DemandesPair },
+          ].map(({ path, Component }) => (
+            <Route
+              key={path}
+              path={path}
+              element={
+                <ProtectedRoute>
+                  <Component />
+                </ProtectedRoute>
+              }
+            />
+          ))}
         </Routes>
       </Router>
     </AuthProvider>

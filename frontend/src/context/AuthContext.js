@@ -1,4 +1,3 @@
-// src/context/AuthContext.js
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { getProfile } from "../services/api";
 
@@ -23,25 +22,21 @@ export const AuthProvider = ({ children }) => {
       if (token) {
         try {
           const data = await getProfile(token);
-
           if (data) {
             setUser(data);
           } else {
             console.warn("⚠️ Token expiré ou profil introuvable");
-            // On garde le token et user null, mais pas de logout forcé
+            // On ne logout pas pour éviter un flash de déconnexion
           }
         } catch (err) {
           console.warn("⚠️ Impossible de récupérer le profil :", err.message);
-          // ⚠️ On ne logout pas pour éviter de perdre la session temporairement
         }
       }
       setLoading(false);
     };
-
     initAuth();
   }, [token]);
 
-  // ✅ Connexion
   const login = (userData, tokenData) => {
     setUser(userData);
     setToken(tokenData);
@@ -49,7 +44,6 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem("token", tokenData);
   };
 
-  // ✅ Déconnexion
   const logout = () => {
     setUser(null);
     setToken(null);
@@ -57,15 +51,13 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem("token");
   };
 
-  // 🔄 Gestion chargement initial
   if (loading) return <div className="text-center mt-10">Chargement...</div>;
 
   return (
-    <AuthContext.Provider value={{ user, token, login, logout }}>
+    <AuthContext.Provider value={{ user, token, login, logout, loading }}>
       {children}
     </AuthContext.Provider>
   );
 };
 
-// ✅ Hook personnalisé pour utiliser l’auth
 export const useAuth = () => useContext(AuthContext);
