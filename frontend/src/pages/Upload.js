@@ -1,5 +1,5 @@
 // src/pages/Upload.js
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useEffect } from "react";
 import { AiOutlineCamera, AiOutlineClose } from "react-icons/ai";
 import { createPost } from "../services/api";
 
@@ -18,6 +18,14 @@ const Upload = () => {
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
   const [caption, setCaption] = useState("");
+  const [uploadProgress, setUploadProgress] = useState({}); // {fileName: %}
+
+  // Nettoyage des URLs objets
+  useEffect(() => {
+    return () => {
+      selectedFiles.forEach((f) => f.url && URL.revokeObjectURL(f.url));
+    };
+  }, [selectedFiles]);
 
   const openGallery = () => fileInputRef.current?.click();
   const openCamera = () => cameraInputRef.current?.click();
@@ -27,7 +35,7 @@ const Upload = () => {
     const filtered = files.filter((file) => {
       const sizeMB = file.size / (1024 * 1024);
       if (sizeMB > MAX_FILE_SIZE_MB) {
-        alert(`${file.name} est trop volumineux (${Math.round(sizeMB)} Mo). Max ${MAX_FILE_SIZE_MB} Mo.`);
+        setError(`${file.name} trop volumineux (${Math.round(sizeMB)} Mo). Max ${MAX_FILE_SIZE_MB} Mo.`);
         return false;
       }
       return true;
@@ -37,10 +45,12 @@ const Upload = () => {
       file,
       url: URL.createObjectURL(file),
       type: file.type.startsWith("video") ? "video" : "image",
+      name: file.name,
     }));
 
     setSelectedFiles((prev) => [...prev, ...mapped]);
-    if (e.target) e.target.value = "";
+    e.target.value = "";
+    setError("");
   };
 
   const removeMedia = (index) => {
@@ -66,43 +76,43 @@ const Upload = () => {
   };
 
   const removeTag = (idx) => setTags((prev) => prev.filter((_, i) => i !== idx));
-  const nextMedia = () => currentIndex < selectedFiles.length - 1 && setCurrentIndex((c) => c + 1);
-  const prevMedia = () => currentIndex > 0 && setCurrentIndex((c) => c - 1);
+  const changeMedia = (direction) => {
+    if (direction === "next" && currentIndex < selectedFiles.length - 1) setCurrentIndex((c) => c + 1);
+    if (direction === "prev" && currentIndex > 0) setCurrentIndex((c) => c - 1);
+  };
 
   const publishAll = async () => {
     if (selectedFiles.length === 0) return;
     setPublishing(true);
     setError("");
+    setUploadProgress({});
+
     const token = localStorage.getItem("token");
 
     try {
-      for (let i = 0; i < selectedFiles.length; i++) {
-        const item = selectedFiles[i];
+      const uploadPromises = selectedFiles.map(async (item) => {
         let fileToSend = item.file;
 
-        // Forcer .mp4 pour les vidéos
+        // Forcer .mp4 pour les vidéos non mp4
         if (item.type === "video" && !item.file.type.includes("mp4")) {
           fileToSend = new File([item.file], item.file.name.split(".")[0] + ".mp4", { type: "video/mp4" });
         }
 
-        // Séparer correctement hashtags et émotions
-        const hashtags = tags
-          .filter((t) => t.startsWith("#"))
-          .map((t) => t.trim());
-        const emotions = tags
-          .filter((t) => t.startsWith("@"))
-          .map((t) => t.trim());
+        const hashtags = tags.filter((t) => t.startsWith("#")).map((t) => t.trim());
+        const emotions = tags.filter((t) => t.startsWith("@")).map((t) => t.trim());
 
-        await createPost(token, fileToSend, {
-          hashtags,
-          emotions,
-          caption: caption.trim(),
-        }).catch((err) => {
-          console.warn("Upload partiel ignoré :", item.file.name, err);
-        });
-      }
+        try {
+          await createPost(token, fileToSend, { hashtags, emotions, caption: caption.trim() });
+          setUploadProgress((prev) => ({ ...prev, [item.name]: 100 }));
+        } catch (err) {
+          console.warn("Échec upload :", item.file.name, err);
+          setUploadProgress((prev) => ({ ...prev, [item.name]: -1 }));
+        }
+      });
 
-      // Nettoyage
+      await Promise.allSettled(uploadPromises);
+
+      // Nettoyage après publication
       selectedFiles.forEach((s) => s.url && URL.revokeObjectURL(s.url));
       setSelectedFiles([]);
       setTags([]);
@@ -114,11 +124,13 @@ const Upload = () => {
       alert("✅ Publication terminée !");
     } catch (err) {
       console.error("Erreur inattendue :", err);
+      setError("Erreur serveur inattendue");
     } finally {
       setPublishing(false);
     }
   };
 
+  // ------------------ MODE PREVIEW ------------------
   if (previewMode && selectedFiles.length > 0) {
     const item = selectedFiles[currentIndex];
     return (
@@ -155,18 +167,32 @@ const Upload = () => {
 
           <div className="flex flex-wrap gap-2 mb-4">
             {tags.map((t, i) => (
-              <span key={i} className="px-2 py-1 bg-gray-200 rounded flex items-center gap-1">
-                {t}
-                <button onClick={() => removeTag(i)} className="text-sm">✕</button>
+              <span key={i} className={`px-2 py-1 rounded flex items-center gap-1 ${t.startsWith("#") ? "bg-blue-200" : "bg-pink-200"}`}>
+                {t} <button onClick={() => removeTag(i)} className="text-sm">✕</button>
               </span>
             ))}
           </div>
 
           {error && <p className="text-red-500 mb-2">{error}</p>}
 
+          {/* Barre de progression miniature */}
+          {selectedFiles.map((f) => (
+            <div key={f.name} className="mb-1 flex items-center gap-2">
+              <span className="flex-1">{f.name}</span>
+              <div className="flex-1 bg-gray-200 h-2 rounded overflow-hidden">
+                <div
+                  className={`h-full ${uploadProgress[f.name] === 100 ? "bg-green-500" : uploadProgress[f.name] === -1 ? "bg-red-500" : "bg-blue-500"}`}
+                  style={{ width: `${Math.max(0, uploadProgress[f.name] || 0)}%` }}
+                />
+              </div>
+              {uploadProgress[f.name] === 100 && <span> ✅</span>}
+              {uploadProgress[f.name] === -1 && <span> ❌</span>}
+            </div>
+          ))}
+
           <div className="flex gap-2">
-            <button onClick={prevMedia} disabled={currentIndex === 0} className="flex-1 py-2 bg-gray-200 rounded disabled:opacity-50">←</button>
-            <button onClick={nextMedia} disabled={currentIndex === selectedFiles.length - 1} className="flex-1 py-2 bg-gray-200 rounded disabled:opacity-50">→</button>
+            <button onClick={() => changeMedia("prev")} disabled={currentIndex === 0} className="flex-1 py-2 bg-gray-200 rounded disabled:opacity-50">←</button>
+            <button onClick={() => changeMedia("next")} disabled={currentIndex === selectedFiles.length - 1} className="flex-1 py-2 bg-gray-200 rounded disabled:opacity-50">→</button>
           </div>
 
           <button
@@ -181,12 +207,13 @@ const Upload = () => {
     );
   }
 
+  // ------------------ MODE SELECTION ------------------
   return (
     <div className="min-h-screen bg-gray-50 p-4">
       <h2 className="text-xl font-bold mb-4 text-center">Nouvelle publication</h2>
 
-      <input ref={fileInputRef} type="file" accept="image/,video/" multiple style={{ display: "none" }} onChange={handleFilesSelected} />
-      <input ref={cameraInputRef} type="file" accept="image/,video/" capture="environment" style={{ display: "none" }} onChange={handleFilesSelected} />
+      <input ref={fileInputRef} type="file" accept="image/*,video/*" multiple style={{ display: "none" }} onChange={handleFilesSelected} />
+      <input ref={cameraInputRef} type="file" accept="image/*,video/*" capture="environment" style={{ display: "none" }} onChange={handleFilesSelected} />
 
       <div className="grid grid-cols-3 gap-2 mb-4">
         <div onClick={openCamera} className="aspect-square flex items-center justify-center bg-gray-200 rounded-lg cursor-pointer hover:bg-gray-300 transition">
@@ -194,13 +221,13 @@ const Upload = () => {
         </div>
 
         {selectedFiles.map((fileObj, idx) => (
-          <div key={idx} className="relative aspect-square rounded-lg overflow-hidden">
+          <div key={idx} className="relative aspect-square rounded-lg overflow-hidden cursor-pointer" onClick={() => { setCurrentIndex(idx); setPreviewMode(true); }}>
             {fileObj.type === "image" ? (
               <img src={fileObj.url} alt={`sel-${idx}`} className="w-full h-full object-cover" />
             ) : (
-              <video src={fileObj.url} controls className="w-full h-full object-cover" />
+              <video src={fileObj.url} className="w-full h-full object-cover" />
             )}
-            <button onClick={() => removeMedia(idx)} className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-1">
+            <button onClick={(e) => { e.stopPropagation(); removeMedia(idx); }} className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-1">
               <AiOutlineClose />
             </button>
           </div>
@@ -218,6 +245,8 @@ const Upload = () => {
       >
         Suivant
       </button>
+
+      {error && <p className="text-red-500 mt-2">{error}</p>}
     </div>
   );
 };

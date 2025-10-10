@@ -16,6 +16,7 @@ const Videos = () => {
   const [showSearchBar, setShowSearchBar] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [filteredPosts, setFilteredPosts] = useState([]);
+  const [previewIndex, setPreviewIndex] = useState(null);
 
   // Charger les posts
   useEffect(() => {
@@ -40,7 +41,7 @@ const Videos = () => {
           if (index === -1) return;
           const video = entry.target;
           if (entry.isIntersecting) {
-            video.play().catch(() => {}); // Ignore l'erreur si interrompu
+            video.play().catch(() => {});
             setPausedVideos((prev) => ({ ...prev, [index]: false }));
           } else {
             video.pause();
@@ -107,6 +108,99 @@ const Videos = () => {
     setShowSearchBar(false);
   };
 
+  // Mode preview des posts
+  if (previewIndex !== null) {
+    const post = filteredPosts[previewIndex];
+    const isPaused = pausedVideos[previewIndex] || false;
+    const isMuted = mutedVideos[previewIndex] !== undefined ? mutedVideos[previewIndex] : false;
+    const isExpanded = expandedCaptions[post._id] || false;
+
+    return (
+      <div className="min-h-screen bg-black p-4 flex flex-col items-center">
+        <header className="w-full flex justify-between mb-4">
+          <button
+            onClick={() => setPreviewIndex(null)}
+            className="text-white text-lg"
+          >
+            ← Retour
+          </button>
+        </header>
+
+        <div className="w-full max-w-md flex flex-col items-center">
+          {post.mediaType === "video" ? (
+            <video
+              ref={(el) => (videoRefs.current[previewIndex] = el)}
+              src={post.mediaUrl}
+              loop
+              muted={isMuted}
+              playsInline
+              controls
+              autoPlay
+              className="max-h-[60vh] w-full object-contain rounded-lg"
+            />
+          ) : (
+            <img
+              src={post.mediaUrl}
+              alt="preview"
+              className="max-h-[60vh] w-full object-contain rounded-lg"
+            />
+          )}
+
+          <div className="mt-4 w-full">
+            <p className="text-white mb-2">
+              {isExpanded
+                ? post.caption
+                : post.caption?.length > 100
+                ? `${post.caption.slice(0, 100)}...`
+                : post.caption}{" "}
+              {post.caption?.length > 100 && (
+                <span
+                  className="text-blue-400 cursor-pointer"
+                  onClick={() => toggleCaption(post._id)}
+                >
+                  {isExpanded ? " Réduire" : " Lire la suite"}
+                </span>
+              )}
+            </p>
+
+            {/* Tags & emotions */}
+            <div className="flex flex-wrap gap-2 mb-2">
+              {post.hashtags?.map((h, i) => (
+                <span key={`h-${i}`} className="px-2 py-1 bg-blue-200 rounded text-sm">
+                  #{h}
+                </span>
+              ))}
+              {post.emotions?.map((e, i) => (
+                <span key={`e-${i}`} className="px-2 py-1 bg-pink-200 rounded text-sm">
+                  @{e}
+                </span>
+              ))}
+            </div>
+
+            {/* Son et pause */}
+            {post.mediaType === "video" && (
+              <div className="flex gap-2 mt-2">
+                <button
+                  className="px-3 py-1 bg-black/40 text-white rounded"
+                  onClick={() => toggleMute(previewIndex)}
+                >
+                  {isMuted ? <BsVolumeMute /> : <BsVolumeUp />}
+                </button>
+                <button
+                  className="px-3 py-1 bg-black/40 text-white rounded"
+                  onClick={() => handleVideoClick(previewIndex)}
+                >
+                  {isPaused ? "▶️" : "⏸️"}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Mode scroll normal
   return (
     <div className="flex flex-col h-screen bg-black">
       {/* Barre de recherche */}
@@ -128,16 +222,10 @@ const Videos = () => {
               onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSearch()}
             />
-            <button
-              onClick={handleSearch}
-              className="text-black px-2 font-semibold"
-            >
+            <button onClick={handleSearch} className="text-black px-2 font-semibold">
               OK
             </button>
-            <button
-              onClick={resetSearch}
-              className="text-black px-2 text-xl"
-            >
+            <button onClick={resetSearch} className="text-black px-2 text-xl">
               <AiOutlineClose />
             </button>
           </div>
@@ -161,7 +249,10 @@ const Videos = () => {
                 key={post._id || index}
                 className="h-[calc(100vh-70px)] flex justify-center items-center snap-start relative"
               >
-                <div className="relative w-full h-full md:w-[600px] md:h-[90%] flex justify-center items-center">
+                <div
+                  className="relative w-full h-full md:w-[600px] md:h-[90%] flex justify-center items-center cursor-pointer"
+                  onClick={() => setPreviewIndex(index)}
+                >
                   {post.mediaType === "video" ? (
                     <video
                       ref={(el) => (videoRefs.current[index] = el)}
@@ -172,7 +263,6 @@ const Videos = () => {
                       controls={false}
                       autoPlay
                       className="w-full h-full object-cover"
-                      onClick={() => handleVideoClick(index)}
                     />
                   ) : (
                     <img
@@ -193,7 +283,7 @@ const Videos = () => {
                   {post.mediaType === "video" && (
                     <button
                       className="absolute bottom-28 right-4 text-white text-2xl bg-black/40 p-2 rounded-full"
-                      onClick={() => toggleMute(index)}
+                      onClick={(e) => { e.stopPropagation(); toggleMute(index); }}
                     >
                       {isMuted ? <BsVolumeMute /> : <BsVolumeUp />}
                     </button>
@@ -218,31 +308,29 @@ const Videos = () => {
                         ? post.caption
                         : post.caption?.length > 100
                         ? `${post.caption.slice(0, 100)}...`
-                        : post.caption
-                      }{" "}
+                        : post.caption}{" "}
                       {post.caption?.length > 100 && (
                         <span
                           className="text-blue-400 cursor-pointer"
-                          onClick={() => toggleCaption(post._id)}
+                          onClick={(e) => { e.stopPropagation(); toggleCaption(post._id); }}
                         >
                           {isExpanded ? " Réduire" : " Lire la suite"}
                         </span>
                       )}
                     </p>
 
-                    {/* Hashtags */}
-                    {post.hashtags?.length > 0 && (
-                      <p className="text-sm mt-1">
-                        {post.hashtags.map((h) => `#${h}`).join(" ")}
-                      </p>
-                    )}
-
-                    {/* Emotions */}
-                    {post.emotions?.length > 0 && (
-                      <p className="text-sm mt-1">
-                        {post.emotions.map((e) => `@${e}`).join(" ")}
-                      </p>
-                    )}
+                    <div className="flex flex-wrap gap-2 mt-1">
+                      {post.hashtags?.map((h, i) => (
+                        <span key={`h-${i}`} className="px-2 py-1 bg-blue-200 rounded text-xs">
+                          #{h}
+                        </span>
+                      ))}
+                      {post.emotions?.map((e, i) => (
+                        <span key={`e-${i}`} className="px-2 py-1 bg-pink-200 rounded text-xs">
+                          @{e}
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
