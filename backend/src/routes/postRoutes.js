@@ -1,17 +1,20 @@
 const express = require("express");
-const { createPost, getPosts, getUserPosts } = require("../controllers/postController");
+const router = express.Router();
 const { protect } = require("../middleware/authMiddleware");
 const upload = require("../middleware/upload");
+const {
+  createPost,
+  getPosts,
+  getUserPosts,
+} = require("../controllers/postController");
 
-const router = express.Router();
+// Créer un post (upload média)
+router.post("/", protect, upload.single("file"), createPost);
 
-// Créer un nouveau post (avec média)
-router.post("/posts", protect, upload.single("file"), createPost);
+// Récupérer tous les posts (avec infos utilisateur)
+router.get("/", getPosts);
 
-// Récupérer tous les posts (pour le feed)
-router.get("/posts", protect, getPosts);
-
-// Récupérer les posts d’un utilisateur spécifique
-router.get("/posts/user/:userId", protect, getUserPosts);
+// Récupérer posts d’un utilisateur (avec infos utilisateur)
+router.get("/user/:userId", getUserPosts);
 
 module.exports = router;
