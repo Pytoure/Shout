@@ -5,21 +5,25 @@ import { createPost } from "../services/api";
 const MAX_FILE_SIZE_MB = 50;
 const MAX_TAGS = 10;
 
+const TAG_SUGGESTIONS = ["#Vacance", "#Real", "#Fun", "#Plage", "#Travel"];
+const EMOTION_SUGGESTIONS = ["@Joie", "@Tristesse", "@Amour", "@Colere", "@Excitation"];
+
 const Upload = () => {
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
 
   const [selectedFiles, setSelectedFiles] = useState([]);
-  const [tags, setTags] = useState([]);
+  const [tags, setTags] = useState([]); // {tag, emotion}
   const [tagInput, setTagInput] = useState("");
   const [currentIndex, setCurrentIndex] = useState(0);
   const [previewMode, setPreviewMode] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
   const [caption, setCaption] = useState("");
-  const [uploadProgress, setUploadProgress] = useState({}); // {fileName: %}
+  const [uploadProgress, setUploadProgress] = useState({});
+  const [suggestions, setSuggestions] = useState([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
 
-  // Nettoyage des URLs objets
   useEffect(() => {
     return () => {
       selectedFiles.forEach((f) => f.url && URL.revokeObjectURL(f.url));
@@ -58,18 +62,42 @@ const Upload = () => {
     setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const handleInputChange = (e) => {
+    const val = e.target.value;
+    setTagInput(val);
+
+    if (val.startsWith("#")) {
+      setSuggestions(TAG_SUGGESTIONS.filter((t) => t.toLowerCase().includes(val.toLowerCase())));
+      setShowSuggestions(true);
+    } else if (val.startsWith("@")) {
+      setSuggestions(EMOTION_SUGGESTIONS.filter((e) => e.toLowerCase().includes(val.toLowerCase())));
+      setShowSuggestions(true);
+    } else {
+      setShowSuggestions(false);
+    }
+  };
+
+  const selectSuggestion = (sug) => {
+    setTagInput(sug);
+    setShowSuggestions(false);
+  };
+
   const addTag = () => {
     const val = tagInput.trim();
     if (!val) return;
-    if (!val.startsWith("#") && !val.startsWith("@")) {
-      setError("Chaque tag doit commencer par # ou @");
+
+    const parts = val.split(" ");
+    if (parts.length !== 2 || !parts[0].startsWith("#") || !parts[1].startsWith("@")) {
+      setError("Chaque tag doit être sous la forme #tag @emotion");
       return;
     }
+
     if (tags.length >= MAX_TAGS) {
       setError(`Maximum ${MAX_TAGS} tags par publication`);
       return;
     }
-    setTags((prev) => [...prev, val]);
+
+    setTags((prev) => [...prev, { tag: parts[0], emotion: parts[1] }]);
     setTagInput("");
     setError("");
   };
@@ -96,14 +124,12 @@ const Upload = () => {
     try {
       const uploadPromises = selectedFiles.map(async (item) => {
         let fileToSend = item.file;
-
-        // Forcer .mp4 pour les vidéos non-MP4
         if (item.type === "video" && !item.file.type.includes("mp4")) {
           fileToSend = new File([item.file], item.file.name.split(".")[0] + ".mp4", { type: "video/mp4" });
         }
 
-        const hashtags = tags.filter((t) => t.startsWith("#")).map((t) => t.trim());
-        const emotions = tags.filter((t) => t.startsWith("@")).map((t) => t.trim());
+        const hashtags = tags.map((t) => t.tag);
+        const emotions = tags.map((t) => t.emotion);
 
         try {
           await createPost(token, fileToSend, { hashtags, emotions, caption: caption.trim() });
@@ -116,7 +142,6 @@ const Upload = () => {
 
       await Promise.allSettled(uploadPromises);
 
-      // Nettoyage après publication
       selectedFiles.forEach((s) => s.url && URL.revokeObjectURL(s.url));
       setSelectedFiles([]);
       setTags([]);
@@ -158,28 +183,47 @@ const Upload = () => {
             rows={3}
           />
 
-          <div className="flex gap-2 mb-2">
+          <div className="relative flex gap-2 mb-2">
             <input
               value={tagInput}
-              onChange={(e) => setTagInput(e.target.value)}
-              placeholder="#tag ou @emotion"
+              onChange={handleInputChange}
+              placeholder="#tag @emotion"
               className="px-2 py-1 border rounded flex-1"
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTag(); } }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addTag();
+                }
+              }}
             />
             <button onClick={addTag} className="px-3 py-1 bg-blue-600 text-white rounded">Ajouter</button>
+
+            {showSuggestions && (
+              <ul className="absolute top-full left-0 bg-white border w-full max-h-32 overflow-auto z-10 shadow-md">
+                {suggestions.map((s, i) => (
+                  <li
+                    key={i}
+                    onClick={() => selectSuggestion(s)}
+                    className="p-1 cursor-pointer hover:bg-gray-200"
+                  >
+                    {s}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-2 mb-4">
             {tags.map((t, i) => (
-              <span key={i} className={`px-2 py-1 rounded flex items-center gap-1 ${t.startsWith("#") ? "bg-blue-200" : "bg-pink-200"}`}>
-                {t} <button onClick={() => removeTag(i)} className="text-sm">✕</button>
+              <span key={i} className="px-2 py-1 rounded flex items-center gap-1 bg-gradient-to-r from-blue-200 to-pink-200">
+                {t.tag} {t.emotion}
+                <button onClick={() => removeTag(i)} className="text-sm">✕</button>
               </span>
             ))}
           </div>
 
           {error && <p className="text-red-500 mb-2">{error}</p>}
 
-          {/* Barre de progression miniature */}
           {selectedFiles.map((f) => (
             <div key={f.name} className="mb-1 flex items-center gap-2">
               <span className="flex-1">{f.name}</span>

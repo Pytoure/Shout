@@ -2,12 +2,33 @@ const mongoose = require("mongoose");
 
 const PostSchema = new mongoose.Schema(
   {
-    userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
-    caption: { type: String },
-    hashtags: { type: [String], default: [] },
-    emotions: { type: [String], default: [] },
-    mediaUrl: { type: String, required: true },
-    mediaType: { type: String, enum: ["image", "video"], required: true },
+    userId: { 
+      type: mongoose.Schema.Types.ObjectId, 
+      ref: "User", 
+      required: true 
+    },
+
+    caption: { 
+      type: String 
+    },
+
+    tags: [
+      {
+        tag: { type: String, required: true },
+        emotion: { type: String, required: true },
+      }
+    ],
+
+    mediaUrl: { 
+      type: String, 
+      required: true 
+    },
+
+    mediaType: { 
+      type: String, 
+      enum: ["image", "video"], 
+      required: true 
+    },
   },
   { timestamps: true }
 );
