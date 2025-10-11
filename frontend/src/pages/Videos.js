@@ -24,34 +24,49 @@ const Videos = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [reactionsCount, setReactionsCount] = useState({});
   const [followingUsers, setFollowingUsers] = useState({});
+  const [errorMsg, setErrorMsg] = useState(null);
 
   const videoRefs = useRef([]);
 
-  // Charger posts et initialiser réactions/follow
+  // Charger les posts
   useEffect(() => {
     const fetchPosts = async () => {
       try {
+        console.log("[DEBUG] Récupération shouts");
         const data = await getPosts(user?.token);
-        setPosts(data || []);
-        setFilteredPosts(data || []);
+
+        if (!Array.isArray(data)) {
+          console.error("Réponse inattendue du backend :", data);
+          setErrorMsg("Erreur lors du chargement des posts");
+          return;
+        }
+
+        setPosts(data);
+        setFilteredPosts(data);
 
         const initialReactions = {};
         const initialFollowing = {};
-        data?.forEach((p) => {
+        data.forEach((p) => {
           initialReactions[p._id] = p.reactions || {};
-          initialFollowing[p.user._id] = p.user.isFollowed || false;
+          if (p.user?._id) initialFollowing[p.user._id] = p.user.isFollowed || false;
         });
+
         setReactionsCount(initialReactions);
         setFollowingUsers(initialFollowing);
+        console.log("[DEBUG] Shouts récupérés :", data.length);
       } catch (err) {
-        console.error("Erreur chargement posts:", err);
+        console.warn("[getPosts] Erreur réseau :", err);
+        setErrorMsg("Impossible de se connecter au serveur.");
       }
     };
+
     if (user?.token) fetchPosts();
   }, [user]);
 
-  // Auto-play/pause au scroll
+  // Lecture/pause auto
   useEffect(() => {
+    if (!filteredPosts.length) return;
+
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -74,7 +89,6 @@ const Videos = () => {
     return () => observer.disconnect();
   }, [filteredPosts]);
 
-  // Pause/play au clic
   const handleVideoClick = (index) => {
     const video = videoRefs.current[index];
     if (!video) return;
@@ -87,7 +101,6 @@ const Videos = () => {
     }
   };
 
-  // Toggle mute
   const toggleMute = (index) => {
     const video = videoRefs.current[index];
     if (!video) return;
@@ -95,22 +108,21 @@ const Videos = () => {
     setMutedVideos((prev) => ({ ...prev, [index]: video.muted }));
   };
 
-  // Toggle caption
   const toggleCaption = (postId) => {
     setExpandedCaptions((prev) => ({ ...prev, [postId]: !prev[postId] }));
   };
 
-  // Search
+  // Recherche
   const handleSearch = () => {
-    if (!searchQuery.trim()) return;
-    const query = searchQuery.toLowerCase();
-    const filtered = posts.filter(
-      (p) =>
-        (p.caption && p.caption.toLowerCase().includes(query)) ||
-        (p.hashtags && p.hashtags.some((h) => h.toLowerCase().includes(query))) ||
-        (p.emotions && p.emotions.some((e) => e.toLowerCase().includes(query))) ||
-        (p.user?.username && p.user.username.toLowerCase().includes(query))
+    const query = searchQuery.toLowerCase().trim();
+    if (!query) return setFilteredPosts(posts);
+
+    const filtered = posts.filter((p) =>
+      [p.caption, ...(p.hashtags || []), ...(p.emotions || []), p.user?.username]
+        .filter(Boolean)
+        .some((field) => field.toLowerCase().includes(query))
     );
+
     setFilteredPosts(filtered);
   };
 
@@ -120,9 +132,8 @@ const Videos = () => {
     setShowSearchBar(false);
   };
 
-  // Réactions
-  const handleReaction = (postId, type) => {
-    // Mise à jour immédiate côté UI
+  // Réactions instantanées
+  const handleReaction = async (postId, type) => {
     setReactionsCount((prev) => ({
       ...prev,
       [postId]: {
@@ -131,29 +142,37 @@ const Videos = () => {
       },
     }));
 
-    // Appel API en arrière-plan
-    addReaction(user.token, postId, type).catch((err) => {
-      console.error("Erreur réaction API:", err);
-      // Optionnel : rollback si tu veux
-    });
+    try {
+      await addReaction(postId, type, user.token);
+    } catch (err) {
+      console.error("Erreur réaction:", err);
+    }
   };
 
-  // Follow / Unfollow
-  const toggleFollow = (userId) => {
-    // Mise à jour immédiate côté UI
+  // Follow instantané
+  const toggleFollow = async (userId) => {
     setFollowingUsers((prev) => ({ ...prev, [userId]: !prev[userId] }));
-
-    // Appel API en arrière-plan
-    const followPromise = followingUsers[userId]
-      ? unfollowUser(user.token, userId)
-      : followUser(user.token, userId);
-
-    followPromise.catch((err) => {
-      console.error("Erreur follow/unfollow API:", err);
-      // Optionnel : rollback
-      setFollowingUsers((prev) => ({ ...prev, [userId]: !prev[userId] }));
-    });
+    try {
+      if (followingUsers[userId]) await unfollowUser(userId, user.token);
+      else await followUser(userId, user.token);
+    } catch (err) {
+      console.error("Erreur follow/unfollow:", err);
+    }
   };
+
+  if (errorMsg) {
+    return (
+      <div className="h-screen flex flex-col justify-center items-center text-white bg-black">
+        <p className="text-lg mb-3">{errorMsg}</p>
+        <button
+          onClick={() => window.location.reload()}
+          className="px-4 py-2 bg-blue-500 rounded text-white"
+        >
+          Réessayer
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col h-screen bg-black">
@@ -183,7 +202,7 @@ const Videos = () => {
         )}
       </div>
 
-      {/* Contenu scrollable */}
+      {/* Contenu principal */}
       <div className="flex-1 overflow-y-scroll snap-y snap-mandatory pt-14 pb-16">
         {filteredPosts.length === 0 ? (
           <div className="h-screen flex justify-center items-center text-white">
@@ -217,28 +236,25 @@ const Videos = () => {
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <img
-                      src={post.mediaUrl}
-                      alt="post"
-                      className="w-full h-full object-contain"
-                    />
+                    <img src={post.mediaUrl} alt="post" className="w-full h-full object-contain" />
                   )}
 
+                  {/* Bouton mute */}
+                  <button
+                    className="absolute top-4 right-4 text-white text-2xl bg-black/40 p-2 rounded-full"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleMute(index);
+                    }}
+                  >
+                    {isMuted ? <BsVolumeMute /> : <BsVolumeUp />}
+                  </button>
+
+                  {/* Overlay pause */}
                   {isPaused && post.mediaType === "video" && (
-                    <>
-                      <div className="absolute inset-0 flex justify-center items-center text-white text-6xl pointer-events-none">
-                        <AiOutlinePause />
-                      </div>
-                      <button
-                        className="absolute top-1/3 right-4 text-white text-2xl bg-black/40 p-2 rounded-full"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleMute(index);
-                        }}
-                      >
-                        {isMuted ? <BsVolumeMute /> : <BsVolumeUp />}
-                      </button>
-                    </>
+                    <div className="absolute inset-0 flex justify-center items-center text-white text-6xl pointer-events-none">
+                      <AiOutlinePause />
+                    </div>
                   )}
 
                   {/* Profil et follow */}
@@ -298,7 +314,7 @@ const Videos = () => {
                     </div>
                   </div>
 
-                  {/* Réactions verticales */}
+                  {/* Réactions */}
                   <div className="absolute right-4 bottom-16 flex flex-col items-center gap-4">
                     {reactionsList.map((r) => (
                       <button
