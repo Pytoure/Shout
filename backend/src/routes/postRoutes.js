@@ -6,7 +6,8 @@ const {
   createPost,
   getPosts,
   getUserPosts,
-  reactToPost, // ajout pour réactions
+  reactToPost,
+  toggleFollow, // ajout pour follow/unfollow
 } = require("../controllers/postController");
 
 // --- POSTS ---
@@ -22,5 +23,9 @@ router.get("/user/:userId", getUserPosts);
 // --- RÉACTIONS ---
 // Ajouter ou modifier une réaction sur un post
 router.post("/react", protect, reactToPost);
+
+// --- FOLLOW / UNFOLLOW ---
+// Suivre ou ne plus suivre un utilisateur
+router.post("/follow/:userId", protect, toggleFollow);
 
 module.exports = router;

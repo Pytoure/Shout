@@ -2,14 +2,14 @@ const mongoose = require("mongoose");
 
 // --- Schéma pour émotions ---
 const EmotionSchema = new mongoose.Schema({
-  type: { type: String, trim: true }, // ex : "@joie", "@tristesse", "@colère"
-  intensity: { type: Number, min: 0, max: 1, default: 0 }, // intensité entre 0 et 1
+  type: { type: String, trim: true },
+  intensity: { type: Number, min: 0, max: 1, default: 0 },
 }, { _id: false });
 
 // --- Schéma pour tags ---
 const TagSchema = new mongoose.Schema({
-  label: { type: String, trim: true }, // mot-clé
-  relevance: { type: Number, min: 0, max: 1, default: 0 }, // pertinence (IA future)
+  label: { type: String, trim: true },
+  relevance: { type: Number, min: 0, max: 1, default: 0 },
 }, { _id: false });
 
 // --- Schéma pour réactions ---
@@ -26,27 +26,30 @@ const PostSchema = new mongoose.Schema(
       ref: "User", 
       required: true 
     },
-    caption: { 
-      type: String, 
-      default: "" 
-    },
-    mediaUrl: { 
-      type: String, 
-      required: true 
-    },
-    mediaType: { 
-      type: String, 
-      enum: ["image", "video"], 
-      required: true 
-    },
-    tags: [TagSchema],       // mots-clés
-    emotions: [EmotionSchema], // émotions détectées ou ajoutées
-    reactions: [ReactionSchema], // réactions des utilisateurs
+    caption: { type: String, default: "" },
+    mediaUrl: { type: String, required: true },
+    mediaType: { type: String, enum: ["image", "video"], required: true },
+    tags: [TagSchema],
+    emotions: [EmotionSchema],
+    reactions: [ReactionSchema],
   },
   { timestamps: true }
 );
 
-// --- Méthode pratique pour compter les réactions par type ---
+// --- Ajouter ou mettre à jour une réaction ---
+PostSchema.methods.addOrUpdateReaction = function(userId, type) {
+  const existingIndex = this.reactions.findIndex(r => r.userId.toString() === userId.toString());
+  if (existingIndex !== -1) {
+    // Met à jour le type si différent
+    this.reactions[existingIndex].type = type;
+  } else {
+    // Ajoute une nouvelle réaction
+    this.reactions.push({ userId, type });
+  }
+  return this.save();
+};
+
+// --- Compter les réactions par type ---
 PostSchema.methods.countReactions = function () {
   const counts = { like: 0, empathie: 0, compassion: 0, soutien: 0 };
   this.reactions.forEach(r => {

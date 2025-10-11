@@ -1,4 +1,5 @@
 const Post = require("../models/Post");
+const User = require("../models/User"); // pour follow/unfollow
 const cloudinary = require("../config/cloudinary");
 
 // --- Upload vers Cloudinary ---
@@ -35,7 +36,7 @@ exports.createPost = async (req, res) => {
       caption: req.body.caption || "",
       tags,
       emotions,
-      reactions: [], // initialisé vide
+      reactions: [],
     });
 
     const savedPost = await newPost.save();
@@ -61,8 +62,8 @@ exports.getPosts = async (req, res) => {
       caption: p.caption,
       tags: p.tags,
       emotions: p.emotions,
-      reactions: p.reactions, // inclut les réactions
-      reactionCounts: p.countReactions?.() || {}, // compte par type
+      reactions: p.reactions,
+      reactionCounts: p.countReactions?.() || {},
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
     }));
@@ -74,7 +75,7 @@ exports.getPosts = async (req, res) => {
   }
 };
 
-// --- Récupérer les posts d’un utilisateur ---
+// --- Récupérer posts d’un utilisateur ---
 exports.getUserPosts = async (req, res) => {
   try {
     const posts = await Post.find({ userId: req.params.userId })
@@ -102,12 +103,11 @@ exports.getUserPosts = async (req, res) => {
   }
 };
 
-// --- Ajouter / Modifier une réaction à un post ---
+// --- Ajouter / Modifier une réaction ---
 exports.reactToPost = async (req, res) => {
   try {
     const { postId, type } = req.body;
     if (!postId || !type) return res.status(400).json({ message: "Données manquantes" });
-
     if (!["like", "empathie", "compassion", "soutien"].includes(type)) {
       return res.status(400).json({ message: "Type de réaction invalide" });
     }
@@ -115,20 +115,39 @@ exports.reactToPost = async (req, res) => {
     const post = await Post.findById(postId);
     if (!post) return res.status(404).json({ message: "Post non trouvé" });
 
-    // Vérifie si l'utilisateur a déjà réagi
-    const existingIndex = post.reactions.findIndex(r => r.userId.toString() === req.user.id);
-    if (existingIndex >= 0) {
-      // Mise à jour de la réaction existante
-      post.reactions[existingIndex].type = type;
-    } else {
-      // Nouvelle réaction
-      post.reactions.push({ userId: req.user.id, type });
-    }
+    await post.addOrUpdateReaction(req.user.id, type);
 
-    await post.save();
     res.json({ message: "Réaction ajoutée", reactions: post.reactions, reactionCounts: post.countReactions() });
   } catch (err) {
     console.error("Erreur réaction post :", err);
+    res.status(500).json({ message: "Erreur serveur", error: err.message });
+  }
+};
+
+// --- Follow / Unfollow utilisateur ---
+exports.toggleFollow = async (req, res) => {
+  try {
+    const targetUserId = req.params.userId;
+    const currentUserId = req.user.id;
+
+    if (targetUserId === currentUserId) return res.status(400).json({ message: "Impossible de se suivre soi-même" });
+
+    const user = await User.findById(currentUserId);
+    if (!user) return res.status(404).json({ message: "Utilisateur non trouvé" });
+
+    user.following = user.following || [];
+    const isFollowing = user.following.includes(targetUserId);
+
+    if (isFollowing) {
+      user.following = user.following.filter(id => id.toString() !== targetUserId);
+    } else {
+      user.following.push(targetUserId);
+    }
+
+    await user.save();
+    res.json({ message: isFollowing ? "Unfollowed" : "Followed", following: user.following });
+  } catch (err) {
+    console.error("Erreur follow/unfollow :", err);
     res.status(500).json({ message: "Erreur serveur", error: err.message });
   }
 };

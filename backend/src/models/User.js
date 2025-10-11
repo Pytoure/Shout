@@ -11,20 +11,18 @@ const userSchema = mongoose.Schema(
     avatar: { type: String, default: "/default-avatar.png" },
 
     // -------------------- CONFIDE / PENDING --------------------
-    pendingRequest: { // ID de l'utilisateur qui a envoyé une demande
+    pendingRequest: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       default: null,
     },
-    pendingRequestAccepted: { // Si la demande a été acceptée
-      type: Boolean,
-      default: false,
-    },
-    pendingRequestRefused: { // Si la demande a été refusée
-      type: Boolean,
-      default: false,
-    },
-    isOnline: { type: Boolean, default: false }, // Pour savoir qui est connecté
+    pendingRequestAccepted: { type: Boolean, default: false },
+    pendingRequestRefused: { type: Boolean, default: false },
+    isOnline: { type: Boolean, default: false },
+
+    // -------------------- FOLLOW --------------------
+    followers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }], // utilisateurs qui suivent ce user
+    following: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }], // utilisateurs que ce user suit
   },
   { timestamps: true }
 );

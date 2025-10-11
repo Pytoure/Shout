@@ -1,11 +1,14 @@
 const User = require("../models/User");
-const cloudinary = require("../config/cloudinary"); // Assure-toi que cloudinary.js est dans config/
+const cloudinary = require("../config/cloudinary");
 const streamifier = require("streamifier");
 
-// Récupérer le profil
+// --- Profil ---
 exports.getProfile = async (req, res) => {
   try {
-    const user = await User.findById(req.user.id).select("-password");
+    const user = await User.findById(req.user.id)
+      .select("-password")
+      .populate("followers", "username avatar")
+      .populate("following", "username avatar");
     if (!user) return res.status(404).json({ message: "Utilisateur introuvable" });
     res.json(user);
   } catch (error) {
@@ -13,7 +16,7 @@ exports.getProfile = async (req, res) => {
   }
 };
 
-// Mettre à jour le profil + avatar
+// --- Mise à jour profil + avatar ---
 exports.updateProfile = async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
@@ -25,7 +28,6 @@ exports.updateProfile = async (req, res) => {
     if (gender) user.gender = gender;
     if (bio) user.bio = bio;
 
-    // Si un fichier avatar est uploadé
     if (req.file) {
       const streamUpload = (buffer) => {
         return new Promise((resolve, reject) => {
@@ -42,9 +44,7 @@ exports.updateProfile = async (req, res) => {
 
       const result = await streamUpload(req.file.buffer);
       user.avatar = result.secure_url;
-    } 
-    // Si avatar prédéfini choisi
-    else if (avatarUrl) {
+    } else if (avatarUrl) {
       user.avatar = avatarUrl;
     }
 
@@ -53,5 +53,49 @@ exports.updateProfile = async (req, res) => {
   } catch (error) {
     console.error("Erreur updateProfile:", error);
     res.status(500).json({ message: "Erreur serveur", error: error.message });
+  }
+};
+
+// --- Follow / Unfollow ---
+exports.toggleFollow = async (req, res) => {
+  try {
+    const targetUserId = req.params.userId;
+    const currentUserId = req.user.id;
+
+    if (targetUserId === currentUserId) {
+      return res.status(400).json({ message: "Impossible de se suivre soi-même" });
+    }
+
+    const currentUser = await User.findById(currentUserId);
+    const targetUser = await User.findById(targetUserId);
+
+    if (!currentUser || !targetUser) {
+      return res.status(404).json({ message: "Utilisateur introuvable" });
+    }
+
+    const isFollowing = currentUser.following.includes(targetUserId);
+
+    if (isFollowing) {
+      // Unfollow
+      currentUser.following.pull(targetUserId);
+      targetUser.followers.pull(currentUserId);
+    } else {
+      // Follow
+      currentUser.following.push(targetUserId);
+      targetUser.followers.push(currentUserId);
+    }
+
+    await currentUser.save();
+    await targetUser.save();
+
+    res.json({
+      message: isFollowing ? "Unfollow effectué" : "Follow effectué",
+      following: !isFollowing,
+      followersCount: targetUser.followers.length,
+      followingCount: currentUser.following.length,
+    });
+  } catch (err) {
+    console.error("Erreur toggleFollow:", err);
+    res.status(500).json({ message: "Erreur serveur", error: err.message });
   }
 };
