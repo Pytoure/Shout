@@ -1,5 +1,5 @@
 const Post = require("../models/Post");
-const User = require("../models/User"); // pour follow/unfollow
+const User = require("../models/User");
 const cloudinary = require("../config/cloudinary");
 
 // --- Upload vers Cloudinary ---
@@ -56,19 +56,19 @@ exports.getPosts = async (req, res) => {
 
     const formatted = posts.map((p) => ({
       _id: p._id,
-      user: p.userId,
+      user: p.userId || null, // 👈 si userId est null, renvoie null
       mediaUrl: p.mediaUrl,
       mediaType: p.mediaType,
       caption: p.caption,
       tags: p.tags,
       emotions: p.emotions,
-      reactions: p.reactions,
-      reactionCounts: p.countReactions?.() || {},
+      reactions: p.reactions || [],
+      reactionCounts: typeof p.countReactions === "function" ? p.countReactions() : {},
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
     }));
 
-    res.json(formatted);
+    res.json(formatted.length ? formatted : []); // 👈 renvoie un tableau vide si aucun post
   } catch (err) {
     console.error("Erreur récupération posts :", err);
     res.status(500).json({ message: "Erreur serveur", error: err.message });
@@ -84,19 +84,19 @@ exports.getUserPosts = async (req, res) => {
 
     const formatted = posts.map((p) => ({
       _id: p._id,
-      user: p.userId,
+      user: p.userId || null,
       mediaUrl: p.mediaUrl,
       mediaType: p.mediaType,
       caption: p.caption,
       tags: p.tags,
       emotions: p.emotions,
-      reactions: p.reactions,
-      reactionCounts: p.countReactions?.() || {},
+      reactions: p.reactions || [],
+      reactionCounts: typeof p.countReactions === "function" ? p.countReactions() : {},
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
     }));
 
-    res.json(formatted);
+    res.json(formatted.length ? formatted : []);
   } catch (err) {
     console.error("Erreur récupération posts utilisateur :", err);
     res.status(500).json({ message: "Erreur serveur", error: err.message });
