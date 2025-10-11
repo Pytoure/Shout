@@ -5,15 +5,15 @@ import { createPost } from "../services/api";
 const MAX_FILE_SIZE_MB = 50;
 const MAX_TAGS = 10;
 
-const TAG_SUGGESTIONS = ["#Vacance", "#Real", "#Fun", "#Plage", "#Travel"];
-const EMOTION_SUGGESTIONS = ["@Joie", "@Tristesse", "@Amour", "@Colere", "@Excitation"];
+const TAG_SUGGESTIONS = ["#Vacance", "#Real", "#Fun", "#Plage", "#Travel", "#Sport", "#Work", "#Relax"];
+const EMOTION_SUGGESTIONS = ["@Joie", "@Tristesse", "@Amour", "@Colere", "@Excitation", "@Fierte", "@Calme", "@Motivation"];
 
 const Upload = () => {
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
 
   const [selectedFiles, setSelectedFiles] = useState([]);
-  const [tags, setTags] = useState([]); // {tag, emotion}
+  const [tags, setTags] = useState([]); // { tag, emotion }
   const [tagInput, setTagInput] = useState("");
   const [currentIndex, setCurrentIndex] = useState(0);
   const [previewMode, setPreviewMode] = useState(false);
@@ -70,7 +70,7 @@ const Upload = () => {
       setSuggestions(TAG_SUGGESTIONS.filter((t) => t.toLowerCase().includes(val.toLowerCase())));
       setShowSuggestions(true);
     } else if (val.startsWith("@")) {
-      setSuggestions(EMOTION_SUGGESTIONS.filter((e) => e.toLowerCase().includes(val.toLowerCase())));
+      setSuggestions(EMOTION_SUGGESTIONS.filter((emo) => emo.toLowerCase().includes(val.toLowerCase())));
       setShowSuggestions(true);
     } else {
       setShowSuggestions(false);
@@ -78,7 +78,15 @@ const Upload = () => {
   };
 
   const selectSuggestion = (sug) => {
-    setTagInput(sug);
+    setTagInput((prev) => {
+      const lastPart = prev.split(" ").slice(-1)[0];
+      // si on écrit # puis on ajoute @ ensuite
+      if (sug.startsWith("@") && prev.includes("#") && !prev.includes("@")) {
+        return prev.trim() + " " + sug;
+      }
+      // sinon on remplace tout
+      return sug;
+    });
     setShowSuggestions(false);
   };
 
@@ -87,22 +95,26 @@ const Upload = () => {
     if (!val) return;
 
     const parts = val.split(" ");
-    if (parts.length !== 2 || !parts[0].startsWith("#") || !parts[1].startsWith("@")) {
-      setError("Chaque tag doit être sous la forme #tag @emotion");
+    if (parts.length < 1 || !parts[0].startsWith("#")) {
+      setError("Chaque tag doit commencer par #tag, optionnellement suivi de @emotion");
       return;
     }
+
+    const tag = parts[0];
+    const emotion = parts[1]?.startsWith("@") ? parts[1] : "";
 
     if (tags.length >= MAX_TAGS) {
       setError(`Maximum ${MAX_TAGS} tags par publication`);
       return;
     }
 
-    setTags((prev) => [...prev, { tag: parts[0], emotion: parts[1] }]);
+    setTags((prev) => [...prev, { tag, emotion }]);
     setTagInput("");
     setError("");
   };
 
   const removeTag = (idx) => setTags((prev) => prev.filter((_, i) => i !== idx));
+
   const changeMedia = (direction) => {
     if (direction === "next" && currentIndex < selectedFiles.length - 1) setCurrentIndex((c) => c + 1);
     if (direction === "prev" && currentIndex > 0) setCurrentIndex((c) => c - 1);
@@ -128,8 +140,8 @@ const Upload = () => {
           fileToSend = new File([item.file], item.file.name.split(".")[0] + ".mp4", { type: "video/mp4" });
         }
 
-        const hashtags = tags.map((t) => t.tag);
-        const emotions = tags.map((t) => t.emotion);
+        const hashtags = tags.map((t) => t.tag).filter(Boolean);
+        const emotions = tags.map((t) => t.emotion).filter(Boolean);
 
         try {
           await createPost(token, fileToSend, { hashtags, emotions, caption: caption.trim() });
