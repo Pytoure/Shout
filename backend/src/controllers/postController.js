@@ -29,10 +29,13 @@ exports.createPost = async (req, res) => {
     };
 
     const uploaded = await uploadToCloudinary(req.file.buffer, mediaType);
-
     if (!uploaded?.secure_url) {
       return res.status(500).json({ message: "Erreur Cloudinary : pas d'URL retournée" });
     }
+
+    // --- Traitement optionnel des tags/émotions (pour IA future) ---
+    const tags = req.body.tags ? JSON.parse(req.body.tags) : [];
+    const emotions = req.body.emotions ? JSON.parse(req.body.emotions) : [];
 
     // --- Création du post ---
     const newPost = new Post({
@@ -40,6 +43,8 @@ exports.createPost = async (req, res) => {
       mediaUrl: uploaded.secure_url,
       mediaType,
       caption: req.body.caption || "",
+      tags,
+      emotions,
     });
 
     const savedPost = await newPost.save();
@@ -63,6 +68,8 @@ exports.getPosts = async (req, res) => {
       mediaUrl: p.mediaUrl,
       mediaType: p.mediaType,
       caption: p.caption,
+      tags: p.tags,
+      emotions: p.emotions,
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
     }));
@@ -87,6 +94,8 @@ exports.getUserPosts = async (req, res) => {
       mediaUrl: p.mediaUrl,
       mediaType: p.mediaType,
       caption: p.caption,
+      tags: p.tags,
+      emotions: p.emotions,
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
     }));
