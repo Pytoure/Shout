@@ -1,3 +1,4 @@
+// server.js
 const express = require("express");
 const dotenv = require("dotenv");
 const cors = require("cors");
@@ -40,24 +41,15 @@ const allowedOrigins = [
 app.use(
   cors({
     origin: function (origin, callback) {
-      if (!origin) return callback(null, true);
-      if (!allowedOrigins.includes(origin)) {
-        return callback(new Error("Le CORS n'accepte pas cet origin."), false);
-      }
-      return callback(null, true);
+      if (!origin) return callback(null, true); // postman ou navigateur direct
+      if (allowedOrigins.includes(origin)) return callback(null, true);
+      return callback(new Error("Le CORS n'accepte pas cet origin."), false);
     },
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
-    credentials: true,
+    credentials: false, // pas nécessaire pour token Bearer
   })
 );
-
-app.options("*",cors({
-  origin: allowedOrigins,
-  methods:
-  ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-  credentials: true,
-}))
 
 // -------------------- ROUTES API --------------------
 app.use("/api/auth", authRoutes);
@@ -66,7 +58,7 @@ app.use("/api/shouts", shoutRoutes);
 app.use("/api/posts", postRoutes);
 app.use("/api/confide", confideRoutes);
 
-// -------------------- FRONTEND BUILD (⚡ Correction Render) --------------------
+// -------------------- FRONTEND BUILD (Render) --------------------
 if (process.env.NODE_ENV === "production") {
   const buildPath = path.join(__dirname, "../frontend/build");
   app.use(express.static(buildPath));
