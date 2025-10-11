@@ -2,9 +2,9 @@ import axios from "axios";
 import { toast } from "react-toastify";
 
 // --- Configuration de base ---
-const BASE = process.env.REACT_APP_API_URL?.replace(/\/$/, "") || "https://shout-backend.onrender.com";
-const API_URL = `${BASE}/api`;
-
+const API_URL = process.env.REACT_APP_API_URL
+  ? process.env.REACT_APP_API_URL.replace(/\/$/, "")
+  : "https://shout-backend.onrender.com";
 
 const axiosInstance = axios.create({
   baseURL: API_URL,
