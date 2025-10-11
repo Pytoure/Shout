@@ -126,26 +126,26 @@ export const addReaction = async (token, shoutId, reactionType) => {
 };
 
 // -------------------- POSTS --------------------
-export const createPost = async (token, file, { caption = "", tagEmotionPairs = [], onUploadProgress } = {}) => {
+export const createPost = async (
+  token,
+  file,
+  { caption = "", tags = [], emotions = [], onUploadProgress } = {}
+) => {
   if (!file) throw new Error("Fichier manquant");
   if (!token) throw new Error("Token manquant");
 
   console.log("[DEBUG] Upload du post :", file.name);
+  console.log("[DEBUG] Tags :", tags);
+  console.log("[DEBUG] Emotions :", emotions);
 
   try {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("caption", caption.trim());
 
-    // Envoi des tags et émotions
-    formData.append(
-      "tags",
-      JSON.stringify(tagEmotionPairs.map(p => ({ label: p.tag.trim(), relevance: 0 })))
-    );
-    formData.append(
-      "emotions",
-      JSON.stringify(tagEmotionPairs.map(p => ({ type: p.emotion?.trim() || "", intensity: 0 })))
-    );
+    // ✅ Ajout propre des tags et émotions (sous forme JSON)
+    if (tags.length > 0) formData.append("tags", JSON.stringify(tags));
+    if (emotions.length > 0) formData.append("emotions", JSON.stringify(emotions));
 
     const response = await axiosInstance.post("/posts", formData, {
       headers: {
@@ -166,6 +166,40 @@ export const createPost = async (token, file, { caption = "", tagEmotionPairs = 
     throw error;
   }
 };
+
+// -------------------- RÉCUPÉRATION --------------------
+export const getPosts = async (token) => {
+  try {
+    const config = token
+      ? { headers: { Authorization: `Bearer ${token}` } }
+      : {};
+    const response = await axiosInstance.get("/posts", config);
+    return Array.isArray(response.data)
+      ? response.data
+      : response.data?.data || [];
+  } catch (error) {
+    handleError(error, "getPosts");
+    throw error;
+  }
+};
+
+export const getUserPosts = async (token, userId) => {
+  if (!userId) throw new Error("ID utilisateur manquant");
+  if (!token) throw new Error("Token manquant");
+
+  try {
+    const response = await axiosInstance.get(`/posts/user/${userId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return Array.isArray(response.data)
+      ? response.data
+      : response.data?.data || [];
+  } catch (error) {
+    handleError(error, "getUserPosts");
+    throw error;
+  }
+};
+
 
 // -------------------- CHAT CONFIDENTIEL --------------------
 export const fetchMessages = async (token, pairId) => {
