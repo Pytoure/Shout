@@ -1,5 +1,5 @@
 const Post = require("../models/Post");
-const cloudinary = require("../config/Cloudinary");
+const cloudinary = require("../config/cloudinary");
 
 // Créer un post avec média
 exports.createPost = async (req, res) => {
