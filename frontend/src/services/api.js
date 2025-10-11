@@ -1,10 +1,10 @@
 import axios from "axios";
 import { toast } from "react-toastify";
 
-// --- Configuration de base ---
+// --- CONFIGURATION DE BASE ---
 const API_URL = process.env.REACT_APP_API_URL
   ? process.env.REACT_APP_API_URL.replace(/\/$/, "")
-  : "https://shout-backend.onrender.com";
+  : "https://shout-backend.onrender.com/api"; // /api si nécessaire
 
 const axiosInstance = axios.create({
   baseURL: API_URL,
@@ -13,329 +13,280 @@ const axiosInstance = axios.create({
   withCredentials: false,
 });
 
-// --- Gestion d'erreurs ---
+// --- GESTION DES ERREURS ---
 const handleError = (error, context = "") => {
   if (!error.response) {
-    console.error(`[${context}] Erreur réseau :`, error);
     toast.error(`Erreur réseau (${context})`);
+    console.error(`[${context}] Erreur réseau :`, error);
     throw new Error("Erreur réseau : impossible de joindre le serveur");
   }
-  console.error(`[${context}] Erreur API :`, error.response.data);
   toast.error(`Erreur API (${context})`);
+  console.error(`[${context}] Erreur API :`, error.response.data);
   throw new Error(error.response.data?.message || `Erreur dans ${context}`);
 };
 
 // --- AUTH ---
 export const registerUser = async (data) => {
+  if (!data) throw new Error("Données manquantes pour l'inscription");
   try {
-    const response = await axiosInstance.post("/auth/register", data);
-    return response.data;
-  } catch (error) {
-    handleError(error, "registerUser");
+    const res = await axiosInstance.post("/auth/register", data);
+    return res.data;
+  } catch (err) {
+    handleError(err, "registerUser");
   }
 };
 
 export const loginUser = async (data) => {
+  if (!data) throw new Error("Données manquantes pour la connexion");
   try {
-    const response = await axiosInstance.post("/auth/login", data);
-    return response.data;
-  } catch (error) {
-    handleError(error, "loginUser");
+    const res = await axiosInstance.post("/auth/login", data);
+    return res.data;
+  } catch (err) {
+    handleError(err, "loginUser");
   }
 };
 
 export const getProfile = async (token) => {
+  if (!token) throw new Error("Token manquant");
   try {
-    const response = await axiosInstance.get("/users/profile", {
+    const res = await axiosInstance.get("/users/profile", {
       headers: { Authorization: `Bearer ${token}` },
     });
-    return response.data;
-  } catch (error) {
-    handleError(error, "getProfile");
+    return res.data;
+  } catch (err) {
+    handleError(err, "getProfile");
   }
 };
 
 export const updateProfile = async (token, updates) => {
-  console.log("[DEBUG] Mise à jour profil :", updates);
+  if (!token) throw new Error("Token manquant");
+  if (!updates) throw new Error("Mises à jour manquantes");
   try {
-    const response = await axiosInstance.put("/users/profile", updates, {
+    const res = await axiosInstance.put("/users/profile", updates, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    console.log("[DEBUG] Profil mis à jour :", response.data);
-    return response.data;
-  } catch (error) {
-    handleError(error, "updateProfile");
+    return res.data;
+  } catch (err) {
+    handleError(err, "updateProfile");
   }
 };
 
-// -------------------- SHOUTS --------------------
+// --- SHOUTS ---
 export const createShout = async (token, data) => {
-  console.log("[DEBUG] Création shout :", data);
+  if (!token || !data) throw new Error("Données ou token manquants pour créer un shout");
   try {
-    const response = await axiosInstance.post("/shouts", data, {
+    const res = await axiosInstance.post("/shouts", data, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    console.log("[DEBUG] Shout créé :", response.data);
-    return response.data;
-  } catch (error) {
-    handleError(error, "createShout");
+    return res.data;
+  } catch (err) {
+    handleError(err, "createShout");
   }
 };
 
 export const getShouts = async (token) => {
-  console.log("[DEBUG] Récupération shouts");
   try {
     const config = token ? { headers: { Authorization: `Bearer ${token}` } } : {};
-    const response = await axiosInstance.get("/shouts", config);
-    console.log("[DEBUG] Shouts récupérés :", response.data);
-    return response.data?.data || response.data;
-  } catch (error) {
-    handleError(error, "getShouts");
+    const res = await axiosInstance.get("/shouts", config);
+    return res.data?.data || res.data;
+  } catch (err) {
+    handleError(err, "getShouts");
   }
 };
 
 export const getUserShouts = async (token, userId) => {
+  if (!token) throw new Error("Token manquant");
   if (!userId) throw new Error("ID utilisateur manquant");
-  console.log("[DEBUG] Récupération shouts utilisateur :", userId);
   try {
-    const response = await axiosInstance.get(`/shouts/user/${userId}`, {
+    const res = await axiosInstance.get(`/shouts/user/${userId}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    console.log("[DEBUG] Shouts utilisateur récupérés :", response.data);
-    return response.data?.data || response.data;
-  } catch (error) {
-    handleError(error, "getUserShouts");
+    return res.data?.data || res.data;
+  } catch (err) {
+    handleError(err, "getUserShouts");
   }
 };
 
-// -------------------- RÉACTIONS --------------------
-export const addReaction = async (token, shoutId, reactionType) => {
-  if (!shoutId || !reactionType) throw new Error("Données incomplètes pour la réaction");
-  console.log("[DEBUG] Ajout réaction :", shoutId, reactionType);
-  try {
-    const response = await axiosInstance.post(
-      `/shouts/${shoutId}/reaction`,
-      { reactionType },
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
-    console.log("[DEBUG] Réaction ajoutée :", response.data);
-    return response.data;
-  } catch (error) {
-    handleError(error, "addReaction");
-  }
-};
-
-// -------------------- FOLLOW / UNFOLLOW --------------------
-export const followUser = async (token, userId) => {
-  if (!userId) throw new Error("ID utilisateur manquant");
-  try {
-    const response = await axiosInstance.post(
-      `/users/${userId}/follow`,
-      {},
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
-    console.log("[DEBUG] Utilisateur suivi :", response.data);
-    return response.data;
-  } catch (error) {
-    handleError(error, "followUser");
-  }
-};
-
-export const unfollowUser = async (token, userId) => {
-  if (!userId) throw new Error("ID utilisateur manquant");
-  try {
-    const response = await axiosInstance.post(
-      `/users/${userId}/unfollow`,
-      {},
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
-    console.log("[DEBUG] Utilisateur non suivi :", response.data);
-    return response.data;
-  } catch (error) {
-    handleError(error, "unfollowUser");
-  }
-};
-
-// -------------------- POSTS --------------------
-export const createPost = async (
-  token,
-  file,
-  { caption = "", tags = [], emotions = [], onUploadProgress } = {}
-) => {
-  if (!file) throw new Error("Fichier manquant");
+// --- POSTS ---
+export const createPost = async (token, file, options = {}) => {
   if (!token) throw new Error("Token manquant");
-
-  console.log("[DEBUG] Upload du post :", file.name);
-  console.log("[DEBUG] Tags :", tags);
-  console.log("[DEBUG] Emotions :", emotions);
+  if (!file) throw new Error("Fichier manquant");
+  const { caption = "", tags = [], emotions = [], onUploadProgress } = options;
 
   try {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("caption", caption.trim());
+    if (tags.length) formData.append("tags", JSON.stringify(tags));
+    if (emotions.length) formData.append("emotions", JSON.stringify(emotions));
 
-    if (tags.length > 0) formData.append("tags", JSON.stringify(tags));
-    if (emotions.length > 0) formData.append("emotions", JSON.stringify(emotions));
-
-    const response = await axiosInstance.post("/posts", formData, {
-      headers: {
-        "Content-Type": "multipart/form-data",
-        Authorization: `Bearer ${token}`,
-      },
+    const res = await axiosInstance.post("/posts", formData, {
+      headers: { "Content-Type": "multipart/form-data", Authorization: `Bearer ${token}` },
       onUploadProgress,
     });
-
-    if (!response?.data?._id) {
-      throw new Error("Erreur serveur : post non créé");
-    }
-
-    console.log("[DEBUG] Post créé :", response.data);
-    return response.data;
-  } catch (error) {
-    handleError(error, "createPost");
-    throw error;
+    if (!res.data?._id) throw new Error("Post non créé");
+    return res.data;
+  } catch (err) {
+    handleError(err, "createPost");
   }
 };
 
-// -------------------- RÉCUPÉRATION --------------------
 export const getPosts = async (token) => {
   try {
     const config = token ? { headers: { Authorization: `Bearer ${token}` } } : {};
-    const response = await axiosInstance.get("/posts", config);
-    return Array.isArray(response.data)
-      ? response.data
-      : response.data?.data || [];
-  } catch (error) {
-    handleError(error, "getPosts");
-    throw error;
+    const res = await axiosInstance.get("/posts", config);
+    return Array.isArray(res.data) ? res.data : res.data?.data || [];
+  } catch (err) {
+    handleError(err, "getPosts");
   }
 };
 
 export const getUserPosts = async (token, userId) => {
-  if (!userId) throw new Error("ID utilisateur manquant");
   if (!token) throw new Error("Token manquant");
-
+  if (!userId) throw new Error("ID utilisateur manquant");
   try {
-    const response = await axiosInstance.get(`/posts/user/${userId}`, {
+    const res = await axiosInstance.get(`/posts/user/${userId}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    return Array.isArray(response.data)
-      ? response.data
-      : response.data?.data || [];
-  } catch (error) {
-    handleError(error, "getUserPosts");
-    throw error;
+    return Array.isArray(res.data) ? res.data : res.data?.data || [];
+  } catch (err) {
+    handleError(err, "getUserPosts");
   }
 };
 
-// -------------------- CHAT CONFIDENTIEL --------------------
-export const fetchMessages = async (token, pairId) => {
-  if (!pairId) throw new Error("ID du pair manquant");
-  console.log("[DEBUG] Fetch messages pair :", pairId);
+// --- REACTIONS ---
+export const addReaction = async (token, shoutId, reactionType) => {
+  if (!token || !shoutId || !reactionType) throw new Error("Données manquantes pour la réaction");
   try {
-    const response = await axiosInstance.get(`/confide/${pairId}`, {
+    const res = await axiosInstance.post(
+      `/shouts/${shoutId}/reaction`,
+      { reactionType },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    return res.data;
+  } catch (err) {
+    handleError(err, "addReaction");
+  }
+};
+
+// --- FOLLOW / UNFOLLOW ---
+export const followUser = async (token, userId) => {
+  if (!token || !userId) throw new Error("Données manquantes pour follow");
+  try {
+    const res = await axiosInstance.post(`/users/${userId}/follow`, {}, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    console.log("[DEBUG] Messages récupérés :", response.data);
-    return response.data || [];
-  } catch (error) {
-    handleError(error, "fetchMessages");
+    return res.data;
+  } catch (err) {
+    handleError(err, "followUser");
+  }
+};
+
+export const unfollowUser = async (token, userId) => {
+  if (!token || !userId) throw new Error("Données manquantes pour unfollow");
+  try {
+    const res = await axiosInstance.post(`/users/${userId}/unfollow`, {}, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.data;
+  } catch (err) {
+    handleError(err, "unfollowUser");
+  }
+};
+
+// --- CHAT CONFIDENTIEL ---
+export const fetchMessages = async (token, pairId) => {
+  if (!token || !pairId) throw new Error("Données manquantes pour fetch messages");
+  try {
+    const res = await axiosInstance.get(`/confide/${pairId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.data || [];
+  } catch (err) {
+    handleError(err, "fetchMessages");
   }
 };
 
 export const sendMessageToPeer = async (token, { receiverId, text }) => {
-  if (!receiverId || !text) throw new Error("Message ou destinataire manquant");
-  console.log("[DEBUG] Envoi message à :", receiverId, text);
+  if (!token || !receiverId || !text) throw new Error("Données manquantes pour send message");
   try {
-    const response = await axiosInstance.post(
+    const res = await axiosInstance.post(
       `/confide/send`,
       { receiverId, text },
       { headers: { Authorization: `Bearer ${token}` } }
     );
-    console.log("[DEBUG] Message envoyé :", response.data);
-    return response.data;
-  } catch (error) {
-    handleError(error, "sendMessageToPeer");
+    return res.data;
+  } catch (err) {
+    handleError(err, "sendMessageToPeer");
   }
 };
 
-// -------------------- ANONYMAT --------------------
+// --- ANONYMAT ---
 export const requestAnonymityAPI = async (token, messageId) => {
-  if (!messageId) throw new Error("ID du message manquant");
-  console.log("[DEBUG] Demande anonymat pour :", messageId);
+  if (!token || !messageId) throw new Error("Données manquantes pour request anonymity");
   try {
-    const response = await axiosInstance.post(
+    const res = await axiosInstance.post(
       `/confide/anonymity/request`,
       { messageId },
       { headers: { Authorization: `Bearer ${token}` } }
     );
-    console.log("[DEBUG] Anonymat demandé :", response.data);
-    return response.data;
-  } catch (error) {
-    handleError(error, "requestAnonymityAPI");
+    return res.data;
+  } catch (err) {
+    handleError(err, "requestAnonymityAPI");
   }
 };
 
 export const revealAnonymityAPI = async (token, messageId) => {
-  if (!messageId) throw new Error("ID du message manquant");
-  console.log("[DEBUG] Révélation anonymat pour :", messageId);
+  if (!token || !messageId) throw new Error("Données manquantes pour reveal anonymity");
   try {
-    const response = await axiosInstance.post(
+    const res = await axiosInstance.post(
       `/confide/anonymity/reveal`,
       { messageId },
       { headers: { Authorization: `Bearer ${token}` } }
     );
-    console.log("[DEBUG] Anonymat révélé :", response.data);
-    return response.data;
-  } catch (error) {
-    handleError(error, "revealAnonymityAPI");
+    return res.data;
+  } catch (err) {
+    handleError(err, "revealAnonymityAPI");
   }
 };
 
-// -------------------- CONNECT / RESPOND / PENDING --------------------
+// --- CONNECT / RESPOND / PENDING ---
 export const connectToPeer = async (token, data) => {
-  console.log("[DEBUG] Connexion au pair avec :", data);
+  if (!token || !data) throw new Error("Données manquantes pour connectToPeer");
   try {
-    const response = await axiosInstance.post("/confide/connect", data, {
+    const res = await axiosInstance.post("/confide/connect", data, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    console.log("[DEBUG] Pair connecté :", response.data);
-    return response.data;
-  } catch (error) {
-    handleError(error, "connectToPeer");
+    return res.data;
+  } catch (err) {
+    handleError(err, "connectToPeer");
   }
 };
 
 export const respondToRequest = async (token, { senderId, accept }) => {
-  if (!senderId) throw new Error("ID de l'expéditeur manquant");
-  console.log("[DEBUG] Réponse à la demande :", senderId, accept);
+  if (!token || !senderId || accept === undefined) throw new Error("Données manquantes pour respondToRequest");
   try {
-    const response = await axiosInstance.post(
-      "/confide/respond",
-      { senderId, accept },
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
-    console.log("[DEBUG] Réponse envoyée :", response.data);
-    return response.data;
-  } catch (error) {
-    handleError(error, "respondToRequest");
+    const res = await axiosInstance.post("/confide/respond", { senderId, accept }, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.data;
+  } catch (err) {
+    handleError(err, "respondToRequest");
   }
 };
 
 export const getPendingRequests = async (token) => {
-  console.log("[DEBUG] Récupération demandes en attente");
+  if (!token) throw new Error("Token manquant pour getPendingRequests");
   try {
-    const response = await axiosInstance.get("/confide/pending", {
+    const res = await axiosInstance.get("/confide/pending", {
       headers: { Authorization: `Bearer ${token}` },
     });
-    console.log("[DEBUG] Demandes récupérées :", response.data);
-    return response.data;
-  } catch (error) {
-    handleError(error, "getPendingRequests");
+    return res.data;
+  } catch (err) {
+    handleError(err, "getPendingRequests");
   }
 };
 
-// ✅ POLLING MISE À JOUR
 export const checkPendingRequest = async (token) => {
   try {
     const response = await getPendingRequests(token);
@@ -345,8 +296,7 @@ export const checkPendingRequest = async (token) => {
       accepted: request?.accepted || false,
       pair: request?.pair || null,
     };
-  } catch (error) {
-    console.warn("[DEBUG] Pas de demande en attente :", error);
+  } catch {
     return { pending: false, accepted: false, pair: null };
   }
 };
