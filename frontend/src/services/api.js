@@ -125,6 +125,37 @@ export const addReaction = async (token, shoutId, reactionType) => {
   }
 };
 
+// -------------------- FOLLOW / UNFOLLOW --------------------
+export const followUser = async (token, userId) => {
+  if (!userId) throw new Error("ID utilisateur manquant");
+  try {
+    const response = await axiosInstance.post(
+      `/users/${userId}/follow`,
+      {},
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    console.log("[DEBUG] Utilisateur suivi :", response.data);
+    return response.data;
+  } catch (error) {
+    handleError(error, "followUser");
+  }
+};
+
+export const unfollowUser = async (token, userId) => {
+  if (!userId) throw new Error("ID utilisateur manquant");
+  try {
+    const response = await axiosInstance.post(
+      `/users/${userId}/unfollow`,
+      {},
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    console.log("[DEBUG] Utilisateur non suivi :", response.data);
+    return response.data;
+  } catch (error) {
+    handleError(error, "unfollowUser");
+  }
+};
+
 // -------------------- POSTS --------------------
 export const createPost = async (
   token,
@@ -143,7 +174,6 @@ export const createPost = async (
     formData.append("file", file);
     formData.append("caption", caption.trim());
 
-    // ✅ Ajout propre des tags et émotions (sous forme JSON)
     if (tags.length > 0) formData.append("tags", JSON.stringify(tags));
     if (emotions.length > 0) formData.append("emotions", JSON.stringify(emotions));
 
@@ -170,9 +200,7 @@ export const createPost = async (
 // -------------------- RÉCUPÉRATION --------------------
 export const getPosts = async (token) => {
   try {
-    const config = token
-      ? { headers: { Authorization: `Bearer ${token}` } }
-      : {};
+    const config = token ? { headers: { Authorization: `Bearer ${token}` } } : {};
     const response = await axiosInstance.get("/posts", config);
     return Array.isArray(response.data)
       ? response.data
@@ -199,7 +227,6 @@ export const getUserPosts = async (token, userId) => {
     throw error;
   }
 };
-
 
 // -------------------- CHAT CONFIDENTIEL --------------------
 export const fetchMessages = async (token, pairId) => {

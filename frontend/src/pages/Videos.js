@@ -1,30 +1,48 @@
 // src/pages/Videos.js
 import React, { useEffect, useState, useRef } from "react";
-import { getPosts } from "../services/api";
+import { getPosts, followUser, unfollowUser, addReaction } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import BottomNav from "../components/BottomNav";
 import { AiOutlinePause, AiOutlineSearch, AiOutlineClose } from "react-icons/ai";
 import { BsVolumeUp, BsVolumeMute } from "react-icons/bs";
 
+const reactionsList = [
+  { type: "like", label: "💖" },
+  { type: "empathie", label: "🤗" },
+  { type: "compassion", label: "😢" },
+  { type: "soutien", label: "👊" },
+];
+
 const Videos = () => {
   const { user } = useAuth();
   const [posts, setPosts] = useState([]);
-  const videoRefs = useRef([]);
+  const [filteredPosts, setFilteredPosts] = useState([]);
   const [pausedVideos, setPausedVideos] = useState({});
   const [mutedVideos, setMutedVideos] = useState({});
   const [expandedCaptions, setExpandedCaptions] = useState({});
   const [showSearchBar, setShowSearchBar] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [filteredPosts, setFilteredPosts] = useState([]);
   const [previewIndex, setPreviewIndex] = useState(null);
+  const [reactionsCount, setReactionsCount] = useState({});
+  const [followingUsers, setFollowingUsers] = useState({});
 
-  // Charger les posts
+  const videoRefs = useRef([]);
+
+  // Charger posts et initialiser réactions/follow
   useEffect(() => {
     const fetchPosts = async () => {
       try {
         const data = await getPosts(user?.token);
         setPosts(data || []);
         setFilteredPosts(data || []);
+        const initialReactions = {};
+        const initialFollowing = {};
+        data?.forEach((p) => {
+          initialReactions[p._id] = p.reactions || {};
+          initialFollowing[p.user._id] = p.user.isFollowed || false;
+        });
+        setReactionsCount(initialReactions);
+        setFollowingUsers(initialFollowing);
       } catch (err) {
         console.error("Erreur chargement posts:", err);
       }
@@ -32,7 +50,7 @@ const Videos = () => {
     fetchPosts();
   }, [user]);
 
-  // Auto play / pause au scroll
+  // Auto-play/pause au scroll
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
@@ -52,14 +70,11 @@ const Videos = () => {
       { threshold: 0.9 }
     );
 
-    videoRefs.current.forEach((video) => {
-      if (video) observer.observe(video);
-    });
-
+    videoRefs.current.forEach((v) => v && observer.observe(v));
     return () => observer.disconnect();
   }, [filteredPosts]);
 
-  // Pause / play au clic
+  // Pause/play au clic
   const handleVideoClick = (index) => {
     const video = videoRefs.current[index];
     if (!video) return;
@@ -80,15 +95,12 @@ const Videos = () => {
     setMutedVideos((prev) => ({ ...prev, [index]: video.muted }));
   };
 
-  // Toggle caption expand/reduce
+  // Toggle caption
   const toggleCaption = (postId) => {
-    setExpandedCaptions((prev) => ({
-      ...prev,
-      [postId]: !prev[postId],
-    }));
+    setExpandedCaptions((prev) => ({ ...prev, [postId]: !prev[postId] }));
   };
 
-  // Gestion recherche
+  // Search
   const handleSearch = () => {
     if (!searchQuery.trim()) return;
     const query = searchQuery.toLowerCase();
@@ -108,24 +120,51 @@ const Videos = () => {
     setShowSearchBar(false);
   };
 
-  // Mode preview des posts
+  // Réactions
+  const handleReaction = async (postId, type) => {
+    try {
+      await addReaction(postId, type, user.token);
+      setReactionsCount((prev) => ({
+        ...prev,
+        [postId]: {
+          ...prev[postId],
+          [type]: prev[postId]?.[type] ? prev[postId][type] + 1 : 1,
+        },
+      }));
+    } catch (err) {
+      console.error("Erreur réaction:", err);
+    }
+  };
+
+  // Follow / Unfollow
+  const toggleFollow = async (userId) => {
+    try {
+      if (followingUsers[userId]) {
+        await unfollowUser(userId, user.token);
+      } else {
+        await followUser(userId, user.token);
+      }
+      setFollowingUsers((prev) => ({ ...prev, [userId]: !prev[userId] }));
+    } catch (err) {
+      console.error("Erreur follow/unfollow:", err);
+    }
+  };
+
+  // Mode preview
   if (previewIndex !== null) {
     const post = filteredPosts[previewIndex];
     const isPaused = pausedVideos[previewIndex] || false;
-    const isMuted = mutedVideos[previewIndex] !== undefined ? mutedVideos[previewIndex] : false;
+    const isMuted = mutedVideos[previewIndex] || false;
     const isExpanded = expandedCaptions[post._id] || false;
+    const isFollowing = followingUsers[post.user._id] || false;
 
     return (
       <div className="min-h-screen bg-black p-4 flex flex-col items-center">
         <header className="w-full flex justify-between mb-4">
-          <button
-            onClick={() => setPreviewIndex(null)}
-            className="text-white text-lg"
-          >
+          <button onClick={() => setPreviewIndex(null)} className="text-white text-lg">
             ← Retour
           </button>
         </header>
-
         <div className="w-full max-w-md flex flex-col items-center">
           {post.mediaType === "video" ? (
             <video
@@ -146,70 +185,93 @@ const Videos = () => {
             />
           )}
 
-          <div className="mt-4 w-full">
-            <p className="text-white mb-2">
-              {isExpanded
-                ? post.caption
-                : post.caption?.length > 100
-                ? `${post.caption.slice(0, 100)}...`
-                : post.caption}{" "}
-              {post.caption?.length > 100 && (
-                <span
-                  className="text-blue-400 cursor-pointer"
-                  onClick={() => toggleCaption(post._id)}
-                >
-                  {isExpanded ? " Réduire" : " Lire la suite"}
-                </span>
-              )}
-            </p>
-
-            {/* Tags & emotions */}
-            <div className="flex flex-wrap gap-2 mb-2">
-              {post.hashtags?.map((h, i) => (
-                <span key={`h-${i}`} className="px-2 py-1 bg-blue-200 rounded text-sm">
-                  #{h}
-                </span>
-              ))}
-              {post.emotions?.map((e, i) => (
-                <span key={`e-${i}`} className="px-2 py-1 bg-pink-200 rounded text-sm">
-                  @{e}
-                </span>
-              ))}
-            </div>
-
-            {/* Son et pause */}
-            {post.mediaType === "video" && (
-              <div className="flex gap-2 mt-2">
-                <button
-                  className="px-3 py-1 bg-black/40 text-white rounded"
-                  onClick={() => toggleMute(previewIndex)}
-                >
-                  {isMuted ? <BsVolumeMute /> : <BsVolumeUp />}
-                </button>
-                <button
-                  className="px-3 py-1 bg-black/40 text-white rounded"
-                  onClick={() => handleVideoClick(previewIndex)}
-                >
-                  {isPaused ? "▶️" : "⏸️"}
-                </button>
+          {/* Infos et Follow */}
+          <div className="mt-4 w-full flex justify-between items-center">
+            <div>
+              <p className="text-white font-semibold">{post.user?.username}</p>
+              <p className="text-white text-sm mt-1">
+                {isExpanded
+                  ? post.caption
+                  : post.caption?.length > 100
+                  ? `${post.caption.slice(0, 100)}...`
+                  : post.caption}{" "}
+                {post.caption?.length > 100 && (
+                  <span
+                    className="text-blue-400 cursor-pointer"
+                    onClick={() => toggleCaption(post._id)}
+                  >
+                    {isExpanded ? " Réduire" : " Lire la suite"}
+                  </span>
+                )}
+              </p>
+              <div className="flex flex-wrap gap-2 mt-1">
+                {post.hashtags?.map((h, i) => (
+                  <span key={i} className="px-2 py-1 bg-blue-200 rounded text-xs">
+                    #{h}
+                  </span>
+                ))}
+                {post.emotions?.map((e, i) => (
+                  <span key={i} className="px-2 py-1 bg-pink-200 rounded text-xs">
+                    @{e}
+                  </span>
+                ))}
               </div>
-            )}
+            </div>
+            <button
+              onClick={() => toggleFollow(post.user._id)}
+              className={`px-3 py-1 rounded font-semibold ${
+                isFollowing ? "bg-gray-300 text-black" : "bg-blue-500 text-white"
+              }`}
+            >
+              {isFollowing ? "Unfollow" : "Follow"}
+            </button>
           </div>
+
+          {/* Réactions */}
+          <div className="flex gap-4 mt-4">
+            {reactionsList.map((r) => (
+              <button
+                key={r.type}
+                onClick={() => handleReaction(post._id, r.type)}
+                className="relative px-3 py-1 bg-white/20 hover:bg-white/40 rounded-full transition-transform transform hover:scale-125 text-xl"
+              >
+                {r.label}
+                <span className="absolute top-0 right-0 -mt-2 -mr-2 text-xs bg-red-500 px-1 rounded-full">
+                  {reactionsCount[post._id]?.[r.type] || 0}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {/* Son / Pause */}
+          {post.mediaType === "video" && (
+            <div className="flex gap-2 mt-4">
+              <button
+                className="px-3 py-1 bg-black/40 text-white rounded"
+                onClick={() => toggleMute(previewIndex)}
+              >
+                {isMuted ? <BsVolumeMute /> : <BsVolumeUp />}
+              </button>
+              <button
+                className="px-3 py-1 bg-black/40 text-white rounded"
+                onClick={() => handleVideoClick(previewIndex)}
+              >
+                {isPaused ? "▶️" : "⏸️"}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     );
   }
 
-  // Mode scroll normal
+  // Mode scroll
   return (
     <div className="flex flex-col h-screen bg-black">
       {/* Barre de recherche */}
       <div className="fixed top-0 w-full z-50 flex justify-center items-center p-2">
         {!showSearchBar ? (
-          <button
-            onClick={() => setShowSearchBar(true)}
-            className="text-white text-2xl"
-          >
+          <button onClick={() => setShowSearchBar(true)} className="text-white text-2xl">
             <AiOutlineSearch />
           </button>
         ) : (
@@ -241,8 +303,9 @@ const Videos = () => {
         ) : (
           filteredPosts.map((post, index) => {
             const isPaused = pausedVideos[index] || false;
-            const isMuted = mutedVideos[index] !== undefined ? mutedVideos[index] : false;
+            const isMuted = mutedVideos[index] || false;
             const isExpanded = expandedCaptions[post._id] || false;
+            const isFollowing = followingUsers[post.user._id] || false;
 
             return (
               <div
@@ -283,25 +346,36 @@ const Videos = () => {
                   {post.mediaType === "video" && (
                     <button
                       className="absolute bottom-28 right-4 text-white text-2xl bg-black/40 p-2 rounded-full"
-                      onClick={(e) => { e.stopPropagation(); toggleMute(index); }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleMute(index);
+                      }}
                     >
                       {isMuted ? <BsVolumeMute /> : <BsVolumeUp />}
                     </button>
                   )}
 
-                  {/* Overlay Profil */}
-                  <div className="absolute top-4 left-4 flex items-center gap-2">
-                    <img
-                      src={post.user?.avatar || "/default-avatar.png"}
-                      alt={post.user?.username || "Utilisateur"}
-                      className="w-10 h-10 rounded-full border-2 border-white"
-                    />
-                    <p className="text-white font-semibold">
-                      {post.user?.username || "Anonyme"}
-                    </p>
+                  {/* Profil et follow */}
+                  <div className="absolute top-4 left-4 flex flex-col gap-2">
+                    <div className="flex items-center gap-2">
+                      <img
+                        src={post.user?.avatar || "/default-avatar.png"}
+                        alt={post.user?.username || "Utilisateur"}
+                        className="w-10 h-10 rounded-full border-2 border-white"
+                      />
+                      <p className="text-white font-semibold">{post.user?.username || "Anonyme"}</p>
+                    </div>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); toggleFollow(post.user._id); }}
+                      className={`px-3 py-1 rounded text-sm font-semibold ${
+                        isFollowing ? "bg-gray-300 text-black" : "bg-blue-500 text-white"
+                      }`}
+                    >
+                      {isFollowing ? "Unfollow" : "Follow"}
+                    </button>
                   </div>
 
-                  {/* Overlay Caption + Tags + Emotions */}
+                  {/* Caption + tags */}
                   <div className="absolute bottom-24 left-4 text-white max-w-[70%]">
                     <p className="text-sm">
                       {isExpanded
@@ -318,19 +392,34 @@ const Videos = () => {
                         </span>
                       )}
                     </p>
-
                     <div className="flex flex-wrap gap-2 mt-1">
                       {post.hashtags?.map((h, i) => (
-                        <span key={`h-${i}`} className="px-2 py-1 bg-blue-200 rounded text-xs">
+                        <span key={i} className="px-2 py-1 bg-blue-200 rounded text-xs">
                           #{h}
                         </span>
                       ))}
                       {post.emotions?.map((e, i) => (
-                        <span key={`e-${i}`} className="px-2 py-1 bg-pink-200 rounded text-xs">
+                        <span key={i} className="px-2 py-1 bg-pink-200 rounded text-xs">
                           @{e}
                         </span>
                       ))}
                     </div>
+                  </div>
+
+                  {/* Réactions verticales */}
+                  <div className="absolute right-4 bottom-24 flex flex-col items-center gap-4">
+                    {reactionsList.map((r) => (
+                      <button
+                        key={r.type}
+                        onClick={(e) => { e.stopPropagation(); handleReaction(post._id, r.type); }}
+                        className="relative flex flex-col items-center justify-center w-12 h-12 bg-white/20 hover:bg-white/40 rounded-full text-xl text-white transition-transform transform hover:scale-125"
+                      >
+                        <span>{r.label}</span>
+                        <span className="absolute bottom-[-10px] text-xs text-white">
+                          {reactionsCount[post._id]?.[r.type] || 0}
+                        </span>
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>
@@ -339,7 +428,6 @@ const Videos = () => {
         )}
       </div>
 
-      {/* Navbar en bas */}
       <BottomNav />
     </div>
   );
