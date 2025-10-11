@@ -14,9 +14,11 @@ const Upload = () => {
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
   const [caption, setCaption] = useState("");
+  const [tagEmotionPairs, setTagEmotionPairs] = useState([]);
+  const [newTag, setNewTag] = useState("");
+  const [newEmotion, setNewEmotion] = useState("");
   const [uploadProgress, setUploadProgress] = useState({});
 
-  // Libère les URL objets
   useEffect(() => {
     return () => selectedFiles.forEach((f) => f.url && URL.revokeObjectURL(f.url));
   }, [selectedFiles]);
@@ -58,6 +60,21 @@ const Upload = () => {
     if (direction === "prev" && currentIndex > 0) setCurrentIndex((c) => c - 1);
   };
 
+  // ➕ Ajouter un tag + émotion
+  const addTagEmotion = () => {
+    if (!newTag.trim()) return;
+    setTagEmotionPairs((prev) => [
+      ...prev,
+      { tag: newTag.trim(), emotion: newEmotion.trim() || null },
+    ]);
+    setNewTag("");
+    setNewEmotion("");
+  };
+
+  const removeTagEmotion = (index) => {
+    setTagEmotionPairs((prev) => prev.filter((_, i) => i !== index));
+  };
+
   const publishAll = async () => {
     if (selectedFiles.length === 0) return;
     setPublishing(true);
@@ -76,6 +93,7 @@ const Upload = () => {
         try {
           await createPost(token, item.file, {
             caption,
+            tagEmotionPairs,
             onUploadProgress: (event) => {
               const percent = Math.round((event.loaded * 100) / event.total);
               setUploadProgress((prev) => ({ ...prev, [item.name]: percent }));
@@ -90,10 +108,11 @@ const Upload = () => {
 
       await Promise.allSettled(uploadTasks);
 
-      // Reset
+      // Reset après upload
       selectedFiles.forEach((s) => s.url && URL.revokeObjectURL(s.url));
       setSelectedFiles([]);
       setCaption("");
+      setTagEmotionPairs([]);
       setPreviewMode(false);
       setCurrentIndex(0);
       alert("✅ Publication terminée !");
@@ -131,8 +150,45 @@ const Upload = () => {
             rows={3}
           />
 
+          {/* Champs pour tag + émotion */}
+          <div className="flex gap-2 mb-3">
+            <input
+              value={newTag}
+              onChange={(e) => setNewTag(e.target.value)}
+              placeholder="Tag (ex: #amitié)"
+              className="flex-1 p-2 border rounded"
+            />
+            <input
+              value={newEmotion}
+              onChange={(e) => setNewEmotion(e.target.value)}
+              placeholder="Émotion (ex: joie)"
+              className="flex-1 p-2 border rounded"
+            />
+            <button onClick={addTagEmotion} className="px-3 bg-blue-600 text-white rounded">
+              +
+            </button>
+          </div>
+
+          {/* Liste des tags ajoutés */}
+          <div className="mb-2">
+            {tagEmotionPairs.map((pair, i) => (
+              <div key={i} className="flex justify-between items-center bg-gray-100 p-2 rounded mb-1">
+                <span>
+                  <strong>{pair.tag}</strong> — {pair.emotion || "Aucune émotion"}
+                </span>
+                <button
+                  onClick={() => removeTagEmotion(i)}
+                  className="text-red-500 text-sm"
+                >
+                  Supprimer
+                </button>
+              </div>
+            ))}
+          </div>
+
           {error && <p className="text-red-500 mb-2">{error}</p>}
 
+          {/* Barres de progression */}
           {selectedFiles.map((f) => (
             <div key={f.name} className="mb-1 flex items-center gap-2">
               <span className="flex-1">{f.name}</span>
