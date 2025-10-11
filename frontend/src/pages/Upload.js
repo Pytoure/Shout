@@ -5,6 +5,7 @@ import { createPost } from "../services/api";
 const MAX_FILE_SIZE_MB = 50;
 const MAX_TAGS = 10;
 
+// Suggestions fixes
 const TAG_SUGGESTIONS = ["#Vacance", "#Real", "#Fun", "#Plage", "#Travel", "#Sport", "#Work", "#Relax"];
 const EMOTION_SUGGESTIONS = ["@Joie", "@Tristesse", "@Amour", "@Colere", "@Excitation", "@Fierte", "@Calme", "@Motivation"];
 
@@ -24,6 +25,7 @@ const Upload = () => {
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
+  // Nettoyage des URLs locales
   useEffect(() => {
     return () => {
       selectedFiles.forEach((f) => f.url && URL.revokeObjectURL(f.url));
@@ -62,14 +64,15 @@ const Upload = () => {
     setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
+  // --- Gestion de la saisie et suggestions ---
   const handleInputChange = (e) => {
     const val = e.target.value;
     setTagInput(val);
 
-    if (val.startsWith("#")) {
+    if (val.includes("#")) {
       setSuggestions(TAG_SUGGESTIONS.filter((t) => t.toLowerCase().includes(val.toLowerCase())));
       setShowSuggestions(true);
-    } else if (val.startsWith("@")) {
+    } else if (val.includes("@")) {
       setSuggestions(EMOTION_SUGGESTIONS.filter((emo) => emo.toLowerCase().includes(val.toLowerCase())));
       setShowSuggestions(true);
     } else {
@@ -79,24 +82,21 @@ const Upload = () => {
 
   const selectSuggestion = (sug) => {
     setTagInput((prev) => {
-      const lastPart = prev.split(" ").slice(-1)[0];
-      // si on écrit # puis on ajoute @ ensuite
-      if (sug.startsWith("@") && prev.includes("#") && !prev.includes("@")) {
-        return prev.trim() + " " + sug;
-      }
-      // sinon on remplace tout
-      return sug;
+      const parts = prev.trim().split(" ");
+      parts[parts.length - 1] = sug;
+      return parts.join(" ") + " ";
     });
     setShowSuggestions(false);
   };
 
+  // --- Ajout d’un tag + émotion ---
   const addTag = () => {
     const val = tagInput.trim();
     if (!val) return;
 
     const parts = val.split(" ");
-    if (parts.length < 1 || !parts[0].startsWith("#")) {
-      setError("Chaque tag doit commencer par #tag, optionnellement suivi de @emotion");
+    if (!parts[0].startsWith("#")) {
+      setError("Chaque tag doit commencer par #tag, suivi optionnellement de @emotion.");
       return;
     }
 
@@ -104,7 +104,7 @@ const Upload = () => {
     const emotion = parts[1]?.startsWith("@") ? parts[1] : "";
 
     if (tags.length >= MAX_TAGS) {
-      setError(`Maximum ${MAX_TAGS} tags par publication`);
+      setError(`Maximum ${MAX_TAGS} tags par publication.`);
       return;
     }
 
@@ -120,6 +120,7 @@ const Upload = () => {
     if (direction === "prev" && currentIndex > 0) setCurrentIndex((c) => c - 1);
   };
 
+  // --- Publication des fichiers ---
   const publishAll = async () => {
     if (selectedFiles.length === 0) return;
     setPublishing(true);
@@ -128,23 +129,26 @@ const Upload = () => {
 
     const token = localStorage.getItem("token");
     if (!token) {
-      setError("Utilisateur non connecté");
+      setError("Utilisateur non connecté.");
       setPublishing(false);
       return;
     }
 
     try {
       const uploadPromises = selectedFiles.map(async (item) => {
-        let fileToSend = item.file;
-        if (item.type === "video" && !item.file.type.includes("mp4")) {
-          fileToSend = new File([item.file], item.file.name.split(".")[0] + ".mp4", { type: "video/mp4" });
-        }
-
         const hashtags = tags.map((t) => t.tag).filter(Boolean);
         const emotions = tags.map((t) => t.emotion).filter(Boolean);
 
         try {
-          await createPost(token, fileToSend, { hashtags, emotions, caption: caption.trim() });
+          await createPost(token, item.file, {
+            hashtags,
+            emotions,
+            caption: caption.trim(),
+            onUploadProgress: (progressEvent) => {
+              const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+              setUploadProgress((prev) => ({ ...prev, [item.name]: percent }));
+            },
+          });
           setUploadProgress((prev) => ({ ...prev, [item.name]: 100 }));
         } catch (err) {
           console.warn("Échec upload :", item.file.name, err);
@@ -153,7 +157,6 @@ const Upload = () => {
       });
 
       await Promise.allSettled(uploadPromises);
-
       selectedFiles.forEach((s) => s.url && URL.revokeObjectURL(s.url));
       setSelectedFiles([]);
       setTags([]);
@@ -161,11 +164,10 @@ const Upload = () => {
       setCaption("");
       setCurrentIndex(0);
       setPreviewMode(false);
-
       alert("✅ Publication terminée !");
     } catch (err) {
       console.error("Erreur inattendue :", err);
-      setError("Erreur serveur inattendue");
+      setError("Erreur serveur inattendue.");
     } finally {
       setPublishing(false);
     }
@@ -177,7 +179,9 @@ const Upload = () => {
     return (
       <div className="min-h-screen bg-gray-50 p-4 flex flex-col items-center">
         <header className="w-full flex justify-between mb-4">
-          <button onClick={() => setPreviewMode(false)} className="text-gray-700">← Retour</button>
+          <button onClick={() => setPreviewMode(false)} className="text-gray-700">
+            ← Retour
+          </button>
         </header>
 
         {item.type === "image" ? (
@@ -208,7 +212,9 @@ const Upload = () => {
                 }
               }}
             />
-            <button onClick={addTag} className="px-3 py-1 bg-blue-600 text-white rounded">Ajouter</button>
+            <button onClick={addTag} className="px-3 py-1 bg-blue-600 text-white rounded">
+              Ajouter
+            </button>
 
             {showSuggestions && (
               <ul className="absolute top-full left-0 bg-white border w-full max-h-32 overflow-auto z-10 shadow-md">
@@ -227,9 +233,14 @@ const Upload = () => {
 
           <div className="flex flex-wrap gap-2 mb-4">
             {tags.map((t, i) => (
-              <span key={i} className="px-2 py-1 rounded flex items-center gap-1 bg-gradient-to-r from-blue-200 to-pink-200">
+              <span
+                key={i}
+                className="px-2 py-1 rounded flex items-center gap-1 bg-gradient-to-r from-blue-200 to-pink-200"
+              >
                 {t.tag} {t.emotion}
-                <button onClick={() => removeTag(i)} className="text-sm">✕</button>
+                <button onClick={() => removeTag(i)} className="text-sm">
+                  ✕
+                </button>
               </span>
             ))}
           </div>
@@ -241,18 +252,36 @@ const Upload = () => {
               <span className="flex-1">{f.name}</span>
               <div className="flex-1 bg-gray-200 h-2 rounded overflow-hidden">
                 <div
-                  className={`h-full ${uploadProgress[f.name] === 100 ? "bg-green-500" : uploadProgress[f.name] === -1 ? "bg-red-500" : "bg-blue-500"}`}
+                  className={`h-full ${
+                    uploadProgress[f.name] === 100
+                      ? "bg-green-500"
+                      : uploadProgress[f.name] === -1
+                      ? "bg-red-500"
+                      : "bg-blue-500"
+                  }`}
                   style={{ width: `${Math.max(0, uploadProgress[f.name] || 0)}%` }}
                 />
               </div>
-              {uploadProgress[f.name] === 100 && <span> ✅</span>}
-              {uploadProgress[f.name] === -1 && <span> ❌</span>}
+              {uploadProgress[f.name] === 100 && <span>✅</span>}
+              {uploadProgress[f.name] === -1 && <span>❌</span>}
             </div>
           ))}
 
           <div className="flex gap-2">
-            <button onClick={() => changeMedia("prev")} disabled={currentIndex === 0} className="flex-1 py-2 bg-gray-200 rounded disabled:opacity-50">←</button>
-            <button onClick={() => changeMedia("next")} disabled={currentIndex === selectedFiles.length - 1} className="flex-1 py-2 bg-gray-200 rounded disabled:opacity-50">→</button>
+            <button
+              onClick={() => changeMedia("prev")}
+              disabled={currentIndex === 0}
+              className="flex-1 py-2 bg-gray-200 rounded disabled:opacity-50"
+            >
+              ←
+            </button>
+            <button
+              onClick={() => changeMedia("next")}
+              disabled={currentIndex === selectedFiles.length - 1}
+              className="flex-1 py-2 bg-gray-200 rounded disabled:opacity-50"
+            >
+              →
+            </button>
           </div>
 
           <button
@@ -272,28 +301,61 @@ const Upload = () => {
     <div className="min-h-screen bg-gray-50 p-4">
       <h2 className="text-xl font-bold mb-4 text-center">Nouvelle publication</h2>
 
-      <input ref={fileInputRef} type="file" accept="image/*,video/*" multiple style={{ display: "none" }} onChange={handleFilesSelected} />
-      <input ref={cameraInputRef} type="file" accept="image/*,video/*" capture="environment" style={{ display: "none" }} onChange={handleFilesSelected} />
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*,video/*"
+        multiple
+        style={{ display: "none" }}
+        onChange={handleFilesSelected}
+      />
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*,video/*"
+        capture="environment"
+        style={{ display: "none" }}
+        onChange={handleFilesSelected}
+      />
 
       <div className="grid grid-cols-3 gap-2 mb-4">
-        <div onClick={openCamera} className="aspect-square flex items-center justify-center bg-gray-200 rounded-lg cursor-pointer hover:bg-gray-300 transition">
+        <div
+          onClick={openCamera}
+          className="aspect-square flex items-center justify-center bg-gray-200 rounded-lg cursor-pointer hover:bg-gray-300 transition"
+        >
           <AiOutlineCamera className="text-3xl text-gray-600" />
         </div>
 
         {selectedFiles.map((fileObj, idx) => (
-          <div key={idx} className="relative aspect-square rounded-lg overflow-hidden cursor-pointer" onClick={() => { setCurrentIndex(idx); setPreviewMode(true); }}>
+          <div
+            key={idx}
+            className="relative aspect-square rounded-lg overflow-hidden cursor-pointer"
+            onClick={() => {
+              setCurrentIndex(idx);
+              setPreviewMode(true);
+            }}
+          >
             {fileObj.type === "image" ? (
               <img src={fileObj.url} alt={`sel-${idx}`} className="w-full h-full object-cover" />
             ) : (
               <video src={fileObj.url} className="w-full h-full object-cover" />
             )}
-            <button onClick={(e) => { e.stopPropagation(); removeMedia(idx); }} className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-1">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                removeMedia(idx);
+              }}
+              className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-1"
+            >
               <AiOutlineClose />
             </button>
           </div>
         ))}
 
-        <div onClick={openGallery} className="aspect-square flex items-center justify-center bg-gradient-to-br from-pink-500 to-yellow-400 rounded-lg cursor-pointer hover:opacity-90 transition">
+        <div
+          onClick={openGallery}
+          className="aspect-square flex items-center justify-center bg-gradient-to-br from-pink-500 to-yellow-400 rounded-lg cursor-pointer hover:opacity-90 transition"
+        >
           <span className="text-white font-bold text-xl">+</span>
         </div>
       </div>

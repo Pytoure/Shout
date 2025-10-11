@@ -126,24 +126,17 @@ export const addReaction = async (token, shoutId, reactionType) => {
 };
 
 // -------------------- POSTS --------------------
-export const createPost = async (token, file, { caption = "", hashtags = [], emotions = [] } = {}) => {
+export const createPost = async (token, file, { caption = "", tagEmotionPairs = [] } = {}) => {
   if (!file) throw new Error("Fichier manquant");
   if (!token) throw new Error("Token manquant");
-  
+
   console.log("[DEBUG] Création post avec fichier :", file.name);
 
   try {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("caption", caption.trim());
-    formData.append(
-      "hashtags",
-      JSON.stringify(hashtags.map(h => h.trim()).filter(Boolean))
-    );
-    formData.append(
-      "emotions",
-      JSON.stringify(emotions.map(e => e.trim()).filter(Boolean))
-    );
+    formData.append("tagEmotionPairs", JSON.stringify(tagEmotionPairs));
 
     const response = await axiosInstance.post("/posts", formData, {
       headers: {
@@ -160,9 +153,10 @@ export const createPost = async (token, file, { caption = "", hashtags = [], emo
     return response.data;
   } catch (error) {
     handleError(error, "createPost");
-    throw error; // Propagation pour que le frontend sache qu'il y a eu un problème
+    throw error;
   }
 };
+
 
 export const getPosts = async (token) => {
   try {
