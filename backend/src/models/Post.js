@@ -15,7 +15,7 @@ const PostSchema = new mongoose.Schema(
     tags: [
       {
         tag: { type: String, required: true },
-        emotion: { type: String, required: true },
+        emotion: { type: String, default: null }, // null si pas d’émotion
       }
     ],
 
