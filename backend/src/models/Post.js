@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
 
 const EmotionSchema = new mongoose.Schema({
-  type: { type: String, trim: true }, // ex : "joie", "tristesse", "colère"
+  type: { type: String, trim: true }, // ex : "@joie", "@tristesse", "@colère"
   intensity: { type: Number, min: 0, max: 1, default: 0 }, // entre 0 et 1
 }, { _id: false });
 

@@ -4,6 +4,10 @@ import { createPost } from "../services/api";
 
 const MAX_FILE_SIZE_MB = 50;
 
+// Suggestions pour autocomplete
+const TAG_SUGGESTIONS = ["vacances", "amitié", "famille", "été", "voyage"];
+const EMOTION_SUGGESTIONS = ["joie", "tristesse", "colère", "amour", "excitation"];
+
 const Upload = () => {
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
@@ -18,6 +22,8 @@ const Upload = () => {
   const [newTag, setNewTag] = useState("");
   const [newEmotion, setNewEmotion] = useState("");
   const [uploadProgress, setUploadProgress] = useState({});
+  const [tagSuggestions, setTagSuggestions] = useState([]);
+  const [emotionSuggestions, setEmotionSuggestions] = useState([]);
 
   useEffect(() => {
     return () => selectedFiles.forEach((f) => f.url && URL.revokeObjectURL(f.url));
@@ -60,7 +66,6 @@ const Upload = () => {
     if (direction === "prev" && currentIndex > 0) setCurrentIndex((c) => c - 1);
   };
 
-  // ➕ Ajouter un tag + émotion
   const addTagEmotion = () => {
     if (!newTag.trim()) return;
     setTagEmotionPairs((prev) => [
@@ -69,11 +74,36 @@ const Upload = () => {
     ]);
     setNewTag("");
     setNewEmotion("");
+    setTagSuggestions([]);
+    setEmotionSuggestions([]);
   };
 
   const removeTagEmotion = (index) => {
     setTagEmotionPairs((prev) => prev.filter((_, i) => i !== index));
   };
+
+  const handleTagChange = (value) => {
+    setNewTag(value);
+    if (value.startsWith("#")) {
+      const query = value.slice(1).toLowerCase();
+      setTagSuggestions(TAG_SUGGESTIONS.filter((t) => t.includes(query)));
+    } else {
+      setTagSuggestions([]);
+    }
+  };
+
+  const handleEmotionChange = (value) => {
+    setNewEmotion(value);
+    if (value.startsWith("@")) {
+      const query = value.slice(1).toLowerCase();
+      setEmotionSuggestions(EMOTION_SUGGESTIONS.filter((e) => e.includes(query)));
+    } else {
+      setEmotionSuggestions([]);
+    }
+  };
+
+  const selectTagSuggestion = (tag) => setNewTag(`#${tag}`);
+  const selectEmotionSuggestion = (emotion) => setNewEmotion(`@${emotion}`);
 
   const publishAll = async () => {
     if (selectedFiles.length === 0) return;
@@ -93,7 +123,8 @@ const Upload = () => {
         try {
           await createPost(token, item.file, {
             caption,
-            tagEmotionPairs,
+            tags: tagEmotionPairs.map((p) => ({ label: p.tag })),
+            emotions: tagEmotionPairs.filter((p) => p.emotion).map((p) => ({ type: p.emotion })),
             onUploadProgress: (event) => {
               const percent = Math.round((event.loaded * 100) / event.total);
               setUploadProgress((prev) => ({ ...prev, [item.name]: percent }));
@@ -108,7 +139,6 @@ const Upload = () => {
 
       await Promise.allSettled(uploadTasks);
 
-      // Reset après upload
       selectedFiles.forEach((s) => s.url && URL.revokeObjectURL(s.url));
       setSelectedFiles([]);
       setCaption("");
@@ -150,36 +180,61 @@ const Upload = () => {
             rows={3}
           />
 
-          {/* Champs pour tag + émotion */}
-          <div className="flex gap-2 mb-3">
+          {/* Champs tag + émotion */}
+          <div className="flex gap-2 mb-3 relative">
             <input
               value={newTag}
-              onChange={(e) => setNewTag(e.target.value)}
-              placeholder="Tag (ex: #amitié)"
+              onChange={(e) => handleTagChange(e.target.value)}
+              placeholder="Tag (#)"
               className="flex-1 p-2 border rounded"
             />
             <input
               value={newEmotion}
-              onChange={(e) => setNewEmotion(e.target.value)}
-              placeholder="Émotion (ex: joie)"
+              onChange={(e) => handleEmotionChange(e.target.value)}
+              placeholder="Émotion (@)"
               className="flex-1 p-2 border rounded"
             />
             <button onClick={addTagEmotion} className="px-3 bg-blue-600 text-white rounded">
               +
             </button>
+
+            {/* Suggestions autocomplete */}
+            {tagSuggestions.length > 0 && (
+              <div className="absolute top-full left-0 bg-white border rounded mt-1 w-full z-10">
+                {tagSuggestions.map((t, i) => (
+                  <div
+                    key={i}
+                    onClick={() => selectTagSuggestion(t)}
+                    className="p-2 hover:bg-gray-200 cursor-pointer"
+                  >
+                    #{t}
+                  </div>
+                ))}
+              </div>
+            )}
+            {emotionSuggestions.length > 0 && (
+              <div className="absolute top-full right-0 bg-white border rounded mt-1 w-full z-10">
+                {emotionSuggestions.map((e, i) => (
+                  <div
+                    key={i}
+                    onClick={() => selectEmotionSuggestion(e)}
+                    className="p-2 hover:bg-gray-200 cursor-pointer"
+                  >
+                    @{e}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Liste des tags ajoutés */}
+          {/* Liste tags ajoutés */}
           <div className="mb-2">
             {tagEmotionPairs.map((pair, i) => (
               <div key={i} className="flex justify-between items-center bg-gray-100 p-2 rounded mb-1">
                 <span>
                   <strong>{pair.tag}</strong> — {pair.emotion || "Aucune émotion"}
                 </span>
-                <button
-                  onClick={() => removeTagEmotion(i)}
-                  className="text-red-500 text-sm"
-                >
+                <button onClick={() => removeTagEmotion(i)} className="text-red-500 text-sm">
                   Supprimer
                 </button>
               </div>
@@ -188,7 +243,6 @@ const Upload = () => {
 
           {error && <p className="text-red-500 mb-2">{error}</p>}
 
-          {/* Barres de progression */}
           {selectedFiles.map((f) => (
             <div key={f.name} className="mb-1 flex items-center gap-2">
               <span className="flex-1">{f.name}</span>
