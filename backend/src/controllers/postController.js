@@ -12,10 +12,29 @@ exports.createPost = async (req, res) => {
       return res.status(400).json({ message: "Fichier manquant" });
     }
 
-    // Parse hashtags et émotions
-    const hashtags = req.body.hashtags ? JSON.parse(req.body.hashtags) : [];
-    const emotions = req.body.emotions ? JSON.parse(req.body.emotions) : [];
+        // Parse hashtags et émotions de manière sûre
+    let hashtags = [];
+    let emotions = [];
 
+    try {
+      hashtags = typeof req.body.hashtags === "string"
+        ? JSON.parse(req.body.hashtags)
+        : Array.isArray(req.body.hashtags)
+        ? req.body.hashtags
+        : [];
+    } catch {
+      hashtags = [];
+    }
+
+    try {
+      emotions = typeof req.body.emotions === "string"
+        ? JSON.parse(req.body.emotions)
+        : Array.isArray(req.body.emotions)
+        ? req.body.emotions
+        : [];
+    } catch {
+      emotions = [];
+    }
     const mediaType = req.file.mimetype.startsWith("video") ? "video" : "image";
 
     // Upload vers Cloudinary
