@@ -126,7 +126,7 @@ export const addReaction = async (token, shoutId, reactionType) => {
 };
 
 // -------------------- POSTS --------------------
-export const createPost = async (token, file, { caption = "", tagEmotionPairs = [] } = {}) => {
+export const createPost = async (token, file, { caption = "", tagEmotionPairs = [], onUploadProgress } = {}) => {
   if (!file) throw new Error("Fichier manquant");
   if (!token) throw new Error("Token manquant");
 
@@ -143,6 +143,7 @@ export const createPost = async (token, file, { caption = "", tagEmotionPairs = 
         "Content-Type": "multipart/form-data",
         Authorization: `Bearer ${token}`,
       },
+      onUploadProgress, // suivi upload
     });
 
     if (!response?.data?._id) {
@@ -156,7 +157,6 @@ export const createPost = async (token, file, { caption = "", tagEmotionPairs = 
     throw error;
   }
 };
-
 
 export const getPosts = async (token) => {
   try {
@@ -187,7 +187,6 @@ export const getUserPosts = async (token, userId) => {
     throw error;
   }
 };
-
 
 // -------------------- CHAT CONFIDENTIEL --------------------
 export const fetchMessages = async (token, pairId) => {
