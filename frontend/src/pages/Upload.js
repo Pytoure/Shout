@@ -105,54 +105,54 @@ const Upload = () => {
   const selectTagSuggestion = (tag) => setNewTag(`#${tag}`);
   const selectEmotionSuggestion = (emotion) => setNewEmotion(`@${emotion}`);
 
-  const publishAll = async () => {
-    if (selectedFiles.length === 0) return;
-    setPublishing(true);
-    setError("");
-    setUploadProgress({});
+      const publishAll = async () => {
+      if (selectedFiles.length === 0) return;
+      setPublishing(true);
+      setError("");
+      setUploadProgress({});
 
-    const token = localStorage.getItem("token");
-    if (!token) {
-      setError("Utilisateur non connecté.");
-      setPublishing(false);
-      return;
-    }
+      const token = localStorage.getItem("token");
+      if (!token) {
+        setError("Utilisateur non connecté.");
+        setPublishing(false);
+        return;
+      }
 
-    try {
-      const uploadTasks = selectedFiles.map(async (item) => {
-        try {
-          await createPost(token, item.file, {
-            caption,
-            tags: tagEmotionPairs.map((p) => ({ label: p.tag })),
-            emotions: tagEmotionPairs.filter((p) => p.emotion).map((p) => ({ type: p.emotion })),
-            onUploadProgress: (event) => {
-              const percent = Math.round((event.loaded * 100) / event.total);
-              setUploadProgress((prev) => ({ ...prev, [item.name]: percent }));
-            },
-          });
-          setUploadProgress((prev) => ({ ...prev, [item.name]: 100 }));
-        } catch (err) {
-          console.error("Erreur upload :", err);
-          setUploadProgress((prev) => ({ ...prev, [item.name]: -1 }));
-        }
-      });
+      try {
+        const uploadTasks = selectedFiles.map(async (item) => {
+          try {
+            await createPost(token, item.file, {
+              caption,
+              tagEmotionPairs,
+              onUploadProgress: (event) => {
+                const percent = Math.round((event.loaded * 100) / event.total);
+                setUploadProgress((prev) => ({ ...prev, [item.name]: percent }));
+              },
+            });
+            setUploadProgress((prev) => ({ ...prev, [item.name]: 100 }));
+          } catch (err) {
+            console.error("Erreur upload :", err);
+            setUploadProgress((prev) => ({ ...prev, [item.name]: -1 }));
+          }
+        });
 
-      await Promise.allSettled(uploadTasks);
+        await Promise.allSettled(uploadTasks);
 
-      selectedFiles.forEach((s) => s.url && URL.revokeObjectURL(s.url));
-      setSelectedFiles([]);
-      setCaption("");
-      setTagEmotionPairs([]);
-      setPreviewMode(false);
-      setCurrentIndex(0);
-      alert("✅ Publication terminée !");
-    } catch (err) {
-      console.error("Erreur publication :", err);
-      setError("Erreur serveur inattendue.");
-    } finally {
-      setPublishing(false);
-    }
-  };
+        // Reset après upload
+        selectedFiles.forEach((s) => s.url && URL.revokeObjectURL(s.url));
+        setSelectedFiles([]);
+        setCaption("");
+        setTagEmotionPairs([]);
+        setPreviewMode(false);
+        setCurrentIndex(0);
+        alert("✅ Publication terminée !");
+      } catch (err) {
+        console.error("Erreur publication :", err);
+        setError("Erreur serveur inattendue.");
+      } finally {
+        setPublishing(false);
+      }
+    };
 
   // ----------- MODE PREVIEW -----------
   if (previewMode && selectedFiles.length > 0) {
