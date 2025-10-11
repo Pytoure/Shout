@@ -22,7 +22,6 @@ const Videos = () => {
   const [expandedCaptions, setExpandedCaptions] = useState({});
   const [showSearchBar, setShowSearchBar] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [previewIndex, setPreviewIndex] = useState(null);
   const [reactionsCount, setReactionsCount] = useState({});
   const [followingUsers, setFollowingUsers] = useState({});
 
@@ -150,122 +149,7 @@ const Videos = () => {
     }
   };
 
-  // Mode preview
-  if (previewIndex !== null) {
-    const post = filteredPosts[previewIndex];
-    const isPaused = pausedVideos[previewIndex] || false;
-    const isMuted = mutedVideos[previewIndex] || false;
-    const isExpanded = expandedCaptions[post._id] || false;
-    const isFollowing = followingUsers[post.user._id] || false;
-
-    return (
-      <div className="min-h-screen bg-black p-4 flex flex-col items-center">
-        <header className="w-full flex justify-between mb-4">
-          <button onClick={() => setPreviewIndex(null)} className="text-white text-lg">
-            ← Retour
-          </button>
-        </header>
-        <div className="w-full max-w-md flex flex-col items-center">
-          {post.mediaType === "video" ? (
-            <video
-              ref={(el) => (videoRefs.current[previewIndex] = el)}
-              src={post.mediaUrl}
-              loop
-              muted={isMuted}
-              playsInline
-              controls
-              autoPlay
-              className="max-h-[60vh] w-full object-contain rounded-lg"
-            />
-          ) : (
-            <img
-              src={post.mediaUrl}
-              alt="preview"
-              className="max-h-[60vh] w-full object-contain rounded-lg"
-            />
-          )}
-
-          {/* Infos et Follow */}
-          <div className="mt-4 w-full flex justify-between items-center">
-            <div>
-              <p className="text-white font-semibold">{post.user?.username}</p>
-              <p className="text-white text-sm mt-1">
-                {isExpanded
-                  ? post.caption
-                  : post.caption?.length > 100
-                  ? `${post.caption.slice(0, 100)}...`
-                  : post.caption}{" "}
-                {post.caption?.length > 100 && (
-                  <span
-                    className="text-blue-400 cursor-pointer"
-                    onClick={() => toggleCaption(post._id)}
-                  >
-                    {isExpanded ? " Réduire" : " Lire la suite"}
-                  </span>
-                )}
-              </p>
-              <div className="flex flex-wrap gap-2 mt-1">
-                {post.hashtags?.map((h, i) => (
-                  <span key={i} className="px-2 py-1 bg-blue-200 rounded text-xs">
-                    #{h}
-                  </span>
-                ))}
-                {post.emotions?.map((e, i) => (
-                  <span key={i} className="px-2 py-1 bg-pink-200 rounded text-xs">
-                    @{e}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <button
-              onClick={() => toggleFollow(post.user._id)}
-              className={`px-3 py-1 rounded font-semibold ${
-                isFollowing ? "bg-gray-300 text-black" : "bg-blue-500 text-white"
-              }`}
-            >
-              {isFollowing ? "Unfollow" : "Follow"}
-            </button>
-          </div>
-
-          {/* Réactions */}
-          <div className="flex gap-4 mt-4">
-            {reactionsList.map((r) => (
-              <button
-                key={r.type}
-                onClick={() => handleReaction(post._id, r.type)}
-                className="relative px-3 py-1 bg-white/20 hover:bg-white/40 rounded-full transition-transform transform hover:scale-125 text-xl"
-              >
-                {r.label}
-                <span className="absolute top-0 right-0 -mt-2 -mr-2 text-xs bg-red-500 px-1 rounded-full">
-                  {reactionsCount[post._id]?.[r.type] || 0}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          {/* Son / Pause */}
-          {post.mediaType === "video" && (
-            <div className="flex gap-2 mt-4">
-              <button
-                className="px-3 py-1 bg-black/40 text-white rounded"
-                onClick={() => toggleMute(previewIndex)}
-              >
-                {isMuted ? <BsVolumeMute /> : <BsVolumeUp />}
-              </button>
-              <button
-                className="px-3 py-1 bg-black/40 text-white rounded"
-                onClick={() => handleVideoClick(previewIndex)}
-              >
-                {isPaused ? "▶️" : "⏸️"}
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  // Mode scroll
+  // --- CONTENU SCROLLABLE ---
   return (
     <div className="flex flex-col h-screen bg-black">
       {/* Barre de recherche */}
@@ -314,7 +198,7 @@ const Videos = () => {
               >
                 <div
                   className="relative w-full h-full md:w-[600px] md:h-[90%] flex justify-center items-center cursor-pointer"
-                  onClick={() => setPreviewIndex(index)}
+                  onClick={() => handleVideoClick(index)}
                 >
                   {post.mediaType === "video" ? (
                     <video
@@ -337,22 +221,18 @@ const Videos = () => {
 
                   {/* Overlay Pause */}
                   {isPaused && post.mediaType === "video" && (
-                    <div className="absolute inset-0 flex justify-center items-center text-white text-6xl pointer-events-none">
-                      <AiOutlinePause />
-                    </div>
-                  )}
-
-                  {/* Toggle son */}
-                  {post.mediaType === "video" && (
-                    <button
-                      className="absolute bottom-28 right-4 text-white text-2xl bg-black/40 p-2 rounded-full"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleMute(index);
-                      }}
-                    >
-                      {isMuted ? <BsVolumeMute /> : <BsVolumeUp />}
-                    </button>
+                    <>
+                      <div className="absolute inset-0 flex justify-center items-center text-white text-6xl pointer-events-none">
+                        <AiOutlinePause />
+                      </div>
+                      {/* Toggle son au-dessus du milieu */}
+                      <button
+                        className="absolute top-1/3 right-4 text-white text-2xl bg-black/40 p-2 rounded-full"
+                        onClick={(e) => { e.stopPropagation(); toggleMute(index); }}
+                      >
+                        {isMuted ? <BsVolumeMute /> : <BsVolumeUp />}
+                      </button>
+                    </>
                   )}
 
                   {/* Profil et follow */}
@@ -376,7 +256,7 @@ const Videos = () => {
                   </div>
 
                   {/* Caption + tags */}
-                  <div className="absolute bottom-24 left-4 text-white max-w-[70%]">
+                  <div className="absolute bottom-16 left-4 text-white max-w-[70%]">
                     <p className="text-sm">
                       {isExpanded
                         ? post.caption
@@ -407,7 +287,7 @@ const Videos = () => {
                   </div>
 
                   {/* Réactions verticales */}
-                  <div className="absolute right-4 bottom-24 flex flex-col items-center gap-4">
+                  <div className="absolute right-4 bottom-16 flex flex-col items-center gap-4">
                     {reactionsList.map((r) => (
                       <button
                         key={r.type}
