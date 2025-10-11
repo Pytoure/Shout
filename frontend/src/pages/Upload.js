@@ -3,27 +3,18 @@ import { AiOutlineCamera, AiOutlineClose } from "react-icons/ai";
 import { createPost } from "../services/api";
 
 const MAX_FILE_SIZE_MB = 50;
-const MAX_TAGS = 10;
-
-// Suggestions fixes
-const TAG_SUGGESTIONS = ["#Vacance", "#Real", "#Fun", "#Plage", "#Travel", "#Sport", "#Work", "#Relax"];
-const EMOTION_SUGGESTIONS = ["@Joie", "@Tristesse", "@Amour", "@Colere", "@Excitation", "@Fierte", "@Calme", "@Motivation"];
 
 const Upload = () => {
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
 
   const [selectedFiles, setSelectedFiles] = useState([]);
-  const [tags, setTags] = useState([]); // { tag, emotion }
-  const [tagInput, setTagInput] = useState("");
   const [currentIndex, setCurrentIndex] = useState(0);
   const [previewMode, setPreviewMode] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
   const [caption, setCaption] = useState("");
   const [uploadProgress, setUploadProgress] = useState({});
-  const [suggestions, setSuggestions] = useState([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -63,63 +54,11 @@ const Upload = () => {
     setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // --- Gestion de la saisie et suggestions ---
-  const handleInputChange = (e) => {
-    const val = e.target.value;
-    setTagInput(val);
-
-    if (val.includes("#")) {
-      setSuggestions(TAG_SUGGESTIONS.filter((t) => t.toLowerCase().includes(val.toLowerCase())));
-      setShowSuggestions(true);
-    } else if (val.includes("@")) {
-      setSuggestions(EMOTION_SUGGESTIONS.filter((emo) => emo.toLowerCase().includes(val.toLowerCase())));
-      setShowSuggestions(true);
-    } else {
-      setShowSuggestions(false);
-    }
-  };
-
-  const selectSuggestion = (sug) => {
-    setTagInput((prev) => {
-      const parts = prev.trim().split(" ");
-      parts[parts.length - 1] = sug;
-      return parts.join(" ") + " ";
-    });
-    setShowSuggestions(false);
-  };
-
-  // --- Ajout d’un tag + émotion ---
-  const addTag = () => {
-    const val = tagInput.trim();
-    if (!val) return;
-
-    const parts = val.split(" ");
-    if (!parts[0].startsWith("#")) {
-      setError("Chaque tag doit commencer par #tag, suivi optionnellement de @emotion.");
-      return;
-    }
-
-    const tag = parts[0];
-    const emotion = parts[1]?.startsWith("@") ? parts[1] : "";
-
-    if (tags.length >= MAX_TAGS) {
-      setError(`Maximum ${MAX_TAGS} tags par publication.`);
-      return;
-    }
-
-    setTags((prev) => [...prev, { tag, emotion }]);
-    setTagInput("");
-    setError("");
-  };
-
-  const removeTag = (idx) => setTags((prev) => prev.filter((_, i) => i !== idx));
-
   const changeMedia = (direction) => {
     if (direction === "next" && currentIndex < selectedFiles.length - 1) setCurrentIndex((c) => c + 1);
     if (direction === "prev" && currentIndex > 0) setCurrentIndex((c) => c - 1);
   };
 
-  // --- Publication des fichiers ---
   const publishAll = async () => {
     if (selectedFiles.length === 0) return;
     setPublishing(true);
@@ -135,15 +74,9 @@ const Upload = () => {
 
     try {
       const uploadPromises = selectedFiles.map(async (item) => {
-        const tagEmotionPairs = tags.map((t) => ({
-          tag: t.tag.replace(/^#/, ""),
-          emotion: t.emotion.replace(/^@/, "")
-        }));
-
         try {
           await createPost(token, item.file, {
             caption: caption.trim(),
-            tagEmotionPairs,
             onUploadProgress: (progressEvent) => {
               const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
               setUploadProgress((prev) => ({ ...prev, [item.name]: percent }));
@@ -159,8 +92,6 @@ const Upload = () => {
       await Promise.allSettled(uploadPromises);
       selectedFiles.forEach((s) => s.url && URL.revokeObjectURL(s.url));
       setSelectedFiles([]);
-      setTags([]);
-      setTagInput("");
       setCaption("");
       setCurrentIndex(0);
       setPreviewMode(false);
@@ -196,39 +127,6 @@ const Upload = () => {
             className="w-full p-2 border rounded mb-2 resize-none"
             rows={3}
           />
-
-          <div className="relative flex gap-2 mb-2">
-            <input
-              value={tagInput}
-              onChange={handleInputChange}
-              placeholder="#tag @emotion"
-              className="px-2 py-1 border rounded flex-1"
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  addTag();
-                }
-              }}
-            />
-            <button onClick={addTag} className="px-3 py-1 bg-blue-600 text-white rounded">Ajouter</button>
-
-            {showSuggestions && (
-              <ul className="absolute top-full left-0 bg-white border w-full max-h-32 overflow-auto z-10 shadow-md">
-                {suggestions.map((s, i) => (
-                  <li key={i} onClick={() => selectSuggestion(s)} className="p-1 cursor-pointer hover:bg-gray-200">{s}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <div className="flex flex-wrap gap-2 mb-4">
-            {tags.map((t, i) => (
-              <span key={i} className="px-2 py-1 rounded flex items-center gap-1 bg-gradient-to-r from-blue-200 to-pink-200">
-                {t.tag} {t.emotion}
-                <button onClick={() => removeTag(i)} className="text-sm">✕</button>
-              </span>
-            ))}
-          </div>
 
           {error && <p className="text-red-500 mb-2">{error}</p>}
 

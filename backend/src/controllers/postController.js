@@ -1,34 +1,6 @@
 const Post = require("../models/Post");
 const cloudinary = require("../config/cloudinary");
 
-// --- Extraction automatique des paires #tag @emotion ---
-const parseTags = (caption) => {
-  if (!caption || typeof caption !== "string") return [];
-
-  // Ce regex capture #tag suivi de @emotion (espaces optionnels)
-  const regex = /#([\p{L}\p{N}_]+)\s*@([\p{L}\p{N}_]+)/gu;
-  const tags = [];
-  let match;
-
-  while ((match = regex.exec(caption)) !== null) {
-    tags.push({
-      tag: match[1],
-      emotion: match[2],
-    });
-  }
-
-  // Si aucun match complet (#tag @emotion), on capture juste les #tag seuls
-  if (tags.length === 0) {
-    const singleTagRegex = /#([\p{L}\p{N}_]+)/gu;
-    let singleMatch;
-    while ((singleMatch = singleTagRegex.exec(caption)) !== null) {
-      tags.push({ tag: singleMatch[1], emotion: null });
-    }
-  }
-
-  return tags;
-};
-
 // --- Créer un post avec média ---
 exports.createPost = async (req, res) => {
   try {
@@ -57,12 +29,10 @@ exports.createPost = async (req, res) => {
     };
 
     const uploaded = await uploadToCloudinary(req.file.buffer, mediaType);
+
     if (!uploaded?.secure_url) {
       return res.status(500).json({ message: "Erreur Cloudinary : pas d'URL retournée" });
     }
-
-    // --- Extraction automatique des tags ---
-    const tags = parseTags(req.body.caption);
 
     // --- Création du post ---
     const newPost = new Post({
@@ -70,7 +40,6 @@ exports.createPost = async (req, res) => {
       mediaUrl: uploaded.secure_url,
       mediaType,
       caption: req.body.caption || "",
-      tags, // tableau { tag, emotion }
     });
 
     const savedPost = await newPost.save();
@@ -91,7 +60,6 @@ exports.getPosts = async (req, res) => {
     const formatted = posts.map((p) => ({
       _id: p._id,
       user: p.userId,
-      tags: p.tags,
       mediaUrl: p.mediaUrl,
       mediaType: p.mediaType,
       caption: p.caption,
@@ -116,7 +84,6 @@ exports.getUserPosts = async (req, res) => {
     const formatted = posts.map((p) => ({
       _id: p._id,
       user: p.userId,
-      tags: p.tags,
       mediaUrl: p.mediaUrl,
       mediaType: p.mediaType,
       caption: p.caption,

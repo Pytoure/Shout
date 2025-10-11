@@ -126,7 +126,7 @@ export const addReaction = async (token, shoutId, reactionType) => {
 };
 
 // -------------------- POSTS --------------------
-export const createPost = async (token, file, { caption = "", tagEmotionPairs = [], onUploadProgress } = {}) => {
+export const createPost = async (token, file, { caption = "", onUploadProgress } = {}) => {
   if (!file) throw new Error("Fichier manquant");
   if (!token) throw new Error("Token manquant");
 
@@ -136,7 +136,6 @@ export const createPost = async (token, file, { caption = "", tagEmotionPairs = 
     const formData = new FormData();
     formData.append("file", file);
     formData.append("caption", caption.trim());
-    formData.append("tagEmotionPairs", JSON.stringify(tagEmotionPairs));
 
     const response = await axiosInstance.post("/posts", formData, {
       headers: {

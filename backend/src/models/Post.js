@@ -9,15 +9,9 @@ const PostSchema = new mongoose.Schema(
     },
 
     caption: { 
-      type: String 
+      type: String, 
+      default: "" 
     },
-
-    tags: [
-      {
-        tag: { type: String, required: true },
-        emotion: { type: String, default: null }, // null si pas d’émotion
-      }
-    ],
 
     mediaUrl: { 
       type: String, 
