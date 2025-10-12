@@ -28,12 +28,14 @@ const Videos = () => {
 
   const videoRefs = useRef([]);
 
-  // Charger les posts
+  // --- Fetch posts ---
   useEffect(() => {
     const fetchPosts = async () => {
+      if (!user?.token) return;
+
       try {
-        console.log("[DEBUG] Récupération shouts");
-        const data = await getPosts(user?.token);
+        console.log("[DEBUG] Récupération des posts...");
+        const data = await getPosts(user.token);
 
         if (!Array.isArray(data)) {
           console.error("Réponse inattendue du backend :", data);
@@ -41,29 +43,36 @@ const Videos = () => {
           return;
         }
 
-        setPosts(data);
-        setFilteredPosts(data);
+        // Filtrer les posts valides
+        const validPosts = data.filter((p) => p?._id && p?.mediaUrl);
+        if (!validPosts.length) {
+          console.warn("[DEBUG] Aucun post valide trouvé :", data);
+        }
 
+        setPosts(validPosts);
+        setFilteredPosts(validPosts);
+
+        // Initialiser réactions et follow
         const initialReactions = {};
         const initialFollowing = {};
-        data.forEach((p) => {
+        validPosts.forEach((p) => {
           initialReactions[p._id] = p.reactions || {};
-          if (p.user?._id) initialFollowing[p.user._id] = p.user.isFollowed || false;
+          if (p.user?._id) initialFollowing[p.user._id] = !!p.user.isFollowed;
         });
-
         setReactionsCount(initialReactions);
         setFollowingUsers(initialFollowing);
-        console.log("[DEBUG] Shouts récupérés :", data.length);
+
+        console.log("[DEBUG] Posts récupérés :", validPosts.length);
       } catch (err) {
         console.warn("[getPosts] Erreur réseau :", err);
         setErrorMsg("Impossible de se connecter au serveur.");
       }
     };
 
-    if (user?.token) fetchPosts();
+    fetchPosts();
   }, [user]);
 
-  // Lecture/pause auto
+  // --- Lecture auto / pause ---
   useEffect(() => {
     if (!filteredPosts.length) return;
 
@@ -89,16 +98,12 @@ const Videos = () => {
     return () => observer.disconnect();
   }, [filteredPosts]);
 
+  // --- Gestion clics ---
   const handleVideoClick = (index) => {
     const video = videoRefs.current[index];
     if (!video) return;
-    if (video.paused) {
-      video.play().catch(() => {});
-      setPausedVideos((prev) => ({ ...prev, [index]: false }));
-    } else {
-      video.pause();
-      setPausedVideos((prev) => ({ ...prev, [index]: true }));
-    }
+    if (video.paused) video.play().catch(() => setPausedVideos((prev) => ({ ...prev, [index]: false })));
+    else video.pause() && setPausedVideos((prev) => ({ ...prev, [index]: true }));
   };
 
   const toggleMute = (index) => {
@@ -112,7 +117,7 @@ const Videos = () => {
     setExpandedCaptions((prev) => ({ ...prev, [postId]: !prev[postId] }));
   };
 
-  // Recherche
+  // --- Recherche ---
   const handleSearch = () => {
     const query = searchQuery.toLowerCase().trim();
     if (!query) return setFilteredPosts(posts);
@@ -132,7 +137,7 @@ const Videos = () => {
     setShowSearchBar(false);
   };
 
-  // Réactions instantanées
+  // --- Réactions ---
   const handleReaction = async (postId, type) => {
     setReactionsCount((prev) => ({
       ...prev,
@@ -143,18 +148,18 @@ const Videos = () => {
     }));
 
     try {
-      await addReaction(postId, type, user.token);
+      await addReaction(user.token, postId, type);
     } catch (err) {
       console.error("Erreur réaction:", err);
     }
   };
 
-  // Follow instantané
+  // --- Follow / Unfollow ---
   const toggleFollow = async (userId) => {
     setFollowingUsers((prev) => ({ ...prev, [userId]: !prev[userId] }));
     try {
-      if (followingUsers[userId]) await unfollowUser(userId, user.token);
-      else await followUser(userId, user.token);
+      if (followingUsers[userId]) await unfollowUser(user.token, userId);
+      else await followUser(user.token, userId);
     } catch (err) {
       console.error("Erreur follow/unfollow:", err);
     }
@@ -213,7 +218,7 @@ const Videos = () => {
             const isPaused = pausedVideos[index] || false;
             const isMuted = mutedVideos[index] || false;
             const isExpanded = expandedCaptions[post._id] || false;
-            const isFollowing = followingUsers[post.user._id] || false;
+            const isFollowing = followingUsers[post.user?._id] || false;
 
             return (
               <div
@@ -267,17 +272,19 @@ const Videos = () => {
                       />
                       <p className="text-white font-semibold">{post.user?.username || "Anonyme"}</p>
                     </div>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleFollow(post.user._id);
-                      }}
-                      className={`px-3 py-1 rounded text-sm font-semibold ${
-                        isFollowing ? "bg-gray-300 text-black" : "bg-blue-500 text-white"
-                      }`}
-                    >
-                      {isFollowing ? "Unfollow" : "Follow"}
-                    </button>
+                    {post.user?._id && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleFollow(post.user._id);
+                        }}
+                        className={`px-3 py-1 rounded text-sm font-semibold ${
+                          isFollowing ? "bg-gray-300 text-black" : "bg-blue-500 text-white"
+                        }`}
+                      >
+                        {isFollowing ? "Unfollow" : "Follow"}
+                      </button>
+                    )}
                   </div>
 
                   {/* Caption + tags */}
