@@ -88,23 +88,24 @@ const GEM = () => {
     if (!cardRef.current) return;
     setSharing(true);
     try {
-      // Création d'une clone de la card pour le partage propre
+      // Wrapper pour capture propre
+      const wrapper = document.createElement("div");
+      wrapper.style.width = "1200px";
+      wrapper.style.padding = "40px";
+      wrapper.style.background = "white";
+      wrapper.style.borderRadius = "32px";
+      wrapper.style.display = "inline-block";
+      wrapper.style.boxSizing = "border-box";
+
       const clone = cardRef.current.cloneNode(true);
-      // Supprimer les éléments non désirés dans le clone
-      const shareButton = clone.querySelector(".share-btn");
-      if (shareButton) shareButton.remove();
-      // Mettre le titre correct
-      const titleElem = clone.querySelector(".gem-title");
-      if (titleElem) titleElem.textContent = `GEM • ${user?.fullName || user?.username || "Moi"}`;
+      // Remplacer le titre pour export
+      clone.querySelector(".gem-title").textContent = `GEM • ${user.fullname || user.username || "User"}`;
+      wrapper.appendChild(clone);
 
-      // Canvas
-      const container = document.createElement("div");
-      container.style.position = "fixed";
-      container.style.left = "-10000px";
-      container.appendChild(clone);
-      document.body.appendChild(container);
+      document.body.appendChild(wrapper);
+      const canvas = await html2canvas(wrapper, { scale: 2, useCORS: true, backgroundColor: null });
+      document.body.removeChild(wrapper);
 
-      const canvas = await html2canvas(clone, { scale: 2, backgroundColor: null, useCORS: true });
       const blob = await new Promise((res) => canvas.toBlob(res, "image/png", 0.92));
       const file = new File([blob], `GEM-${user?.username || "me"}.png`, { type: "image/png" });
 
@@ -113,16 +114,15 @@ const GEM = () => {
       } else {
         const url = URL.createObjectURL(blob);
         window.open(url, "_blank");
-        alert("Image ouverte dans un nouvel onglet !");
+        try {
+          await navigator.clipboard.writeText(shareMessage);
+        } catch {}
       }
-
-      document.body.removeChild(container);
-      setSharing(false);
     } catch (err) {
       console.error(err);
       alert("Impossible de générer l'image.");
-      setSharing(false);
     }
+    setSharing(false);
   };
 
   const bgGradientCss = `linear-gradient(135deg, ${dominantGradient[0]} 0%, ${dominantGradient[1]} 100%)`;
@@ -130,31 +130,25 @@ const GEM = () => {
   return (
     <div className="min-h-screen flex flex-col items-center" style={{ background: "linear-gradient(180deg, #fff8fb 0%, #f3f7ff 100%)" }}>
       {/* Header */}
-      <header className="fixed top-0 left-0 right-0 z-50 px-4 py-3 bg-transparent">
-        <div className="max-w-4xl mx-auto flex items-center gap-4">
-          <button onClick={() => navigate(-1)} className="p-2 rounded-full bg-white shadow-sm hover:scale-95 transition">
-            <AiOutlineArrowLeft className="text-2xl text-gray-700" />
-          </button>
-          <h1 className="text-2xl font-extrabold">GEM • {user?.fullName || user?.username || "Moi"}</h1>
-        </div>
+      <header className="fixed top-0 left-0 right-0 z-50 px-4 py-3 bg-transparent flex items-center gap-4">
+        <button onClick={() => navigate(-1)} className="p-2 rounded-full bg-white shadow-sm hover:scale-95 transition">
+          <AiOutlineArrowLeft className="text-2xl text-gray-700" />
+        </button>
+        <h1 className="text-2xl font-extrabold">GEM • {user.fullname || user.username || "User"}</h1>
       </header>
 
-      {/* Texte d'incitation */}
-      <div className="mt-32 max-w-3xl px-4 text-center">
-        <p className="text-gray-600 text-sm">
-          Plus vous partagez des shouts sincères, plus votre GEM sera précis ! (au moins 1 par jour)
-        </p>
+      {/* Info texte hors graphique */}
+      <div className="mt-24 max-w-3xl px-4 text-center text-gray-600 text-sm">
+        Plus vous partagez des shouts sincères, plus votre GEM sera précis ! (au moins 1 par jour)
       </div>
 
-      {/* Card */}
-      <main className="flex-1 w-full flex items-center justify-center pt-4 pb-20 px-4">
-        <div ref={cardRef} className="w-full max-w-3xl rounded-3xl shadow-2xl overflow-hidden relative">
+      {/* Card / Graphique */}
+      <main className="flex-1 w-full flex items-center justify-center pt-6 pb-24 px-4">
+        <div ref={cardRef} className="w-full max-w-3xl rounded-3xl shadow-2xl overflow-hidden" style={{ background: "rgba(255,255,255,0.82)", backdropFilter: "blur(8px)", border: "1px solid rgba(255,255,255,0.6)" }}>
           <div style={{ background: bgGradientCss }} className="h-36 w-full" />
           <div className="p-6 -mt-16">
-            <h2 className="gem-title text-xl font-bold mb-2">
-              GEM • {user?.fullName || user?.username || "Moi"}
-            </h2>
-            <div className="bg-gradient-to-b from-white/60 to-white/40 rounded-2xl p-4 shadow-inner relative">
+            <h2 className="gem-title text-xl font-bold mb-2">Semaine émotionnelle</h2>
+            <div className="bg-gradient-to-b from-white/60 to-white/40 rounded-2xl p-4 shadow-inner">
               {data.length === 0 ? (
                 <div className="p-8 text-center text-gray-500">Aucun shout cette semaine</div>
               ) : (
@@ -181,21 +175,21 @@ const GEM = () => {
                   </ResponsiveContainer>
                 </div>
               )}
-
-              {/* Bouton partager en bas, légèrement décalé */}
-              <div className="absolute bottom-[-10px] right-4 share-btn">
-                <button
-                  onClick={handleShareImage}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-full text-white shadow transition ${sharing ? "bg-gray-400" : "bg-gradient-to-br from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600"}`}
-                  disabled={sharing}
-                >
-                  <AiOutlineShareAlt /> {sharing ? "Génération..." : "Partager"}
-                </button>
-              </div>
             </div>
           </div>
         </div>
       </main>
+
+      {/* Bouton partager en bas */}
+      <div className="fixed bottom-6 right-6">
+        <button
+          onClick={handleShareImage}
+          className={`flex items-center gap-2 px-5 py-3 rounded-full text-white shadow-lg transition ${sharing ? "bg-gray-400" : "bg-gradient-to-br from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600"}`}
+          disabled={sharing}
+        >
+          <AiOutlineShareAlt className="text-xl" /> {sharing ? "Génération..." : "Partager"}
+        </button>
+      </div>
     </div>
   );
 };
