@@ -28,8 +28,16 @@ const Videos = () => {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
   const [progressVideos, setProgressVideos] = useState({});
+  const [screenHeight, setScreenHeight] = useState(window.innerHeight);
 
   const videoRefs = useRef([]);
+
+  // --- Mise à jour hauteur écran dynamique (mobile PWA) ---
+  useEffect(() => {
+    const handleResize = () => setScreenHeight(window.innerHeight);
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
 
   // --- Fetch posts ---
   useEffect(() => {
@@ -164,11 +172,20 @@ const Videos = () => {
     }
   };
 
-  if (loading) return <div className="h-screen flex justify-center items-center bg-black text-white"><div className="w-16 h-16 border-4 border-white border-t-transparent rounded-full animate-spin"></div></div>;
-  if (errorMsg) return <div className="h-screen flex flex-col justify-center items-center text-white bg-black"><p className="text-lg mb-3">{errorMsg}</p><button onClick={() => window.location.reload()} className="px-4 py-2 bg-blue-500 rounded text-white">Réessayer</button></div>;
+  if (loading) return (
+    <div className="h-screen flex justify-center items-center bg-black text-white">
+      <div className="w-16 h-16 border-4 border-white border-t-transparent rounded-full animate-spin"></div>
+    </div>
+  );
+  if (errorMsg) return (
+    <div className="h-screen flex flex-col justify-center items-center text-white bg-black">
+      <p className="text-lg mb-3">{errorMsg}</p>
+      <button onClick={() => window.location.reload()} className="px-4 py-2 bg-blue-500 rounded text-white">Réessayer</button>
+    </div>
+  );
 
   return (
-    <div className="flex flex-col h-screen w-full bg-black">
+    <div className="flex flex-col w-full bg-black" style={{ height: screenHeight }}>
       {/* Barre recherche */}
       <div className="fixed top-0 w-full z-50 flex justify-center items-center p-2">
         {!showSearchBar ? (
@@ -183,30 +200,33 @@ const Videos = () => {
         )}
       </div>
 
-      {/* Contenu scroll vertical */}
-<div className="flex-1 overflow-y-scroll snap-y snap-mandatory flex flex-col w-full">
-  {filteredPosts.map((post, index) => {
-    const isPaused = pausedVideos[index] || false;
-    const isMuted = mutedVideos[index] || false;
-    const isExpanded = expandedCaptions[post._id] || false;
-    const isFollowing = followingUsers[post.user?._id] || false;
+      {/* Contenu scrollable */}
+      <div className="overflow-y-scroll snap-y snap-mandatory flex flex-col w-full" style={{ height: screenHeight, scrollSnapType: "y mandatory" }}>
+        {filteredPosts.map((post, index) => {
+          const isPaused = pausedVideos[index] || false;
+          const isMuted = mutedVideos[index] || false;
+          const isExpanded = expandedCaptions[post._id] || false;
+          const isFollowing = followingUsers[post.user?._id] || false;
 
-    return (
-      <div key={post._id || index} className="h-screen flex justify-center items-center snap-start relative w-full">
-        <div className="relative w-full h-full flex justify-center items-center cursor-pointer overflow-hidden"
-             onClick={() => handleVideoClick(index)}>
-          {post.mediaType === "video" ? (
-            <video 
-              ref={el => videoRefs.current[index] = el} 
-              src={post.mediaUrl} 
-              loop muted={isMuted} 
-              playsInline controls={false} 
-              autoPlay 
-              onTimeUpdate={() => handleTimeUpdate(index)}
-              className="w-full h-full object-cover"/>
-          ) : (
-            <img src={post.mediaUrl} alt="post" className="w-full h-full object-contain"/>
-          )}
+          return (
+            <div key={post._id || index} className="flex justify-center items-center snap-start relative w-full" style={{ height: screenHeight }}>
+              <div className="relative w-full h-full flex justify-center items-center cursor-pointer overflow-hidden"
+                   onClick={() => handleVideoClick(index)}>
+
+                {/* Vidéo ou image */}
+                {post.mediaType === "video" ? (
+                  <video
+                    ref={el => videoRefs.current[index] = el}
+                    src={post.mediaUrl}
+                    loop muted={isMuted}
+                    playsInline controls={false}
+                    autoPlay
+                    onTimeUpdate={() => handleTimeUpdate(index)}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <img src={post.mediaUrl} alt="post" className="w-full h-full object-contain"/>
+                )}
 
                 {/* Toggle mute */}
                 <button className="absolute top-4 right-4 text-white text-2xl bg-black/40 p-2 rounded-full"
@@ -230,7 +250,7 @@ const Videos = () => {
                 </div>
 
                 {/* Réactions + follow ➕/➖ */}
-                <div className="absolute right-4 bottom-16 flex flex-col items-center gap-4">
+                <div className="absolute right-4 top-16 flex flex-col items-center gap-4">
                   {post.user?._id && (
                     <button onClick={e => { e.stopPropagation(); toggleFollow(post.user._id); }}
                             className="w-12 h-12 flex justify-center items-center rounded-full bg-blue-500 text-white text-xl mb-2">
