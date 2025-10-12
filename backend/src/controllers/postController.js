@@ -24,7 +24,6 @@ exports.createPost = async (req, res) => {
 
     const mediaType = req.file.mimetype.startsWith("video") ? "video" : "image";
     const uploaded = await uploadToCloudinary(req.file.buffer, mediaType);
-    if (!uploaded?.secure_url) return res.status(500).json({ message: "Erreur Cloudinary : pas d'URL retournée" });
 
     const tags = req.body.tags ? JSON.parse(req.body.tags) : [];
     const emotions = req.body.emotions ? JSON.parse(req.body.emotions) : [];
@@ -54,21 +53,21 @@ exports.getPosts = async (req, res) => {
       .sort({ createdAt: -1 })
       .populate("userId", "username avatar");
 
-    const formatted = posts.map((p) => ({
+    const formatted = posts.map(p => ({
       _id: p._id,
-      user: p.userId || null, // 👈 si userId est null, renvoie null
+      user: p.userId || null,
       mediaUrl: p.mediaUrl,
       mediaType: p.mediaType,
       caption: p.caption,
       tags: p.tags,
       emotions: p.emotions,
       reactions: p.reactions || [],
-      reactionCounts: typeof p.countReactions === "function" ? p.countReactions() : {},
+      reactionCounts: p.countReactions(),
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
     }));
 
-    res.json(formatted.length ? formatted : []); // 👈 renvoie un tableau vide si aucun post
+    res.json(formatted);
   } catch (err) {
     console.error("Erreur récupération posts :", err);
     res.status(500).json({ message: "Erreur serveur", error: err.message });
@@ -82,7 +81,7 @@ exports.getUserPosts = async (req, res) => {
       .sort({ createdAt: -1 })
       .populate("userId", "username avatar");
 
-    const formatted = posts.map((p) => ({
+    const formatted = posts.map(p => ({
       _id: p._id,
       user: p.userId || null,
       mediaUrl: p.mediaUrl,
@@ -91,19 +90,19 @@ exports.getUserPosts = async (req, res) => {
       tags: p.tags,
       emotions: p.emotions,
       reactions: p.reactions || [],
-      reactionCounts: typeof p.countReactions === "function" ? p.countReactions() : {},
+      reactionCounts: p.countReactions(),
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
     }));
 
-    res.json(formatted.length ? formatted : []);
+    res.json(formatted);
   } catch (err) {
     console.error("Erreur récupération posts utilisateur :", err);
     res.status(500).json({ message: "Erreur serveur", error: err.message });
   }
 };
 
-// --- Ajouter / Modifier une réaction ---
+// --- Ajouter / Modifier / Supprimer une réaction ---
 exports.reactToPost = async (req, res) => {
   try {
     const { postId, type } = req.body;
@@ -117,7 +116,7 @@ exports.reactToPost = async (req, res) => {
 
     await post.addOrUpdateReaction(req.user.id, type);
 
-    res.json({ message: "Réaction ajoutée", reactions: post.reactions, reactionCounts: post.countReactions() });
+    res.json({ message: "Réaction mise à jour", reactions: post.reactions, reactionCounts: post.countReactions() });
   } catch (err) {
     console.error("Erreur réaction post :", err);
     res.status(500).json({ message: "Erreur serveur", error: err.message });
@@ -129,23 +128,31 @@ exports.toggleFollow = async (req, res) => {
   try {
     const targetUserId = req.params.userId;
     const currentUserId = req.user.id;
-
     if (targetUserId === currentUserId) return res.status(400).json({ message: "Impossible de se suivre soi-même" });
 
-    const user = await User.findById(currentUserId);
-    if (!user) return res.status(404).json({ message: "Utilisateur non trouvé" });
+    const currentUser = await User.findById(currentUserId);
+    const targetUser = await User.findById(targetUserId);
+    if (!currentUser || !targetUser) return res.status(404).json({ message: "Utilisateur introuvable" });
 
-    user.following = user.following || [];
-    const isFollowing = user.following.includes(targetUserId);
+    const isFollowing = currentUser.following.includes(targetUserId);
 
     if (isFollowing) {
-      user.following = user.following.filter(id => id.toString() !== targetUserId);
+      currentUser.following.pull(targetUserId);
+      targetUser.followers.pull(currentUserId);
     } else {
-      user.following.push(targetUserId);
+      currentUser.following.push(targetUserId);
+      targetUser.followers.push(currentUserId);
     }
 
-    await user.save();
-    res.json({ message: isFollowing ? "Unfollowed" : "Followed", following: user.following });
+    await currentUser.save();
+    await targetUser.save();
+
+    res.json({
+      message: isFollowing ? "Unfollow effectué" : "Follow effectué",
+      following: !isFollowing,
+      followersCount: targetUser.followers.length,
+      followingCount: currentUser.following.length,
+    });
   } catch (err) {
     console.error("Erreur follow/unfollow :", err);
     res.status(500).json({ message: "Erreur serveur", error: err.message });

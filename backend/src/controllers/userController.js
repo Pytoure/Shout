@@ -41,7 +41,6 @@ exports.updateProfile = async (req, res) => {
           streamifier.createReadStream(buffer).pipe(stream);
         });
       };
-
       const result = await streamUpload(req.file.buffer);
       user.avatar = result.secure_url;
     } else if (avatarUrl) {
@@ -56,7 +55,7 @@ exports.updateProfile = async (req, res) => {
   }
 };
 
-// --- Follow / Unfollow ---
+// --- Follow / Unfollow amélioré ---
 exports.toggleFollow = async (req, res) => {
   try {
     const targetUserId = req.params.userId;
@@ -73,24 +72,25 @@ exports.toggleFollow = async (req, res) => {
       return res.status(404).json({ message: "Utilisateur introuvable" });
     }
 
-    const isFollowing = currentUser.following.includes(targetUserId);
+    let actionPerformed = false;
+    let following = false;
 
-    if (isFollowing) {
-      // Unfollow
-      currentUser.following.pull(targetUserId);
-      targetUser.followers.pull(currentUserId);
+    // On utilise les méthodes du modèle pour être sûr que la logique est correcte
+    if (currentUser.following.includes(targetUser._id)) {
+      actionPerformed = await currentUser.unfollow(targetUser);
+      following = false;
     } else {
-      // Follow
-      currentUser.following.push(targetUserId);
-      targetUser.followers.push(currentUserId);
+      actionPerformed = await currentUser.follow(targetUser);
+      following = true;
     }
 
-    await currentUser.save();
-    await targetUser.save();
+    if (!actionPerformed) {
+      return res.status(400).json({ message: "Action impossible" });
+    }
 
     res.json({
-      message: isFollowing ? "Unfollow effectué" : "Follow effectué",
-      following: !isFollowing,
+      message: following ? "Follow effectué" : "Unfollow effectué",
+      following,
       followersCount: targetUser.followers.length,
       followingCount: currentUser.following.length,
     });

@@ -36,16 +36,23 @@ const PostSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// --- Ajouter ou mettre à jour une réaction ---
+// --- Ajouter / mettre à jour / supprimer une réaction ---
 PostSchema.methods.addOrUpdateReaction = function(userId, type) {
   const existingIndex = this.reactions.findIndex(r => r.userId.toString() === userId.toString());
+
   if (existingIndex !== -1) {
-    // Met à jour le type si différent
-    this.reactions[existingIndex].type = type;
+    if (this.reactions[existingIndex].type === type) {
+      // Si même réaction recliquée → supprime
+      this.reactions.splice(existingIndex, 1);
+    } else {
+      // Sinon update le type
+      this.reactions[existingIndex].type = type;
+    }
   } else {
-    // Ajoute une nouvelle réaction
+    // Nouvelle réaction
     this.reactions.push({ userId, type });
   }
+
   return this.save();
 };
 
