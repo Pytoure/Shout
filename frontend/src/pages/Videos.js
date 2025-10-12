@@ -74,11 +74,9 @@ const Videos = () => {
           if (index === -1) return;
           const video = entry.target;
           if (entry.isIntersecting) {
-            video.play().catch(() => {});
-            setPausedVideos(prev => ({ ...prev, [index]: false }));
+            if (!pausedVideos[index]) video.play().catch(() => {});
           } else {
             video.pause();
-            setPausedVideos(prev => ({ ...prev, [index]: true }));
           }
         });
       },
@@ -87,19 +85,16 @@ const Videos = () => {
 
     videoRefs.current.forEach(v => v && observer.observe(v));
     return () => observer.disconnect();
-  }, [filteredPosts]);
+  }, [filteredPosts, pausedVideos]);
 
   // --- Gestion clic pause / play ---
   const handleVideoClick = index => {
     const video = videoRefs.current[index];
     if (!video) return;
-    if (video.paused) {
-      video.play().catch(() => setPausedVideos(prev => ({ ...prev, [index]: false })));
-      setPausedVideos(prev => ({ ...prev, [index]: false }));
-    } else {
-      video.pause();
-      setPausedVideos(prev => ({ ...prev, [index]: true }));
-    }
+    const isPaused = !video.paused;
+    if (isPaused) video.pause();
+    else video.play().catch(() => {});
+    setPausedVideos(prev => ({ ...prev, [index]: isPaused }));
   };
 
   const toggleMute = index => {
@@ -131,19 +126,19 @@ const Videos = () => {
     setShowSearchBar(false);
   };
 
-  // --- Réactions ---
+  // --- Réactions avec rollback ---
   const handleReaction = async (postId, type) => {
-    if (userReactions[postId]?.[type]) return; // éviter reset
+    if (userReactions[postId]?.[type]) return;
     setReactionsCount(prev => ({
       ...prev,
       [postId]: { ...prev[postId], [type]: (prev[postId]?.[type] || 0) + 1 }
     }));
     setUserReactions(prev => ({ ...prev, [postId]: { ...prev[postId], [type]: true } }));
+
     try {
       await addReaction(token, postId, type);
     } catch (err) {
       console.error("Erreur réaction :", err);
-      // rollback si erreur
       setReactionsCount(prev => ({
         ...prev,
         [postId]: { ...prev[postId], [type]: Math.max((prev[postId]?.[type] || 1) - 1, 0) }
@@ -152,7 +147,7 @@ const Videos = () => {
     }
   };
 
-  // --- Follow / Unfollow ---
+  // --- Follow / Unfollow avec rollback ---
   const toggleFollow = async userId => {
     const isFollowing = followingUsers[userId];
     setFollowingUsers(prev => ({ ...prev, [userId]: !isFollowing }));
@@ -161,7 +156,7 @@ const Videos = () => {
       else await followUser(token, userId);
     } catch (err) {
       console.error("Erreur follow/unfollow :", err);
-      setFollowingUsers(prev => ({ ...prev, [userId]: isFollowing })); // rollback
+      setFollowingUsers(prev => ({ ...prev, [userId]: isFollowing }));
     }
   };
 
@@ -177,19 +172,11 @@ const Videos = () => {
       {/* Barre recherche */}
       <div className="fixed top-0 w-full z-50 flex justify-center items-center p-2">
         {!showSearchBar ? (
-          <button onClick={() => setShowSearchBar(true)} className="text-white text-2xl">
-            <AiOutlineSearch />
-          </button>
+          <button onClick={() => setShowSearchBar(true)} className="text-white text-2xl"><AiOutlineSearch /></button>
         ) : (
           <div className="flex items-center w-full max-w-md bg-white rounded-full p-1 px-3">
-            <input
-              type="text"
-              placeholder="Rechercher..."
-              className="flex-1 p-2 bg-transparent focus:outline-none text-black"
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              onKeyDown={e => e.key === "Enter" && handleSearch()}
-            />
+            <input type="text" placeholder="Rechercher..." className="flex-1 p-2 bg-transparent focus:outline-none text-black"
+                   value={searchQuery} onChange={e => setSearchQuery(e.target.value)} onKeyDown={e => e.key === "Enter" && handleSearch()} />
             <button onClick={handleSearch} className="text-black px-2 font-semibold">OK</button>
             <button onClick={resetSearch} className="text-black px-2 text-xl"><AiOutlineClose /></button>
           </div>
@@ -259,6 +246,7 @@ const Videos = () => {
                     {post.emotions?.map((e,i) => <span key={i} className="px-2 py-1 bg-pink-200 rounded text-xs">@{e}</span>)}
                   </div>
                 </div>
+
 
                 {/* Réactions */}
                 <div className="absolute right-4 bottom-16 flex flex-col items-center gap-4">
