@@ -11,12 +11,7 @@ import { FaPlayCircle } from "react-icons/fa";
 import { RiQuillPenLine } from "react-icons/ri";
 import { CgProfile, CgUser } from "react-icons/cg";
 import { useAuth } from "../context/AuthContext";
-import {
-  getProfile,
-  getUserPosts,
-  getUserShouts,
-  addReaction,
-} from "../services/api";
+import { getProfile, getUserPosts, getUserShouts } from "../services/api";
 
 // 🎨 Couleurs des émotions
 const emotionColors = {
@@ -56,22 +51,8 @@ const emotionLabels = {
   autre: "Autre 🤷",
 };
 
-// 🔥 Liste des réactions possibles
-const reactionsList = [
-  { type: "like", label: "Like 💖" },
-  { type: "empathie", label: "Empathie 🤗" },
-  { type: "compassion", label: "Compassion 😢" },
-  { type: "soutien", label: "Soutien 👊" },
-];
-
 // ⚡ Icône de navigation bas
-const BottomIcon = ({
-  Icon,
-  label,
-  onClick,
-  color = "text-gray-700",
-  active = false,
-}) => (
+const BottomIcon = ({ Icon, label, onClick, color = "text-gray-700", active = false }) => (
   <button
     onClick={onClick}
     className="flex flex-col items-center justify-center focus:outline-none"
@@ -79,76 +60,8 @@ const BottomIcon = ({
     type="button"
   >
     <Icon className={`text-2xl ${active ? "text-blue-600" : color}`} />
-    <span className="text-[10px] text-gray-600 mt-1 hidden sm:block">
-      {label}
-    </span>
+    <span className="text-[10px] text-gray-600 mt-1 hidden sm:block">{label}</span>
   </button>
-);
-
-// 👤 Carte pour chaque shout
-const ShoutCard = React.memo(
-  ({ shout, userId, handleReaction, pulseReaction }) => {
-    const currentReaction = reactionsList.find((r) =>
-      shout.reactions?.[r.type]?.includes(userId)
-    )?.type;
-
-    return (
-      <div
-        className={`relative rounded-xl border p-3 sm:p-4 shadow-sm transition transform hover:scale-105 hover:shadow-lg cursor-pointer overflow-hidden aspect-square ${
-          emotionColors[shout.emotion] || "bg-white border-gray-200"
-        }`}
-      >
-        <div className="absolute top-2 right-2 px-2 py-1 rounded-full text-xs font-semibold text-gray-800 border border-gray-300">
-          {emotionLabels[shout.emotion] || "Autre 🤷"}
-        </div>
-
-        {shout.media &&
-          (shout.media.endsWith(".mp4") ? (
-            <video
-              controls
-              preload="metadata"
-              className="rounded-xl w-full h-full object-cover mb-2"
-            >
-              <source src={shout.media} type="video/mp4" />
-            </video>
-          ) : (
-            <img
-              src={shout.media}
-              alt="media"
-              loading="lazy"
-              onError={(e) => (e.target.src = "/default-media.png")}
-              className="rounded-xl w-full h-full object-cover mb-2"
-            />
-          ))}
-
-        <div className="absolute inset-0 flex items-center justify-center px-3">
-          <p className="text-gray-800 font-medium text-sm sm:text-base text-center line-clamp-5">
-            {shout.content}
-          </p>
-        </div>
-
-        <div className="absolute bottom-2 left-0 right-0 flex justify-center gap-1">
-          {reactionsList.map((reaction) => (
-            <button
-              key={reaction.type}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleReaction(shout._id, reaction.type);
-              }}
-              className={`flex items-center gap-1 text-[10px] sm:text-[11px] px-2 py-1 rounded-full transition ${
-                currentReaction === reaction.type ||
-                pulseReaction === reaction.type
-                  ? "bg-blue-500 text-white animate-pulse"
-                  : "bg-white/80 hover:bg-gray-200 text-gray-700"
-              }`}
-            >
-              {reaction.label} {shout.reactions?.[reaction.type]?.length || 0}
-            </button>
-          ))}
-        </div>
-      </div>
-    );
-  }
 );
 
 const Profile = () => {
@@ -160,7 +73,6 @@ const Profile = () => {
   const [shouts, setShouts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [pulseReaction, setPulseReaction] = useState(null);
 
   // Pagination shouts
   const [page, setPage] = useState(1);
@@ -204,27 +116,6 @@ const Profile = () => {
       console.error(err);
     }
   }, [page, token, user._id]);
-
-  // 🔄 Réagir à un shout
-  const handleReaction = (shoutId, type) => {
-    setShouts((prev) =>
-      prev.map((s) => {
-        if (s._id !== shoutId) return s;
-        const reactions = { ...s.reactions };
-        Object.keys(reactions).forEach((rType) => {
-          reactions[rType] = reactions[rType]?.filter((uid) => uid !== user._id) || [];
-        });
-        if (!reactions[type]?.includes(user._id))
-          reactions[type] = [...(reactions[type] || []), user._id];
-        return { ...s, reactions };
-      })
-    );
-
-    setPulseReaction(type);
-    setTimeout(() => setPulseReaction(null), 300);
-
-    addReaction(token, shoutId, type).catch(console.error);
-  };
 
   if (loading) {
     return (
@@ -275,9 +166,7 @@ const Profile = () => {
               )}
             </div>
 
-            <h2 className="text-xl font-semibold text-gray-800">
-              {profile?.username}
-            </h2>
+            <h2 className="text-xl font-semibold text-gray-800">{profile?.username}</h2>
             {profile?.bio && <p className="text-gray-500 text-sm">{profile.bio}</p>}
 
             <div className="flex gap-6 mt-2 text-gray-600 text-sm">
@@ -304,9 +193,7 @@ const Profile = () => {
             </div>
           </div>
 
-          {error && (
-            <p className="text-red-500 text-center text-sm mt-2">{error}</p>
-          )}
+          {error && <p className="text-red-500 text-center text-sm mt-2">{error}</p>}
 
           {/* Onglets */}
           <div className="flex border-b border-gray-300 w-full mt-4">
@@ -332,9 +219,8 @@ const Profile = () => {
             </button>
           </div>
 
-          {/* Contenu des onglets */}
           <div className="w-full">
-            {/* --- Posts --- */}
+            {/* Posts */}
             {activeTab === "posts" &&
               (posts.length > 0 ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
@@ -366,19 +252,27 @@ const Profile = () => {
                 <p className="text-gray-400 text-center py-8">Aucun post</p>
               ))}
 
-            {/* --- Shouts --- */}
+            {/* Shouts */}
             {activeTab === "shouts" &&
               (shouts.length > 0 ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {shouts.map((shout) => (
-                    <ShoutCard
+                    <div
                       key={shout._id}
-                      shout={shout}
-                      userId={user._id}
-                      handleReaction={handleReaction}
-                      pulseReaction={pulseReaction}
-                    />
+                      className={`relative aspect-square rounded-lg shadow-sm hover:shadow-md transition cursor-pointer p-3 flex flex-col justify-between ${
+                        emotionColors[shout.emotion] || "bg-gray-100"
+                      }`}
+                      onClick={() => navigate(`/shout/${shout._id}`)}
+                    >
+                      <div className="absolute top-2 left-2 px-2 py-1 rounded-full text-xs font-semibold text-gray-800 border border-gray-300">
+                        {emotionLabels[shout.emotion] || "Autre 🤷"}
+                      </div>
+                      <p className="text-gray-800 text-sm line-clamp-3 overflow-hidden mt-6">
+                        {shout.content}
+                      </p>
+                    </div>
                   ))}
+
                   {hasMore && (
                     <button
                       className="text-blue-600 text-center w-full py-3"
@@ -432,12 +326,7 @@ const Profile = () => {
             onClick={() => navigate("/CreateShout")}
             color="text-green-500"
           />
-          <BottomIcon
-            Icon={CgProfile}
-            label="Profil"
-            onClick={() => navigate("/profile")}
-            active
-          />
+          <BottomIcon Icon={CgProfile} label="Profil" onClick={() => navigate("/profile")} active />
         </div>
       </div>
     </div>

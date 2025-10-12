@@ -1,10 +1,10 @@
-// src/pages/ShoutDetail.js
 import React, { useEffect, useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getShouts, addReaction } from "../services/api";
 import { useSwipeable } from "react-swipeable";
 
+// --- Mappings émotion / couleurs ---
 const emotionColors = {
   amour: "bg-pink-100 border-pink-400",
   coeur_brise: "bg-red-100 border-red-400",
@@ -48,6 +48,13 @@ const reactionsList = [
   { type: "soutien", label: "Soutien 👊" },
 ];
 
+// --- Fonction pour nettoyer tout HTML ---
+const cleanHTML = (html) => {
+  const tmp = document.createElement("div");
+  tmp.innerHTML = html;
+  return tmp.textContent || tmp.innerText || "";
+};
+
 const ShoutDetail = () => {
   const { id } = useParams();
   const { token, user } = useAuth();
@@ -57,6 +64,7 @@ const ShoutDetail = () => {
   const [pulseReaction, setPulseReaction] = useState(null);
   const containerRef = useRef();
 
+  // Charger tous les shouts
   useEffect(() => {
     const fetchShouts = async () => {
       try {
@@ -71,34 +79,30 @@ const ShoutDetail = () => {
     fetchShouts();
   }, [id, token]);
 
-  // ======== Nouveau handleReaction =========
+  // Gestion des réactions
   const handleReactionClick = (shoutId, type) => {
     setShouts((prev) =>
       prev.map((s) => {
         if (s._id !== shoutId) return s;
 
         const reactions = { ...s.reactions };
-
-        // Supprime toute réaction existante de l'utilisateur
         Object.keys(reactions).forEach((rType) => {
           reactions[rType] = reactions[rType]?.filter((uid) => uid !== user._id) || [];
         });
 
-        // Ajoute la nouvelle réaction si différente
-        const current = reactionsList.find((r) => reactions[r.type]?.includes(user._id));
-        if (type !== current?.type) {
-          reactions[type] = reactions[type] ? [...reactions[type], user._id] : [user._id];
+        const alreadyReacted = reactions[type]?.includes(user._id);
+        if (!alreadyReacted) {
+          reactions[type] = reactions[type]
+            ? [...reactions[type], user._id]
+            : [user._id];
         }
 
         return { ...s, reactions };
       })
     );
 
-    // Pulse visuel
     setPulseReaction(type);
     setTimeout(() => setPulseReaction(null), 300);
-
-    // Envoi backend en arrière-plan
     addReaction(token, shoutId, type).catch((err) => console.error(err));
   };
 
@@ -110,8 +114,10 @@ const ShoutDetail = () => {
   };
 
   const handlers = useSwipeable({
-    onSwipedLeft: () => currentIndex < shouts.length - 1 && setCurrentIndex(currentIndex + 1),
-    onSwipedRight: () => currentIndex > 0 && setCurrentIndex(currentIndex - 1),
+    onSwipedLeft: () =>
+      currentIndex < shouts.length - 1 && setCurrentIndex(currentIndex + 1),
+    onSwipedRight: () =>
+      currentIndex > 0 && setCurrentIndex(currentIndex - 1),
     preventDefaultTouchmoveEvent: true,
     trackMouse: true,
   });
@@ -132,7 +138,7 @@ const ShoutDetail = () => {
       ref={containerRef}
       className="w-full min-h-screen flex flex-col items-center justify-center bg-gray-50 p-4"
     >
-      {/* Retour */}
+      {/* Bouton retour */}
       <button
         onClick={() => navigate("/profile")}
         className="absolute top-6 left-4 z-50 px-3 py-1 bg-white bg-opacity-80 rounded-full shadow hover:bg-opacity-100 transition"
@@ -140,13 +146,13 @@ const ShoutDetail = () => {
         ← Profil
       </button>
 
-      {/* Shout rectangle */}
+      {/* Shout principal */}
       <div
         className={`w-full max-w-md h-[70vh] p-4 sm:p-6 rounded-2xl shadow-lg border relative flex flex-col justify-between transition-colors duration-500 overflow-hidden ${
           emotionColors[shout.emotion] || "bg-white border-gray-200"
         }`}
       >
-        {/* Date et Badge émotion */}
+        {/* Date et émotion */}
         <div className="absolute top-4 left-4 text-xs text-gray-700">
           {new Date(shout.createdAt).toLocaleDateString()}
         </div>
@@ -156,7 +162,7 @@ const ShoutDetail = () => {
           </span>
         </div>
 
-        {/* Contenu scrollable */}
+        {/* Contenu du shout */}
         <div className="overflow-y-auto flex-1 mb-16 mt-8">
           {shout.media && (
             <div className="w-full h-2/3 mb-4 flex justify-center items-center">
@@ -174,12 +180,12 @@ const ShoutDetail = () => {
               )}
             </div>
           )}
-          <p className="text-gray-800 text-base sm:text-lg text-center whitespace-pre-wrap">
-            {shout.content}
+          <p className="text-gray-800 text-base sm:text-lg text-center whitespace-pre-wrap break-words">
+            {cleanHTML(shout.content)}
           </p>
         </div>
 
-        {/* Réactions fixes en bas */}
+        {/* Réactions */}
         <div className="absolute bottom-4 left-0 w-full px-2 flex justify-around">
           {reactionsList.map((r) => (
             <button
@@ -192,25 +198,31 @@ const ShoutDetail = () => {
               }`}
             >
               <span className="font-medium">{r.label}</span>
-              <span className="text-xs mt-1">{shout.reactions?.[r.type]?.length || 0}</span>
+              <span className="text-xs mt-1">
+                {shout.reactions?.[r.type]?.length || 0}
+              </span>
             </button>
           ))}
         </div>
       </div>
 
-      {/* Boutons précédent / suivant */}
+      {/* Navigation entre shouts */}
       <div className="flex justify-between w-full max-w-md mt-4">
         <button
           onClick={() => currentIndex > 0 && setCurrentIndex(currentIndex - 1)}
           disabled={currentIndex === 0}
           className={`flex-1 mr-2 py-2 rounded-full text-white font-semibold transition ${
-            currentIndex === 0 ? "bg-gray-400 cursor-not-allowed" : "bg-blue-600 hover:bg-blue-700"
+            currentIndex === 0
+              ? "bg-gray-400 cursor-not-allowed"
+              : "bg-blue-600 hover:bg-blue-700"
           }`}
         >
           ← Précédent
         </button>
         <button
-          onClick={() => currentIndex < shouts.length - 1 && setCurrentIndex(currentIndex + 1)}
+          onClick={() =>
+            currentIndex < shouts.length - 1 && setCurrentIndex(currentIndex + 1)
+          }
           disabled={currentIndex === shouts.length - 1}
           className={`flex-1 ml-2 py-2 rounded-full text-white font-semibold transition ${
             currentIndex === shouts.length - 1
