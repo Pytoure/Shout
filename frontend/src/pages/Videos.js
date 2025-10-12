@@ -27,10 +27,11 @@ const Videos = () => {
   const [followingUsers, setFollowingUsers] = useState({});
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
-  const [progressVideos, setProgressVideos] = useState({}); // Pour barre de progression
+  const [progressVideos, setProgressVideos] = useState({});
 
   const videoRefs = useRef([]);
 
+  // --- Fetch posts ---
   useEffect(() => {
     if (!token) return;
     const fetchPosts = async () => {
@@ -63,6 +64,7 @@ const Videos = () => {
     fetchPosts();
   }, [token]);
 
+  // --- Auto-play IntersectionObserver ---
   useEffect(() => {
     if (!filteredPosts.length) return;
     const observer = new IntersectionObserver(
@@ -166,7 +168,7 @@ const Videos = () => {
   if (errorMsg) return <div className="h-screen flex flex-col justify-center items-center text-white bg-black"><p className="text-lg mb-3">{errorMsg}</p><button onClick={() => window.location.reload()} className="px-4 py-2 bg-blue-500 rounded text-white">Réessayer</button></div>;
 
   return (
-    <div className="flex flex-col h-screen bg-black">
+    <div className="flex flex-col h-screen w-full bg-black">
       {/* Barre recherche */}
       <div className="fixed top-0 w-full z-50 flex justify-center items-center p-2">
         {!showSearchBar ? (
@@ -182,7 +184,7 @@ const Videos = () => {
       </div>
 
       {/* Contenu scroll vertical */}
-      <div className="flex-1 overflow-y-scroll snap-y snap-mandatory pt-14 pb-16 flex flex-col items-center">
+      <div className="flex-1 overflow-y-scroll snap-y snap-mandatory pt-14 pb-16 flex flex-col items-center w-full">
         {filteredPosts.map((post, index) => {
           const isPaused = pausedVideos[index] || false;
           const isMuted = mutedVideos[index] || false;
@@ -190,8 +192,8 @@ const Videos = () => {
           const isFollowing = followingUsers[post.user?._id] || false;
 
           return (
-            <div key={post._id || index} className="h-[calc(100vh-70px)] flex justify-center items-center snap-start relative w-full md:max-w-lg">
-              <div className="relative w-full h-full flex justify-center items-center cursor-pointer rounded-lg overflow-hidden shadow-lg"
+            <div key={post._id || index} className="h-[calc(100vh-70px)] flex justify-center items-center snap-start relative w-full md:max-w-2xl">
+              <div className="relative w-full h-full flex justify-center items-center cursor-pointer overflow-hidden"
                    onClick={() => handleVideoClick(index)}>
 
                 {post.mediaType === "video" ? (
@@ -228,36 +230,24 @@ const Videos = () => {
                   </div>
                 </div>
 
-                {/* Réactions + follow comme ➕/➖ */}
+                {/* Réactions + follow ➕/➖ */}
                 <div className="absolute right-4 bottom-16 flex flex-col items-center gap-4">
-                  {reactionsList.map((r, i) => {
-                    if (i === 0 && post.user?._id) {
-                      // Ajouter toggle follow juste après like
-                      return (
-                        <React.Fragment key={r.type}>
-                          <button onClick={e => { e.stopPropagation(); handleReaction(post._id, r.type); }}
-                                  className={`relative flex flex-col items-center justify-center w-12 h-12 bg-white/20 hover:bg-white/40 rounded-full text-xl text-white transition-transform transform hover:scale-125 ${userReactions[post._id]?.[r.type] ? "scale-125 bg-white/60" : ""}`}>
-                            <span>{r.label}</span>
-                            <span className="absolute bottom-[-10px] text-xs text-white">{reactionsCount[post._id]?.[r.type] || 0}</span>
-                          </button>
-                          <button onClick={e => { e.stopPropagation(); toggleFollow(post.user._id); }}
-                                  className="w-12 h-12 flex justify-center items-center rounded-full bg-blue-500 text-white text-xl">
-                            {isFollowing ? "➖" : "➕"}
-                          </button>
-                        </React.Fragment>
-                      );
-                    }
-                    return (
-                      <button key={r.type} onClick={e => { e.stopPropagation(); handleReaction(post._id, r.type); }}
-                              className={`relative flex flex-col items-center justify-center w-12 h-12 bg-white/20 hover:bg-white/40 rounded-full text-xl text-white transition-transform transform hover:scale-125 ${userReactions[post._id]?.[r.type] ? "scale-125 bg-white/60" : ""}`}>
-                        <span>{r.label}</span>
-                        <span className="absolute bottom-[-10px] text-xs text-white">{reactionsCount[post._id]?.[r.type] || 0}</span>
-                      </button>
-                    );
-                  })}
+                  {post.user?._id && (
+                    <button onClick={e => { e.stopPropagation(); toggleFollow(post.user._id); }}
+                            className="w-12 h-12 flex justify-center items-center rounded-full bg-blue-500 text-white text-xl mb-2">
+                      {isFollowing ? "➖" : "➕"}
+                    </button>
+                  )}
+                  {reactionsList.map(r => (
+                    <button key={r.type} onClick={e => { e.stopPropagation(); handleReaction(post._id, r.type); }}
+                            className={`relative flex flex-col items-center justify-center w-12 h-12 bg-white/20 hover:bg-white/40 rounded-full text-xl text-white transition-transform transform hover:scale-125 ${userReactions[post._id]?.[r.type] ? "scale-125 bg-white/60" : ""}`}>
+                      <span>{r.label}</span>
+                      <span className="absolute bottom-[-10px] text-xs text-white">{reactionsCount[post._id]?.[r.type] || 0}</span>
+                    </button>
+                  ))}
                 </div>
 
-                {/* Barre de progression si pause */}
+                {/* Barre de progression */}
                 {isPaused && post.mediaType === "video" && (
                   <div className="absolute bottom-4 left-0 w-full px-4">
                     <div className="h-2 w-full bg-gray-500 rounded cursor-pointer" onClick={e => handleSeek(index, e)}>

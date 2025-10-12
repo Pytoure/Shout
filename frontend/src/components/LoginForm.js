@@ -23,7 +23,7 @@ const LoginForm = () => {
     try {
       const data = await loginUser(formData);
       login(data.user, data.token);
-      navigate("/landing");
+      navigate("/Videos");
     } catch (err) {
       setError(err.response?.data?.message || "Erreur de connexion.");
     } finally {
