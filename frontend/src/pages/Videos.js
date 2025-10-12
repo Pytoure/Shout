@@ -32,14 +32,14 @@ const Videos = () => {
 
   const videoRefs = useRef([]);
 
-  // --- Hauteur écran dynamique pour mobile PWA ---
+  // --- Gestion hauteur écran mobile PWA ---
   useEffect(() => {
     const handleResize = () => setScreenHeight(window.innerHeight);
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  // --- Fetch posts ---
+  // --- Récupération posts ---
   useEffect(() => {
     if (!token) return;
     const fetchPosts = async () => {
@@ -81,9 +81,11 @@ const Videos = () => {
           const index = videoRefs.current.indexOf(entry.target);
           if (index === -1) return;
           const video = entry.target;
-          if (entry.isIntersecting) {
-            if (!pausedVideos[index]) video.play().catch(() => {});
-          } else video.pause();
+          if (entry.isIntersecting && !pausedVideos[index]) {
+            video.play().catch(() => {});
+          } else {
+            video.pause();
+          }
         });
       },
       { threshold: 0.9 }
@@ -92,6 +94,7 @@ const Videos = () => {
     return () => observer.disconnect();
   }, [filteredPosts, pausedVideos]);
 
+  // --- Gestion clic vidéo ---
   const handleVideoClick = index => {
     const video = videoRefs.current[index];
     if (!video) return;
@@ -101,6 +104,7 @@ const Videos = () => {
     setPausedVideos(prev => ({ ...prev, [index]: isPaused }));
   };
 
+  // --- Barre de progression ---
   const handleTimeUpdate = index => {
     const video = videoRefs.current[index];
     if (!video) return;
@@ -118,6 +122,7 @@ const Videos = () => {
     setProgressVideos(prev => ({ ...prev, [index]: (newTime / video.duration) * 100 }));
   };
 
+  // --- Mute/unmute ---
   const toggleMute = index => {
     const video = videoRefs.current[index];
     if (!video) return;
@@ -125,8 +130,10 @@ const Videos = () => {
     setMutedVideos(prev => ({ ...prev, [index]: video.muted }));
   };
 
+  // --- Caption ---
   const toggleCaption = postId => setExpandedCaptions(prev => ({ ...prev, [postId]: !prev[postId] }));
 
+  // --- Search ---
   const handleSearch = () => {
     const query = searchQuery.toLowerCase().trim();
     if (!query) return setFilteredPosts(posts);
@@ -144,6 +151,7 @@ const Videos = () => {
     setShowSearchBar(false);
   };
 
+  // --- Reactions ---
   const handleReaction = async (postId, type) => {
     if (userReactions[postId]?.[type]) return;
     setReactionsCount(prev => ({
@@ -161,6 +169,7 @@ const Videos = () => {
     }
   };
 
+  // --- Follow/unfollow ---
   const toggleFollow = async userId => {
     const isFollowing = followingUsers[userId];
     setFollowingUsers(prev => ({ ...prev, [userId]: !isFollowing }));
@@ -172,11 +181,13 @@ const Videos = () => {
     }
   };
 
+  // --- Loading / error ---
   if (loading) return (
     <div className="h-screen flex justify-center items-center bg-black text-white">
       <div className="w-16 h-16 border-4 border-white border-t-transparent rounded-full animate-spin"></div>
     </div>
   );
+
   if (errorMsg) return (
     <div className="h-screen flex flex-col justify-center items-center text-white bg-black">
       <p className="text-lg mb-3">{errorMsg}</p>
@@ -186,14 +197,21 @@ const Videos = () => {
 
   return (
     <div className="flex flex-col w-full bg-black" style={{ height: screenHeight }}>
+
       {/* Barre recherche */}
       <div className="fixed top-0 w-full z-50 flex justify-center items-center p-2">
         {!showSearchBar ? (
           <button onClick={() => setShowSearchBar(true)} className="text-white text-2xl"><AiOutlineSearch /></button>
         ) : (
           <div className="flex items-center w-full max-w-md bg-white rounded-full p-1 px-3 shadow-md">
-            <input type="text" placeholder="Rechercher..." className="flex-1 p-2 bg-transparent focus:outline-none text-black"
-                   value={searchQuery} onChange={e => setSearchQuery(e.target.value)} onKeyDown={e => e.key === "Enter" && handleSearch()} />
+            <input
+              type="text"
+              placeholder="Rechercher..."
+              className="flex-1 p-2 bg-transparent focus:outline-none text-black"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              onKeyDown={e => e.key === "Enter" && handleSearch()}
+            />
             <button onClick={handleSearch} className="text-black px-2 font-semibold">OK</button>
             <button onClick={resetSearch} className="text-black px-2 text-xl"><AiOutlineClose /></button>
           </div>
@@ -201,15 +219,16 @@ const Videos = () => {
       </div>
 
       {/* Contenu scrollable */}
-      <div className="overflow-y-scroll snap-y snap-mandatory flex flex-col w-full" style={{ height: screenHeight, scrollSnapType: "y mandatory" }}>
+      <div className="overflow-y-scroll snap-y snap-mandatory flex flex-col w-full" style={{ height: screenHeight }}>
         {filteredPosts.map((post, index) => {
           const isPaused = pausedVideos[index] || false;
           const isMuted = mutedVideos[index] || false;
           const isExpanded = expandedCaptions[post._id] || false;
           const isFollowing = followingUsers[post.user?._id] || false;
+          const isMobile = window.innerWidth < 768;
 
           return (
-            <div key={post._id || index} className={`snap-start relative w-full ${window.innerWidth < 768 ? 'h-screen' : 'h-[70vh] flex justify-center items-center'}`}>
+            <div key={post._id || index} className={`snap-start relative w-full ${isMobile ? 'h-screen' : 'h-[70vh] flex justify-center items-center'}`}>
               <div className="relative w-full h-full flex justify-center items-center cursor-pointer overflow-hidden"
                    onClick={() => handleVideoClick(index)}>
 
@@ -219,13 +238,14 @@ const Videos = () => {
                     ref={el => videoRefs.current[index] = el}
                     src={post.mediaUrl}
                     loop muted={isMuted}
-                    playsInline controls={false}
+                    playsInline
+                    controls={false}
                     autoPlay
                     onTimeUpdate={() => handleTimeUpdate(index)}
-                    className={`object-cover w-full h-full ${window.innerWidth < 768 ? 'min-h-[100vh]' : ''}`}
+                    className={`object-cover w-full h-full ${isMobile ? 'min-h-[100vh]' : ''}`}
                   />
                 ) : (
-                  <img src={post.mediaUrl} alt="post" className="object-contain w-full h-full"/>
+                  <img src={post.mediaUrl} alt="post" className={`object-contain w-full h-full ${isMobile ? 'min-h-[100vh]' : 'object-cover'}`} />
                 )}
 
                 {/* Toggle mute */}
@@ -266,8 +286,8 @@ const Videos = () => {
                   ))}
                 </div>
 
-                {/* Barre de progression */}
-                {isPaused && post.mediaType === "video" && (
+                {/* Barre de progression uniquement si desktop et vidéo */}
+                {post.mediaType === "video" && !isMobile && (
                   <div className="absolute bottom-4 left-0 w-full px-4">
                     <div className="h-2 w-full bg-gray-500 rounded cursor-pointer" onClick={e => handleSeek(index, e)}>
                       <div className="h-2 bg-blue-500 rounded" style={{ width: `${progressVideos[index] || 0}%` }}></div>
