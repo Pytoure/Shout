@@ -227,8 +227,12 @@ const Landing = () => {
           return (
             <div
               key={shout._id}
-              className={`relative rounded-2xl border shadow-md flex flex-col justify-between p-4 snap-start ${emotionColors[shout.emotion] || "bg-white border-gray-200"}`}
-              style={{ height: "calc(100vh - 226px)" }}
+              className={`relative rounded-2xl border shadow-md flex flex-col justify-between p-4 snap-start ${
+                emotionColors[shout.emotion] || "bg-white border-gray-200"
+              }`}
+              style={{
+                height: window.innerWidth < 768 ? "calc(100vh - 120px)" : "60vh", // mobile = plein écran, desktop = 60vh
+              }}
             >
               {/* Badge émotion */}
               <div className="absolute top-4 right-4 px-3 py-1 rounded-full text-xs font-semibold text-white bg-black/50">
