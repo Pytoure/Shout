@@ -32,7 +32,7 @@ const Videos = () => {
 
   const videoRefs = useRef([]);
 
-  // --- Mise à jour hauteur écran dynamique (mobile PWA) ---
+  // --- Hauteur écran dynamique pour mobile PWA ---
   useEffect(() => {
     const handleResize = () => setScreenHeight(window.innerHeight);
     window.addEventListener("resize", handleResize);
@@ -209,7 +209,7 @@ const Videos = () => {
           const isFollowing = followingUsers[post.user?._id] || false;
 
           return (
-            <div key={post._id || index} className="flex justify-center items-center snap-start relative w-full" style={{ height: screenHeight }}>
+            <div key={post._id || index} className={`snap-start relative w-full ${window.innerWidth < 768 ? 'h-screen' : 'h-[70vh] flex justify-center items-center'}`}>
               <div className="relative w-full h-full flex justify-center items-center cursor-pointer overflow-hidden"
                    onClick={() => handleVideoClick(index)}>
 
@@ -222,10 +222,10 @@ const Videos = () => {
                     playsInline controls={false}
                     autoPlay
                     onTimeUpdate={() => handleTimeUpdate(index)}
-                    className="w-full h-full object-cover"
+                    className={`object-cover w-full h-full ${window.innerWidth < 768 ? 'min-h-[100vh]' : ''}`}
                   />
                 ) : (
-                  <img src={post.mediaUrl} alt="post" className="w-full h-full object-contain"/>
+                  <img src={post.mediaUrl} alt="post" className="object-contain w-full h-full"/>
                 )}
 
                 {/* Toggle mute */}
@@ -249,8 +249,8 @@ const Videos = () => {
                   </div>
                 </div>
 
-                {/* Réactions + follow ➕/➖ */}
-                <div className="absolute right-4 top-16 flex flex-col items-center gap-4">
+                {/* Réactions + follow fixés vers le bas */}
+                <div className="absolute right-4 bottom-24 flex flex-col items-center gap-4">
                   {post.user?._id && (
                     <button onClick={e => { e.stopPropagation(); toggleFollow(post.user._id); }}
                             className="w-12 h-12 flex justify-center items-center rounded-full bg-blue-500 text-white text-xl mb-2">
@@ -276,7 +276,7 @@ const Videos = () => {
                 )}
 
                 {/* Caption + tags */}
-                <div className="absolute bottom-20 left-4 text-white max-w-[70%]">
+                <div className="absolute bottom-36 left-4 text-white max-w-[70%]">
                   <p className="text-sm">
                     {isExpanded ? post.caption : post.caption?.length > 100 ? `${post.caption.slice(0,100)}...` : post.caption}{" "}
                     {post.caption?.length > 100 && (
