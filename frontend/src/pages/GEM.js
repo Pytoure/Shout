@@ -1,6 +1,5 @@
 // src/pages/GEM.js
-import React, { useEffect, useRef, useState} from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AreaChart,
   Area,
@@ -11,8 +10,6 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import html2canvas from "html2canvas";
-import { AiOutlineArrowLeft, AiOutlineShareAlt } from "react-icons/ai";
-import { FaTwitter } from "react-icons/fa";
 import { useAuth } from "../context/AuthContext";
 import { getUserShouts } from "../services/api";
 
@@ -38,7 +35,6 @@ const emotionScores = {
 const weekdays = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
 
 const GEM = () => {
-  const navigate = useNavigate();
   const { user, token } = useAuth();
   const [data, setData] = useState([]);
   const [dominantGradient, setDominantGradient] = useState(["#ff9a9e", "#fecfef"]);
@@ -89,7 +85,6 @@ const GEM = () => {
         console.error(err);
       }
     };
-
     fetchShouts();
   }, [user, token]);
 
@@ -127,7 +122,6 @@ const GEM = () => {
       } catch {
         alert("Image téléchargée ! Copie manuelle du message nécessaire.");
       }
-
       setSharing(false);
     } catch (err) {
       console.error("Erreur capture :", err);
@@ -145,60 +139,45 @@ const GEM = () => {
     }
   };
 
-  const handleShareTwitter = () => {
-    const text = encodeURIComponent(shareMessage);
-    const url = "https://your-shout-app.example.com";
-    const intent = `https://twitter.com/intent/tweet?text=${text}&url=${encodeURIComponent(url)}`;
-    window.open(intent, "_blank");
-  };
-
   const bgGradientCss = `linear-gradient(135deg, ${dominantGradient[0]} 0%, ${dominantGradient[1]} 100%)`;
 
   return (
     <div className="min-h-screen flex flex-col items-center" style={{ background: "linear-gradient(180deg, #fff8fb 0%, #f3f7ff 100%)" }}>
-      {/* Header */}
-      <header className="fixed top-0 left-0 right-0 z-50 px-4 py-3">
-        <div className="max-w-4xl mx-auto flex items-center gap-4">
-          <button onClick={() => navigate(-1)} className="p-2 rounded-full bg-white shadow-sm hover:scale-95 transition" aria-label="Retour">
-            <AiOutlineArrowLeft className="text-2xl text-gray-700" />
-          </button>
-          <div>
-            <h1 className="text-2xl font-extrabold" style={{ letterSpacing: "-0.02em" }}>GEM • Mon Graphique Emotionnel</h1>
-            <p className="text-sm text-gray-500">Visualise ta semaine — partage ton parcours émotionnel.</p>
-          </div>
-          <div className="ml-auto flex gap-2">
-            <button onClick={handleCopyMessage} className="flex items-center gap-2 px-3 py-2 bg-white rounded-full shadow hover:shadow-md transition">
-              <AiOutlineShareAlt /> Copier le message
-            </button>
-            <button onClick={handleShareTwitter} className="flex items-center gap-2 px-3 py-2 bg-blue-500 text-white rounded-full shadow hover:bg-blue-600 transition">
-              <FaTwitter /> Twitter
-            </button>
-            <button onClick={handleShareImage} className={`flex items-center gap-2 px-3 py-2 rounded-full text-white shadow transition ${sharing ? "bg-gray-400" : "bg-gradient-to-br from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600"}`} disabled={sharing}>
-              <AiOutlineShareAlt /> {sharing ? "Génération..." : "Partager image"}
-            </button>
-          </div>
+      {/* Header simplifié */}
+      <header className="fixed top-0 left-0 right-0 z-50 px-4 py-6">
+        <div className="max-w-3xl mx-auto text-center">
+          <h1 className="text-3xl font-extrabold mb-2">Shout - GEM</h1>
+          <p className="text-gray-600">Regardez comment vos émotions ont évolué au cours de la semaine</p>
         </div>
       </header>
 
       {/* Card */}
-      <main className="flex-1 w-full flex items-center justify-center pt-28 pb-20 px-4">
-        <div ref={cardRef} className="w-full max-w-3xl rounded-3xl shadow-2xl overflow-hidden" style={{ background: "rgba(255,255,255,0.82)", backdropFilter: "blur(10px)", border: "1px solid rgba(255,255,255,0.6)" }}>
+      <main className="flex-1 w-full flex items-center justify-center pt-40 pb-20 px-4">
+        <div
+          ref={cardRef}
+          className="w-full max-w-3xl rounded-3xl shadow-2xl overflow-hidden"
+          style={{ background: "rgba(255,255,255,0.85)", backdropFilter: "blur(12px)", border: "1px solid rgba(255,255,255,0.6)" }}
+        >
+          {/* Gradient top */}
           <div style={{ background: bgGradientCss }} className="h-36 w-full" />
           <div className="p-6 -mt-16">
-            <div className="flex items-start gap-4">
-              <div className="w-20 h-20 rounded-2xl flex items-center justify-center shadow-md" style={{ background: bgGradientCss, boxShadow: "0 10px 30px rgba(99,102,241,0.12), inset 0 -6px 12px rgba(255,255,255,0.15)" }}>
-                <div className="text-white font-bold">GEM</div>
+            <div className="flex items-center justify-between">
+              <div className="text-lg font-medium text-gray-700">
+                Plus vous partagez des shouts sincères, plus votre GEM sera précis ! (au moins 1 par jour)
               </div>
-              <div>
-                <h2 className="text-xl font-bold">Votre semaine émotionnelle</h2>
-                <p className="text-sm text-gray-500">Chaque point = moyenne du jour • Couleurs = émotions dominantes</p>
+              <div className="flex gap-2">
+                <button onClick={handleCopyMessage} className="px-4 py-2 bg-white rounded-full border hover:shadow transition">Copier message</button>
+                <button onClick={handleShareImage} className={`px-4 py-2 bg-gradient-to-br from-purple-600 to-pink-500 text-white rounded-full shadow hover:scale-[.99] transition`}>
+                  {sharing ? "Génération..." : "Partager l'image"}
+                </button>
               </div>
             </div>
+
             <div className="mt-6 bg-gradient-to-b from-white/60 to-white/40 rounded-2xl p-4 shadow-inner">
               {data.length === 0 ? (
                 <div className="p-8 text-center text-gray-500">Aucun shout cette semaine</div>
               ) : (
-                <div style={{ height: 300 }}>
+                <div style={{ height: 320 }}>
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={data} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
                       <defs>
@@ -214,25 +193,22 @@ const GEM = () => {
                       </defs>
                       <CartesianGrid strokeDasharray="6 6" stroke="rgba(15,23,42,0.04)" />
                       <XAxis dataKey="day" tick={{ fill: "#374151", fontWeight: 600 }} />
-                      <YAxis domain={[-3, 3]} tick={{ fill: "#374151" }} tickFormatter={(v) =>
-                        v === 3 ? "🥰" : v === 2 ? "😊" : v === 1 ? "🙂" : v === 0 ? "😐" : v === -1 ? "😕" : v === -2 ? "☹️" : "😭"
-                      } />
-                      <Tooltip contentStyle={{ borderRadius: 12, border: "none", boxShadow: "0 6px 18px rgba(15,23,42,0.12)" }} formatter={(value) => [`${Math.round(value*10)/10}`, "Score"]} />
+                      <YAxis
+                        domain={[-3, 3]}
+                        tick={{ fill: "#374151" }}
+                        tickFormatter={(v) =>
+                          v === 3 ? "🥰" : v === 2 ? "😊" : v === 1 ? "🙂" : v === 0 ? "😐" : v === -1 ? "😕" : v === -2 ? "☹️" : "😭"
+                        }
+                      />
+                      <Tooltip
+                        contentStyle={{ borderRadius: 12, border: "none", boxShadow: "0 6px 18px rgba(15,23,42,0.12)" }}
+                        formatter={(value) => [`${Math.round(value * 10) / 10}`, "Score"]}
+                      />
                       <Area type="monotone" dataKey="score" stroke="url(#multiGrad)" strokeWidth={3.5} fill="url(#fillGrad)" dot={{ r: 6, strokeWidth: 3, stroke: "#fff" }} activeDot={{ r: 9 }} />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
               )}
-            </div>
-
-            <div className="mt-6 flex items-center justify-between gap-4">
-              <p className="text-sm text-gray-600">
-                Astuce : partagez ce visuel pour ouvrir la conversation. <span className="font-medium">#ShoutGEM</span>
-              </p>
-              <div className="flex gap-2">
-                <button onClick={handleCopyMessage} className="px-4 py-2 bg-white rounded-full border hover:shadow transition">Copier message</button>
-                <button onClick={handleShareImage} className="px-4 py-2 bg-gradient-to-br from-purple-600 to-pink-500 text-white rounded-full shadow hover:scale-[.99] transition">Partager l'image</button>
-              </div>
             </div>
           </div>
         </div>
