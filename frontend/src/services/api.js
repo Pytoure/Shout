@@ -8,7 +8,7 @@ const API_URL = process.env.REACT_APP_API_URL
 
 const axiosInstance = axios.create({
   baseURL: API_URL,
-  timeout: 15000,
+  timeout: 10*60*1000,
   headers: { "Content-Type": "application/json" },
   withCredentials: false,
 });

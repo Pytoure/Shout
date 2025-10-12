@@ -2,7 +2,7 @@ import React, { useRef, useState, useEffect } from "react";
 import { AiOutlineCamera, AiOutlineClose } from "react-icons/ai";
 import { createPost } from "../services/api";
 
-const MAX_FILE_SIZE_MB = 50;
+const MAX_FILE_SIZE_MB = 200;
 
 // Suggestions pour autocomplete
 const TAG_SUGGESTIONS = ["vacances", "amitié", "famille", "été", "voyage"];
