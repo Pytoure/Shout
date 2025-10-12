@@ -29,49 +29,67 @@ const Videos = () => {
   const videoRefs = useRef([]);
 
   // --- Fetch posts ---
-  useEffect(() => {
-    const fetchPosts = async () => {
-      if (!user?.token) return;
+ // --- Fetch posts ---
+useEffect(() => {
+  const fetchPosts = async () => {
+    if (!user?.token) {
+      console.warn("[DEBUG] Pas de token utilisateur, fetchPosts annulé");
+      return;
+    }
 
-      try {
-        console.log("[DEBUG] Récupération des posts...");
-        const data = await getPosts(user.token);
-        console.log("[DEBUG] getPosts response:", data);
+    try {
+      console.log("[DEBUG] Récupération des posts...");
+      const data = await getPosts(user.token);
+      console.log("[DEBUG] Réponse brute getPosts :", data);
 
-        if (!Array.isArray(data)) {
-          console.error("Réponse inattendue du backend :", data);
-          setErrorMsg("Erreur lors du chargement des posts");
-          return;
-        }
-
-        // Filtrer les posts valides
-        const validPosts = data.filter((p) => p?._id && p?.mediaUrl);
-        if (!validPosts.length) {
-          console.warn("[DEBUG] Aucun post valide trouvé :", data);
-        }
-
-        setPosts(validPosts);
-        setFilteredPosts(validPosts);
-
-        // Initialiser réactions et follow
-        const initialReactions = {};
-        const initialFollowing = {};
-        validPosts.forEach((p) => {
-          initialReactions[p._id] = p.reactions || {};
-          if (p.user?._id) initialFollowing[p.user._id] = !!p.user.isFollowed;
-        });
-        setReactionsCount(initialReactions);
-        setFollowingUsers(initialFollowing);
-
-        console.log("[DEBUG] Posts récupérés :", validPosts.length);
-      } catch (err) {
-        console.warn("[getPosts] Erreur réseau :", err);
-        setErrorMsg("Impossible de se connecter au serveur.");
+      if (!Array.isArray(data)) {
+        console.error("Réponse inattendue du backend :", data);
+        setErrorMsg("Erreur lors du chargement des posts");
+        return;
       }
-    };
 
-    fetchPosts();
-  }, [user]);
+      // Log de chaque post avant filtrage
+      data.forEach((p, i) => {
+        console.log(`[DEBUG] Post ${i}: _id=${p._id}, mediaUrl=${p.mediaUrl}, user=${p.user?._id}`);
+      });
+
+      // Filtrer les posts valides
+      const validPosts = data.filter((p) => {
+        const isValid = p?._id && p?.mediaUrl;
+        if (!isValid) {
+          console.warn("[DEBUG] Post invalide filtré :", p);
+        }
+        return isValid;
+      });
+
+      console.log("[DEBUG] Posts valides après filtrage :", validPosts);
+
+      setPosts(validPosts);
+      setFilteredPosts(validPosts);
+
+      // Initialiser réactions et follow
+      const initialReactions = {};
+      const initialFollowing = {};
+      validPosts.forEach((p) => {
+        initialReactions[p._id] = p.reactions || {};
+        if (p.user?._id) initialFollowing[p.user._id] = !!p.user.isFollowed;
+      });
+      setReactionsCount(initialReactions);
+      setFollowingUsers(initialFollowing);
+
+      console.log("[DEBUG] État final posts:", validPosts);
+      console.log("[DEBUG] État final filteredPosts:", validPosts);
+      console.log("[DEBUG] État initial des réactions :", initialReactions);
+      console.log("[DEBUG] État initial des follows :", initialFollowing);
+
+    } catch (err) {
+      console.warn("[getPosts] Erreur réseau :", err);
+      setErrorMsg("Impossible de se connecter au serveur.");
+    }
+  };
+
+  fetchPosts();
+}, [user]);
 
   // --- Lecture auto / pause ---
   useEffect(() => {
