@@ -14,7 +14,7 @@ const reactionsList = [
 ];
 
 const Videos = () => {
-  const { user } = useAuth();
+  const {  token } = useAuth(); // <-- on prend token séparément
   const [posts, setPosts] = useState([]);
   const [filteredPosts, setFilteredPosts] = useState([]);
   const [pausedVideos, setPausedVideos] = useState({});
@@ -29,67 +29,63 @@ const Videos = () => {
   const videoRefs = useRef([]);
 
   // --- Fetch posts ---
- // --- Fetch posts ---
-useEffect(() => {
-  const fetchPosts = async () => {
-    if (!user?.token) {
-      console.warn("[DEBUG] Pas de token utilisateur, fetchPosts annulé");
-      return;
-    }
-
-    try {
-      console.log("[DEBUG] Récupération des posts...");
-      const data = await getPosts(user.token);
-      console.log("[DEBUG] Réponse brute getPosts :", data);
-
-      if (!Array.isArray(data)) {
-        console.error("Réponse inattendue du backend :", data);
-        setErrorMsg("Erreur lors du chargement des posts");
+  useEffect(() => {
+    const fetchPosts = async () => {
+      if (!token) {
+        console.warn("[DEBUG] Pas de token, fetchPosts annulé");
         return;
       }
 
-      // Log de chaque post avant filtrage
-      data.forEach((p, i) => {
-        console.log(`[DEBUG] Post ${i}: _id=${p._id}, mediaUrl=${p.mediaUrl}, user=${p.user?._id}`);
-      });
+      try {
+        console.log("[DEBUG] Récupération des posts...");
+        const data = await getPosts(token);
+        console.log("[DEBUG] Réponse brute getPosts :", data);
 
-      // Filtrer les posts valides
-      const validPosts = data.filter((p) => {
-        const isValid = p?._id && p?.mediaUrl;
-        if (!isValid) {
-          console.warn("[DEBUG] Post invalide filtré :", p);
+        if (!Array.isArray(data)) {
+          console.error("Réponse inattendue du backend :", data);
+          setErrorMsg("Erreur lors du chargement des posts");
+          return;
         }
-        return isValid;
-      });
 
-      console.log("[DEBUG] Posts valides après filtrage :", validPosts);
+        // Log de chaque post avant filtrage
+        data.forEach((p, i) => {
+          console.log(`[DEBUG] Post ${i}: _id=${p._id}, mediaUrl=${p.mediaUrl}, user=${p.user?._id}`);
+        });
 
-      setPosts(validPosts);
-      setFilteredPosts(validPosts);
+        // Filtrer les posts valides
+        const validPosts = data.filter((p) => {
+          const isValid = p?._id && p?.mediaUrl;
+          if (!isValid) console.warn("[DEBUG] Post invalide filtré :", p);
+          return isValid;
+        });
 
-      // Initialiser réactions et follow
-      const initialReactions = {};
-      const initialFollowing = {};
-      validPosts.forEach((p) => {
-        initialReactions[p._id] = p.reactions || {};
-        if (p.user?._id) initialFollowing[p.user._id] = !!p.user.isFollowed;
-      });
-      setReactionsCount(initialReactions);
-      setFollowingUsers(initialFollowing);
+        console.log("[DEBUG] Posts valides après filtrage :", validPosts);
 
-      console.log("[DEBUG] État final posts:", validPosts);
-      console.log("[DEBUG] État final filteredPosts:", validPosts);
-      console.log("[DEBUG] État initial des réactions :", initialReactions);
-      console.log("[DEBUG] État initial des follows :", initialFollowing);
+        setPosts(validPosts);
+        setFilteredPosts(validPosts);
 
-    } catch (err) {
-      console.warn("[getPosts] Erreur réseau :", err);
-      setErrorMsg("Impossible de se connecter au serveur.");
-    }
-  };
+        // Initialiser réactions et follow
+        const initialReactions = {};
+        const initialFollowing = {};
+        validPosts.forEach((p) => {
+          initialReactions[p._id] = p.reactions || {};
+          if (p.user?._id) initialFollowing[p.user._id] = !!p.user.isFollowed;
+        });
+        setReactionsCount(initialReactions);
+        setFollowingUsers(initialFollowing);
 
-  fetchPosts();
-}, [user]);
+        console.log("[DEBUG] État final posts:", validPosts);
+        console.log("[DEBUG] État final filteredPosts:", validPosts);
+        console.log("[DEBUG] État initial des réactions :", initialReactions);
+        console.log("[DEBUG] État initial des follows :", initialFollowing);
+      } catch (err) {
+        console.warn("[getPosts] Erreur réseau :", err);
+        setErrorMsg("Impossible de se connecter au serveur.");
+      }
+    };
+
+    fetchPosts();
+  }, [token]); // <-- dépendance token
 
   // --- Lecture auto / pause ---
   useEffect(() => {
@@ -170,7 +166,7 @@ useEffect(() => {
     }));
 
     try {
-      await addReaction(user.token, postId, type); // ordre corrigé
+      await addReaction(token, postId, type); // <-- utilise token ici
     } catch (err) {
       console.error("Erreur réaction:", err);
     }
@@ -180,8 +176,8 @@ useEffect(() => {
   const toggleFollow = async (userId) => {
     setFollowingUsers((prev) => ({ ...prev, [userId]: !prev[userId] }));
     try {
-      if (followingUsers[userId]) await unfollowUser(user.token, userId);
-      else await followUser(user.token, userId);
+      if (followingUsers[userId]) await unfollowUser(token, userId);
+      else await followUser(token, userId);
     } catch (err) {
       console.error("Erreur follow/unfollow:", err);
     }
