@@ -25,6 +25,7 @@ const Videos = () => {
   const [reactionsCount, setReactionsCount] = useState({});
   const [userReactions, setUserReactions] = useState({});
   const [followingUsers, setFollowingUsers] = useState({});
+  const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
 
   const videoRefs = useRef([]);
@@ -35,6 +36,7 @@ const Videos = () => {
 
     const fetchPosts = async () => {
       try {
+        setLoading(true);
         const data = await getPosts(token);
         if (!Array.isArray(data)) throw new Error("Réponse invalide");
 
@@ -58,6 +60,8 @@ const Videos = () => {
       } catch (err) {
         console.error("Erreur fetchPosts :", err);
         setErrorMsg("Impossible de récupérer les posts.");
+      } finally {
+        setLoading(false);
       }
     };
 
@@ -156,12 +160,22 @@ const Videos = () => {
     }
   };
 
-  if (errorMsg) return (
-    <div className="h-screen flex flex-col justify-center items-center text-white bg-black">
-      <p className="text-lg mb-3">{errorMsg}</p>
-      <button onClick={() => window.location.reload()} className="px-4 py-2 bg-blue-500 rounded text-white">Réessayer</button>
-    </div>
-  );
+  if (loading) {
+    return (
+      <div className="h-screen flex justify-center items-center bg-black text-white">
+        <div className="w-16 h-16 border-4 border-white border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
+  if (errorMsg) {
+    return (
+      <div className="h-screen flex flex-col justify-center items-center text-white bg-black">
+        <p className="text-lg mb-3">{errorMsg}</p>
+        <button onClick={() => window.location.reload()} className="px-4 py-2 bg-blue-500 rounded text-white">Réessayer</button>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col h-screen bg-black">
