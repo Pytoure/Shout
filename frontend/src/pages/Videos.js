@@ -87,7 +87,6 @@ const Videos = () => {
     return () => observer.disconnect();
   }, [filteredPosts, pausedVideos]);
 
-  // --- Gestion clic pause / play ---
   const handleVideoClick = index => {
     const video = videoRefs.current[index];
     if (!video) return;
@@ -108,7 +107,6 @@ const Videos = () => {
     setExpandedCaptions(prev => ({ ...prev, [postId]: !prev[postId] }));
   };
 
-  // --- Recherche ---
   const handleSearch = () => {
     const query = searchQuery.toLowerCase().trim();
     if (!query) return setFilteredPosts(posts);
@@ -126,7 +124,6 @@ const Videos = () => {
     setShowSearchBar(false);
   };
 
-  // --- Réactions avec rollback ---
   const handleReaction = async (postId, type) => {
     if (userReactions[postId]?.[type]) return;
     setReactionsCount(prev => ({
@@ -147,7 +144,6 @@ const Videos = () => {
     }
   };
 
-  // --- Follow / Unfollow avec rollback ---
   const toggleFollow = async userId => {
     const isFollowing = followingUsers[userId];
     setFollowingUsers(prev => ({ ...prev, [userId]: !isFollowing }));
@@ -174,7 +170,7 @@ const Videos = () => {
         {!showSearchBar ? (
           <button onClick={() => setShowSearchBar(true)} className="text-white text-2xl"><AiOutlineSearch /></button>
         ) : (
-          <div className="flex items-center w-full max-w-md bg-white rounded-full p-1 px-3">
+          <div className="flex items-center w-full max-w-md bg-white rounded-full p-1 px-3 shadow-md">
             <input type="text" placeholder="Rechercher..." className="flex-1 p-2 bg-transparent focus:outline-none text-black"
                    value={searchQuery} onChange={e => setSearchQuery(e.target.value)} onKeyDown={e => e.key === "Enter" && handleSearch()} />
             <button onClick={handleSearch} className="text-black px-2 font-semibold">OK</button>
@@ -184,7 +180,7 @@ const Videos = () => {
       </div>
 
       {/* Contenu scroll vertical */}
-      <div className="flex-1 overflow-y-scroll snap-y snap-mandatory pt-14 pb-16">
+      <div className="flex-1 overflow-y-scroll snap-y snap-mandatory pt-14 pb-16 flex flex-col items-center">
         {filteredPosts.length === 0 ? (
           <div className="h-screen flex justify-center items-center text-white"><p>Aucun post trouvé 🚀</p></div>
         ) : filteredPosts.map((post, index) => {
@@ -194,8 +190,8 @@ const Videos = () => {
           const isFollowing = followingUsers[post.user?._id] || false;
 
           return (
-            <div key={post._id || index} className="h-[calc(100vh-70px)] flex justify-center items-center snap-start relative">
-              <div className="relative w-full h-full md:w-[600px] md:h-[90%] flex justify-center items-center cursor-pointer"
+            <div key={post._id || index} className="h-[calc(100vh-70px)] flex justify-center items-center snap-start relative w-full md:max-w-lg">
+              <div className="relative w-full h-full flex justify-center items-center cursor-pointer rounded-lg overflow-hidden shadow-lg"
                    onClick={() => handleVideoClick(index)}>
 
                 {post.mediaType === "video" ? (
@@ -212,13 +208,13 @@ const Videos = () => {
 
                 {/* Overlay pause */}
                 {isPaused && post.mediaType === "video" && (
-                  <div className="absolute inset-0 flex justify-center items-center text-white text-6xl pointer-events-none">
+                  <div className="absolute inset-0 flex justify-center items-center text-white text-6xl pointer-events-none bg-black/20">
                     <AiOutlinePause/>
                   </div>
                 )}
 
                 {/* Profil + follow */}
-                <div className="absolute top-4 left-4 flex flex-col gap-2">
+                <div className="absolute top-4 left-4 flex flex-col gap-2 bg-black/30 p-2 rounded-lg">
                   <div className="flex items-center gap-2">
                     <img src={post.user?.avatar || "/default-avatar.png"} alt={post.user?.username || "Utilisateur"} className="w-10 h-10 rounded-full border-2 border-white"/>
                     <p className="text-white font-semibold">{post.user?.username || "Anonyme"}</p>
@@ -246,7 +242,6 @@ const Videos = () => {
                     {post.emotions?.map((e,i) => <span key={i} className="px-2 py-1 bg-pink-200 rounded text-xs">@{e}</span>)}
                   </div>
                 </div>
-
 
                 {/* Réactions */}
                 <div className="absolute right-4 bottom-16 flex flex-col items-center gap-4">
