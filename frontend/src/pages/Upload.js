@@ -102,8 +102,15 @@ const Upload = () => {
     }
   };
 
-  const selectTagSuggestion = (tag) => setNewTag(`#${tag}`);
-  const selectEmotionSuggestion = (emotion) => setNewEmotion(`@${emotion}`);
+  const selectTagSuggestion = (tag) => {
+    setNewTag(`#${tag}`);
+    setTagSuggestions([]); // disparaît après sélection
+  };
+
+  const selectEmotionSuggestion = (emotion) => {
+    setNewEmotion(`@${emotion}`);
+    setEmotionSuggestions([]); // disparaît après sélection
+  };
 
   const publishAll = async () => {
     if (selectedFiles.length === 0) return;
@@ -180,8 +187,8 @@ const Upload = () => {
             rows={3}
           />
 
-          {/* Champs tag + émotion */}
-          <div className="flex gap-2 mb-3 relative">
+          {/* Champs tag + émotion responsive */}
+          <div className="flex flex-col sm:flex-row gap-2 mb-3 relative">
             <input
               value={newTag}
               onChange={(e) => handleTagChange(e.target.value)}
@@ -194,7 +201,7 @@ const Upload = () => {
               placeholder="Émotion (@)"
               className="flex-1 p-2 border rounded"
             />
-            <button onClick={addTagEmotion} className="px-3 bg-blue-600 text-white rounded">
+            <button onClick={addTagEmotion} className="px-3 py-2 bg-blue-600 text-white rounded">
               +
             </button>
 
@@ -243,9 +250,21 @@ const Upload = () => {
 
           {error && <p className="text-red-500 mb-2">{error}</p>}
 
+          {/* Progression upload */}
           {selectedFiles.map((f) => (
-            <div key={f.name} className="mb-1 flex items-center gap-2">
-              <span className="flex-1">{f.name}</span>
+            <div key={f.name} className="mb-1 flex flex-col gap-1">
+              <div className="flex justify-between items-center">
+                <span className="truncate">{f.name}</span>
+                {uploadProgress[f.name] >= 0 && uploadProgress[f.name] < 100 && (
+                  <span className="text-sm text-gray-600">{uploadProgress[f.name]}%</span>
+                )}
+                {uploadProgress[f.name] === 100 && (
+                  <span className="text-sm text-green-600">✔</span>
+                )}
+                {uploadProgress[f.name] === -1 && (
+                  <span className="text-sm text-red-600">✖</span>
+                )}
+              </div>
               <div className="flex-1 bg-gray-200 h-2 rounded overflow-hidden">
                 <div
                   className={`h-full ${
