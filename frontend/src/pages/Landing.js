@@ -235,24 +235,24 @@ const Landing = () => {
               }}
             >
 
-              {/* Réactions flottantes en bas du shout */}
-                <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex gap-2 px-2">
-                  {reactionsList.map((reaction) => (
-                    <button
-                      key={reaction.type}
-                      onClick={() => handleReaction(shout._id, reaction.type)}
-                      className={`flex-1 flex items-center justify-center gap-1 text-[10px] sm:text-[12px] py-2 rounded shadow-md transition ${
-                        activePulse === `${shout._id}-${reaction.type}`
-                          ? "pulse-pop bg-gray-300"
-                          : currentReaction === reaction.type
-                          ? "bg-gray-300"
-                          : "hover:bg-gray-200"
-                      }`}
-                    >
-                      {reaction.label} {shout.reactions?.[reaction.type]?.length || 0}
-                    </button>
-                  ))}
-                </div>
+              {/* Réactions flottantes en bas, légèrement remontées */}
+            <div className="absolute bottom-16 left-1/2 transform -translate-x-1/2 flex gap-2 px-2">
+              {reactionsList.map((reaction) => (
+                <button
+                  key={reaction.type}
+                  onClick={() => handleReaction(shout._id, reaction.type)}
+                  className={`flex-1 flex items-center justify-center gap-1 text-[10px] sm:text-[12px] py-2 rounded shadow-md transition whitespace-nowrap ${
+                    activePulse === `${shout._id}-${reaction.type}`
+                      ? "pulse-pop bg-gray-300"
+                      : currentReaction === reaction.type
+                      ? "bg-gray-300"
+                      : "hover:bg-gray-200"
+                  }`}
+                >
+                  {reaction.label} {shout.reactions?.[reaction.type]?.length || 0}
+                </button>
+              ))}
+            </div>
 
               {/* Badge émotion */}
               <div className="absolute top-4 right-4 px-3 py-1 rounded-full text-xs font-semibold text-white bg-black/50">
