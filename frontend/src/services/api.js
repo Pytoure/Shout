@@ -124,7 +124,6 @@ export const createPost = async (token, file, options = {}) => {
       headers: { "Content-Type": "multipart/form-data", Authorization: `Bearer ${token}` },
       onUploadProgress,
     });
-    if (!res.data?._id) throw new Error("Post non créé");
     return res.data;
   } catch (err) {
     handleError(err, "createPost");
@@ -151,6 +150,21 @@ export const getUserPosts = async (token, userId) => {
     return Array.isArray(res.data) ? res.data : res.data?.data || [];
   } catch (err) {
     handleError(err, "getUserPosts");
+  }
+};
+
+// --- RÉACTIONS POSTS ---
+export const reactToPost = async (token, postId, type) => {
+  if (!token || !postId || !type) throw new Error("Données manquantes pour la réaction du post");
+  try {
+    const res = await axiosInstance.post(
+      "/posts/react",
+      { postId, type },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    return res.data;
+  } catch (err) {
+    handleError(err, "reactToPost");
   }
 };
 

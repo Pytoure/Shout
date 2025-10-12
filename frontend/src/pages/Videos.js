@@ -68,9 +68,10 @@ const Videos = () => {
     fetchPosts();
   }, [token]);
 
-  // --- Scroll vertical et lecture auto ---
+  // --- IntersectionObserver pour auto-play des vidéos ---
   useEffect(() => {
     if (!filteredPosts.length) return;
+
     const observer = new IntersectionObserver(
       entries => {
         entries.forEach(entry => {
@@ -130,6 +131,7 @@ const Videos = () => {
 
   const handleReaction = async (postId, type) => {
     if (userReactions[postId]?.[type]) return;
+
     setReactionsCount(prev => ({
       ...prev,
       [postId]: { ...prev[postId], [type]: (prev[postId]?.[type] || 0) + 1 }
