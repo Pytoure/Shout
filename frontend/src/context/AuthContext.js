@@ -22,11 +22,11 @@ export const AuthProvider = ({ children }) => {
       if (token) {
         try {
           const data = await getProfile(token);
+          console.log("[DEBUG] getProfile response :", data); // <-- LOG ajouté
           if (data) {
             setUser(data);
           } else {
             console.warn("⚠️ Token expiré ou profil introuvable");
-            // On ne logout pas pour éviter un flash de déconnexion
           }
         } catch (err) {
           console.warn("⚠️ Impossible de récupérer le profil :", err.message);
