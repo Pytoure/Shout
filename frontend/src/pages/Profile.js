@@ -267,9 +267,11 @@ const Profile = () => {
                       <div className="absolute top-2 left-2 px-2 py-1 rounded-full text-xs font-semibold text-gray-800 border border-gray-300">
                         {emotionLabels[shout.emotion] || "Autre 🤷"}
                       </div>
-                      <p className="text-gray-800 text-sm line-clamp-3 overflow-hidden mt-6">
-                        {shout.content}
-                      </p>
+                     <div
+                        className="text-gray-800 text-sm line-clamp-3 overflow-hidden"
+                        dangerouslySetInnerHTML={{ __html: shout.content }}
+                      />
+
                     </div>
                   ))}
 

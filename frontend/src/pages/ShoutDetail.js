@@ -1,8 +1,10 @@
+// src/pages/ShoutDetail.js
 import React, { useEffect, useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getShouts, addReaction } from "../services/api";
 import { useSwipeable } from "react-swipeable";
+import DOMPurify from "dompurify";
 
 // --- Mappings émotion / couleurs ---
 const emotionColors = {
@@ -47,13 +49,6 @@ const reactionsList = [
   { type: "compassion", label: "Compassion 😢" },
   { type: "soutien", label: "Soutien 👊" },
 ];
-
-// --- Fonction pour nettoyer tout HTML ---
-const cleanHTML = (html) => {
-  const tmp = document.createElement("div");
-  tmp.innerHTML = html;
-  return tmp.textContent || tmp.innerText || "";
-};
 
 const ShoutDetail = () => {
   const { id } = useParams();
@@ -180,9 +175,10 @@ const ShoutDetail = () => {
               )}
             </div>
           )}
-          <p className="text-gray-800 text-base sm:text-lg text-center whitespace-pre-wrap break-words">
-            {cleanHTML(shout.content)}
-          </p>
+          <div
+            className="text-gray-800 text-base sm:text-lg text-center whitespace-pre-wrap break-words"
+            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(shout.content) }}
+          />
         </div>
 
         {/* Réactions */}
