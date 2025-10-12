@@ -1,15 +1,14 @@
-/* eslint-disable no-unused-vars */
-// src/pages/Upload.js
 import React, { useRef, useState, useEffect } from "react";
 import { AiOutlineCamera, AiOutlineClose } from "react-icons/ai";
 import { createPost } from "../services/api";
-import { motion, AnimatePresence } from "framer-motion";
 
 const MAX_FILE_SIZE_MB = 50;
-const TAG_SUGGESTIONS = ["vacances", "amitié", "famille", "été", "voyage", "sport", "plage"];
-const EMOTION_SUGGESTIONS = ["joie", "tristesse", "colère", "amour", "excitation", "calme", "fierté"];
 
-export default function Upload() {
+// Suggestions pour autocomplete
+const TAG_SUGGESTIONS = ["vacances", "amitié", "famille", "été", "voyage"];
+const EMOTION_SUGGESTIONS = ["joie", "tristesse", "colère", "amour", "excitation"];
+
+const Upload = () => {
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
 
@@ -25,17 +24,11 @@ export default function Upload() {
   const [uploadProgress, setUploadProgress] = useState({});
   const [tagSuggestions, setTagSuggestions] = useState([]);
   const [emotionSuggestions, setEmotionSuggestions] = useState([]);
-  const [activeTagSuggestionIndex, setActiveTagSuggestionIndex] = useState(-1);
-  const [activeEmotionSuggestionIndex, setActiveEmotionSuggestionIndex] = useState(-1);
 
-  // Cleanup object URLs
   useEffect(() => {
-    return () => {
-      selectedFiles.forEach((f) => f.url && URL.revokeObjectURL(f.url));
-    };
+    return () => selectedFiles.forEach((f) => f.url && URL.revokeObjectURL(f.url));
   }, [selectedFiles]);
 
-  /** FILE HANDLING **/
   const openGallery = () => fileInputRef.current?.click();
   const openCamera = () => cameraInputRef.current?.click();
 
@@ -50,14 +43,14 @@ export default function Upload() {
       return true;
     });
 
-    const mappedFiles = validFiles.map((file) => ({
+    const formatted = validFiles.map((file) => ({
       file,
       url: URL.createObjectURL(file),
       type: file.type.startsWith("video") ? "video" : "image",
       name: file.name,
     }));
 
-    setSelectedFiles((prev) => [...prev, ...mappedFiles]);
+    setSelectedFiles((prev) => [...prev, ...formatted]);
     e.target.value = "";
     setError("");
   };
@@ -66,231 +59,312 @@ export default function Upload() {
     const toRemove = selectedFiles[index];
     if (toRemove?.url) URL.revokeObjectURL(toRemove.url);
     setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
-    if (index === currentIndex && currentIndex > 0) setCurrentIndex((c) => c - 1);
   };
 
-  const changeMedia = (dir) => {
-    if (dir === "next" && currentIndex < selectedFiles.length - 1) setCurrentIndex((c) => c + 1);
-    if (dir === "prev" && currentIndex > 0) setCurrentIndex((c) => c - 1);
+  const changeMedia = (direction) => {
+    if (direction === "next" && currentIndex < selectedFiles.length - 1) setCurrentIndex((c) => c + 1);
+    if (direction === "prev" && currentIndex > 0) setCurrentIndex((c) => c - 1);
   };
-
-  /** TAG & EMOTION HANDLERS **/
-  const normalizeTagInput = (value) => value ? (value.startsWith("#") ? value.trim() : `#${value.trim()}`) : "";
-  const normalizeEmotionInput = (value) => value ? (value.startsWith("@") ? value.trim() : `@${value.trim()}`) : "";
-
-  const handleTagChange = (raw) => {
-    setNewTag(raw);
-    const q = raw.replace(/^#/, "").toLowerCase();
-    setTagSuggestions(q ? TAG_SUGGESTIONS.filter((t) => t.toLowerCase().includes(q)).slice(0, 6) : []);
-    setActiveTagSuggestionIndex(-1);
-  };
-
-  const handleEmotionChange = (raw) => {
-    setNewEmotion(raw);
-    const q = raw.replace(/^@/, "").toLowerCase();
-    setEmotionSuggestions(q ? EMOTION_SUGGESTIONS.filter((e) => e.toLowerCase().includes(q)).slice(0, 6) : []);
-    setActiveEmotionSuggestionIndex(-1);
-  };
-
-  const pickTagSuggestion = (s) => { setNewTag(`#${s}`); setTagSuggestions([]); setActiveTagSuggestionIndex(-1); };
-  const pickEmotionSuggestion = (s) => { setNewEmotion(`@${s}`); setEmotionSuggestions([]); setActiveEmotionSuggestionIndex(-1); };
 
   const addTagEmotion = () => {
-    const tag = normalizeTagInput(newTag);
-    const emotion = newEmotion ? normalizeEmotionInput(newEmotion) : null;
-    if (!tag || tag === "#") { setError("Tag invalide"); return; }
-    setTagEmotionPairs((prev) => [...prev, { tag, emotion }]);
-    setNewTag(""); setNewEmotion(""); setTagSuggestions([]); setEmotionSuggestions([]); setError("");
+    if (!newTag.trim()) return;
+    setTagEmotionPairs((prev) => [
+      ...prev,
+      { tag: newTag.trim(), emotion: newEmotion.trim() || null },
+    ]);
+    setNewTag("");
+    setNewEmotion("");
+    setTagSuggestions([]);
+    setEmotionSuggestions([]);
   };
 
-  const removeTagEmotion = (i) => setTagEmotionPairs((prev) => prev.filter((_, idx) => idx !== i));
-
-  /** KEYBOARD NAVIGATION **/
-  const onTagKeyDown = (e) => {
-    if (!tagSuggestions.length) return;
-    if (e.key === "ArrowDown") setActiveTagSuggestionIndex((s) => Math.min(s + 1, tagSuggestions.length - 1));
-    else if (e.key === "ArrowUp") setActiveTagSuggestionIndex((s) => Math.max(s - 1, 0));
-    else if (e.key === "Enter") { e.preventDefault(); if (activeTagSuggestionIndex >= 0) pickTagSuggestion(tagSuggestions[activeTagSuggestionIndex]); else addTagEmotion(); }
+  const removeTagEmotion = (index) => {
+    setTagEmotionPairs((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const onEmotionKeyDown = (e) => {
-    if (!emotionSuggestions.length) return;
-    if (e.key === "ArrowDown") setActiveEmotionSuggestionIndex((s) => Math.min(s + 1, emotionSuggestions.length - 1));
-    else if (e.key === "ArrowUp") setActiveEmotionSuggestionIndex((s) => Math.max(s - 1, 0));
-    else if (e.key === "Enter") { e.preventDefault(); if (activeEmotionSuggestionIndex >= 0) pickEmotionSuggestion(emotionSuggestions[activeEmotionSuggestionIndex]); else addTagEmotion(); }
+  const handleTagChange = (value) => {
+    setNewTag(value);
+    if (value.startsWith("#")) {
+      const query = value.slice(1).toLowerCase();
+      setTagSuggestions(TAG_SUGGESTIONS.filter((t) => t.includes(query)));
+    } else {
+      setTagSuggestions([]);
+    }
   };
 
-  /** PUBLISH **/
+  const handleEmotionChange = (value) => {
+    setNewEmotion(value);
+    if (value.startsWith("@")) {
+      const query = value.slice(1).toLowerCase();
+      setEmotionSuggestions(EMOTION_SUGGESTIONS.filter((e) => e.includes(query)));
+    } else {
+      setEmotionSuggestions([]);
+    }
+  };
+
+  const selectTagSuggestion = (tag) => setNewTag(`#${tag}`);
+  const selectEmotionSuggestion = (emotion) => setNewEmotion(`@${emotion}`);
+
   const publishAll = async () => {
-    if (!selectedFiles.length) return;
-    setPublishing(true); setError(""); setUploadProgress({});
+    if (selectedFiles.length === 0) return;
+    setPublishing(true);
+    setError("");
+    setUploadProgress({});
+
     const token = localStorage.getItem("token");
-    if (!token) { setError("Utilisateur non connecté."); setPublishing(false); return; }
+    if (!token) {
+      setError("Utilisateur non connecté.");
+      setPublishing(false);
+      return;
+    }
 
     try {
-      const tasks = selectedFiles.map(async (item) => {
+      const uploadTasks = selectedFiles.map(async (item) => {
         try {
           await createPost(token, item.file, {
             caption,
-            tagEmotionPairs,
-            onUploadProgress: (evt) => {
-              if (!evt?.loaded || !evt?.total) return;
-              const percent = Math.round((evt.loaded * 100) / evt.total);
+            tags: tagEmotionPairs.map((p) => ({ label: p.tag })),
+            emotions: tagEmotionPairs.filter((p) => p.emotion).map((p) => ({ type: p.emotion })),
+            onUploadProgress: (event) => {
+              const percent = Math.round((event.loaded * 100) / event.total);
               setUploadProgress((prev) => ({ ...prev, [item.name]: percent }));
             },
           });
           setUploadProgress((prev) => ({ ...prev, [item.name]: 100 }));
-        } catch (err) { console.error(err); setUploadProgress((prev) => ({ ...prev, [item.name]: -1 })); }
+        } catch (err) {
+          console.error("Erreur upload :", err);
+          setUploadProgress((prev) => ({ ...prev, [item.name]: -1 }));
+        }
       });
 
-      await Promise.allSettled(tasks);
+      await Promise.allSettled(uploadTasks);
+
       selectedFiles.forEach((s) => s.url && URL.revokeObjectURL(s.url));
-      setSelectedFiles([]); setCaption(""); setTagEmotionPairs([]); setNewTag(""); setNewEmotion(""); setPreviewMode(false); setCurrentIndex(0);
+      setSelectedFiles([]);
+      setCaption("");
+      setTagEmotionPairs([]);
+      setPreviewMode(false);
+      setCurrentIndex(0);
       alert("✅ Publication terminée !");
-    } catch { setError("Erreur serveur inattendue."); }
-    finally { setPublishing(false); }
+    } catch (err) {
+      console.error("Erreur publication :", err);
+      setError("Erreur serveur inattendue.");
+    } finally {
+      setPublishing(false);
+    }
   };
 
-  /** FRAMER MOTION ANIMATIONS **/
-  const mediaVariants = {
-    initial: { opacity: 0, scale: 0.95 },
-    animate: { opacity: 1, scale: 1 },
-    exit: { opacity: 0, scale: 0.95 },
-  };
+  // ----------- MODE PREVIEW -----------
+  if (previewMode && selectedFiles.length > 0) {
+    const item = selectedFiles[currentIndex];
+    return (
+      <div className="min-h-screen bg-gray-50 p-4 flex flex-col items-center">
+        <header className="w-full flex justify-between mb-4">
+          <button onClick={() => setPreviewMode(false)} className="text-gray-700">
+            ← Retour
+          </button>
+        </header>
 
-  const suggestionVariants = { hidden: { opacity: 0, y: -10 }, visible: { opacity: 1, y: 0 } };
+        {item.type === "image" ? (
+          <img src={item.url} alt="preview" className="max-h-[60vh] object-contain rounded-lg" />
+        ) : (
+          <video src={item.url} controls className="max-h-[60vh] rounded-lg" />
+        )}
 
-  return (
-    <div className="min-h-screen bg-gray-50 p-6 flex justify-center">
-      <div className="w-full max-w-6xl grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="mt-4 w-full max-w-md">
+          <textarea
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+            placeholder="Ajouter une légende..."
+            className="w-full p-2 border rounded mb-2 resize-none"
+            rows={3}
+          />
 
-        {/* LEFT: Media selection */}
-        <div className="flex flex-col gap-4">
-          <div className="flex justify-between items-center">
-            <h2 className="text-xl font-semibold">Nouvelle publication</h2>
-            <span className="text-gray-500">{selectedFiles.length} médias</span>
-          </div>
+          {/* Champs tag + émotion */}
+          <div className="flex gap-2 mb-3 relative">
+            <input
+              value={newTag}
+              onChange={(e) => handleTagChange(e.target.value)}
+              placeholder="Tag (#)"
+              className="flex-1 p-2 border rounded"
+            />
+            <input
+              value={newEmotion}
+              onChange={(e) => handleEmotionChange(e.target.value)}
+              placeholder="Émotion (@)"
+              className="flex-1 p-2 border rounded"
+            />
+            <button onClick={addTagEmotion} className="px-3 bg-blue-600 text-white rounded">
+              +
+            </button>
 
-          <div className="rounded-xl border border-dashed border-gray-200 p-4 flex-1 flex flex-col items-center justify-center relative">
-            {!selectedFiles.length ? (
-              <div className="text-center">
-                <p className="text-gray-600 mb-4">Ajoute une photo ou une vidéo</p>
-                <div className="flex gap-3 justify-center">
-                  <button onClick={openGallery} className="px-4 py-2 bg-indigo-600 text-white rounded-md">Parcourir</button>
-                  <button onClick={openCamera} className="px-4 py-2 bg-white border rounded-md flex items-center gap-2">
-                    <AiOutlineCamera /> Appareil
-                  </button>
-                </div>
+            {/* Suggestions autocomplete */}
+            {tagSuggestions.length > 0 && (
+              <div className="absolute top-full left-0 bg-white border rounded mt-1 w-full z-10">
+                {tagSuggestions.map((t, i) => (
+                  <div
+                    key={i}
+                    onClick={() => selectTagSuggestion(t)}
+                    className="p-2 hover:bg-gray-200 cursor-pointer"
+                  >
+                    #{t}
+                  </div>
+                ))}
               </div>
-            ) : (
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={selectedFiles[currentIndex]?.url}
-                  variants={mediaVariants}
-                  initial="initial"
-                  animate="animate"
-                  exit="exit"
-                  className="w-full h-80 flex items-center justify-center relative cursor-pointer"
-                  onClick={() => setPreviewMode(true)}
-                >
-                  {selectedFiles[currentIndex].type === "image" ? (
-                    <img src={selectedFiles[currentIndex].url} alt="preview" className="max-h-72 object-contain rounded-lg" />
-                  ) : (
-                    <video src={selectedFiles[currentIndex].url} controls className="max-h-72 rounded-lg" />
-                  )}
-                  {selectedFiles.length > 1 && (
-                    <>
-                      <button onClick={(e) => { e.stopPropagation(); changeMedia("prev"); }} className="absolute left-2 top-1/2 -translate-y-1/2 bg-white/80 rounded-full p-1">◀</button>
-                      <button onClick={(e) => { e.stopPropagation(); changeMedia("next"); }} className="absolute right-2 top-1/2 -translate-y-1/2 bg-white/80 rounded-full p-1">▶</button>
-                    </>
-                  )}
-                </motion.div>
-              </AnimatePresence>
             )}
-
-            <input ref={fileInputRef} type="file" accept="image/*,video/*" multiple onChange={handleFilesSelected} className="hidden" />
-            <input ref={cameraInputRef} type="file" accept="image/*,video/*" capture="environment" onChange={handleFilesSelected} className="hidden" />
+            {emotionSuggestions.length > 0 && (
+              <div className="absolute top-full right-0 bg-white border rounded mt-1 w-full z-10">
+                {emotionSuggestions.map((e, i) => (
+                  <div
+                    key={i}
+                    onClick={() => selectEmotionSuggestion(e)}
+                    className="p-2 hover:bg-gray-200 cursor-pointer"
+                  >
+                    @{e}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
+
+          {/* Liste tags ajoutés */}
+          <div className="mb-2">
+            {tagEmotionPairs.map((pair, i) => (
+              <div key={i} className="flex justify-between items-center bg-gray-100 p-2 rounded mb-1">
+                <span>
+                  <strong>{pair.tag}</strong> — {pair.emotion || "Aucune émotion"}
+                </span>
+                <button onClick={() => removeTagEmotion(i)} className="text-red-500 text-sm">
+                  Supprimer
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {error && <p className="text-red-500 mb-2">{error}</p>}
+
+          {selectedFiles.map((f) => (
+            <div key={f.name} className="mb-1 flex items-center gap-2">
+              <span className="flex-1">{f.name}</span>
+              <div className="flex-1 bg-gray-200 h-2 rounded overflow-hidden">
+                <div
+                  className={`h-full ${
+                    uploadProgress[f.name] === 100
+                      ? "bg-green-500"
+                      : uploadProgress[f.name] === -1
+                      ? "bg-red-500"
+                      : "bg-blue-500"
+                  }`}
+                  style={{ width: `${Math.max(0, uploadProgress[f.name] || 0)}%` }}
+                />
+              </div>
+            </div>
+          ))}
+
+          <div className="flex gap-2 mt-3">
+            <button
+              onClick={() => changeMedia("prev")}
+              disabled={currentIndex === 0}
+              className="flex-1 py-2 bg-gray-200 rounded disabled:opacity-50"
+            >
+              ←
+            </button>
+            <button
+              onClick={() => changeMedia("next")}
+              disabled={currentIndex === selectedFiles.length - 1}
+              className="flex-1 py-2 bg-gray-200 rounded disabled:opacity-50"
+            >
+              →
+            </button>
+          </div>
+
+          <button
+            onClick={publishAll}
+            disabled={publishing}
+            className="mt-4 w-full py-2 bg-green-600 text-white rounded"
+          >
+            {publishing ? "Publication..." : "Publier"}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ----------- MODE SELECTION -----------
+  return (
+    <div className="min-h-screen bg-gray-50 p-4">
+      <h2 className="text-xl font-bold mb-4 text-center">Nouvelle publication</h2>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*,video/*"
+        multiple
+        style={{ display: "none" }}
+        onChange={handleFilesSelected}
+      />
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*,video/*"
+        capture="environment"
+        style={{ display: "none" }}
+        onChange={handleFilesSelected}
+      />
+
+      <div className="grid grid-cols-3 gap-2 mb-4">
+        <div
+          onClick={openCamera}
+          className="aspect-square flex items-center justify-center bg-gray-200 rounded-lg cursor-pointer hover:bg-gray-300 transition"
+        >
+          <AiOutlineCamera className="text-3xl text-gray-600" />
         </div>
 
-        {/* RIGHT: Editor */}
-        <div className="flex flex-col gap-4">
-          {/* Caption */}
-          <div className="bg-white rounded-lg p-4 shadow-sm">
-            <label className="block text-sm font-medium text-gray-600 mb-1">Légende</label>
-            <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={4} placeholder="Écris une légende..." className="w-full p-3 border rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+        {selectedFiles.map((fileObj, idx) => (
+          <div
+            key={idx}
+            className="relative aspect-square rounded-lg overflow-hidden cursor-pointer"
+            onClick={() => {
+              setCurrentIndex(idx);
+              setPreviewMode(true);
+            }}
+          >
+            {fileObj.type === "image" ? (
+              <img src={fileObj.url} alt={`sel-${idx}`} className="w-full h-full object-cover" />
+            ) : (
+              <video src={fileObj.url} className="w-full h-full object-cover" />
+            )}
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                removeMedia(idx);
+              }}
+              className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-1"
+            >
+              <AiOutlineClose />
+            </button>
           </div>
+        ))}
 
-          {/* Tags & Emotions */}
-          <div className="bg-white rounded-lg p-4 shadow-sm relative">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-medium text-gray-700">Tags & Émotions</h3>
-              <div className="text-xs text-gray-500">{tagEmotionPairs.length} ajoutés</div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-2 relative">
-              <input value={newTag} onChange={(e) => handleTagChange(e.target.value)} onKeyDown={onTagKeyDown} placeholder="Tag (ex: #vacances)" className="col-span-1 p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-200" />
-              <input value={newEmotion} onChange={(e) => handleEmotionChange(e.target.value)} onKeyDown={onEmotionKeyDown} placeholder="Émotion (ex: @joie)" className="col-span-1 p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-200" />
-              <button onClick={addTagEmotion} className="col-span-1 bg-indigo-600 text-white rounded-md px-3">Ajouter</button>
-
-              {/* Suggestions avec animation */}
-              <AnimatePresence>
-                {tagSuggestions.length > 0 && (
-                  <motion.div initial="hidden" animate="visible" exit="hidden" variants={suggestionVariants} className="absolute left-0 top-full mt-1 w-full md:w-1/2 bg-white border rounded shadow z-20">
-                    {tagSuggestions.map((s, i) => (
-                      <div key={s} onClick={() => pickTagSuggestion(s)} className={`px-3 py-2 cursor-pointer ${i === activeTagSuggestionIndex ? "bg-indigo-50" : "hover:bg-gray-50"}`}>#{s}</div>
-                    ))}
-                  </motion.div>
-                )}
-                {emotionSuggestions.length > 0 && (
-                  <motion.div initial="hidden" animate="visible" exit="hidden" variants={suggestionVariants} className="absolute right-0 top-full mt-1 w-full md:w-1/2 bg-white border rounded shadow z-20">
-                    {emotionSuggestions.map((s, i) => (
-                      <div key={s} onClick={() => pickEmotionSuggestion(s)} className={`px-3 py-2 cursor-pointer ${i === activeEmotionSuggestionIndex ? "bg-indigo-50" : "hover:bg-gray-50"}`}>@{s}</div>
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
-            {/* Added pairs */}
-            <div className="mt-3 space-y-2">
-              {tagEmotionPairs.map((p, i) => (
-                <div key={i} className="flex items-center justify-between bg-gray-50 p-2 rounded">
-                  <div className="text-sm"><span className="font-medium">{p.tag}</span> <span className="ml-2 text-gray-500">{p.emotion || "Aucune émotion"}</span></div>
-                  <button onClick={() => removeTagEmotion(i)} className="text-xs text-red-500 px-2">Supprimer</button>
-                </div>
-              ))}
-            </div>
-          </div>
+        <div
+          onClick={openGallery}
+          className="aspect-square flex items-center justify-center bg-gradient-to-br from-pink-500 to-yellow-400 rounded-lg cursor-pointer hover:opacity-90 transition"
+        >
+          <span className="text-white font-bold text-xl">+</span>
         </div>
       </div>
 
-      {/* Preview Mode Fullscreen */}
-      <AnimatePresence>
-        {previewMode && selectedFiles.length > 0 && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
-            <div className="relative w-full max-w-4xl h-full flex items-center justify-center">
-              <button onClick={() => setPreviewMode(false)} className="absolute top-4 right-4 text-white text-2xl z-50"><AiOutlineClose /></button>
-              <AnimatePresence mode="wait">
-                <motion.div key={selectedFiles[currentIndex].url} variants={mediaVariants} initial="initial" animate="animate" exit="exit" className="w-full h-full flex items-center justify-center">
-                  {selectedFiles[currentIndex].type === "image" ? (
-                    <img src={selectedFiles[currentIndex].url} alt="preview" className="max-h-full max-w-full object-contain rounded-lg" />
-                  ) : (
-                    <video src={selectedFiles[currentIndex].url} controls className="max-h-full max-w-full rounded-lg" />
-                  )}
-                  {selectedFiles.length > 1 && (
-                    <>
-                      <button onClick={() => changeMedia("prev")} className="absolute left-2 top-1/2 -translate-y-1/2 bg-white/20 text-white rounded-full p-2 text-xl">◀</button>
-                      <button onClick={() => changeMedia("next")} className="absolute right-2 top-1/2 -translate-y-1/2 bg-white/20 text-white rounded-full p-2 text-xl">▶</button>
-                    </>
-                  )}
-                </motion.div>
-              </AnimatePresence>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <button
+        onClick={() => setPreviewMode(true)}
+        disabled={selectedFiles.length === 0}
+        className="w-full py-2 bg-blue-600 text-white rounded"
+      >
+        Suivant
+      </button>
+
+      {error && <p className="text-red-500 mt-2">{error}</p>}
     </div>
   );
-}
+};
+
+export default Upload;
