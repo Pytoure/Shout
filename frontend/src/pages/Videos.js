@@ -184,30 +184,29 @@ const Videos = () => {
       </div>
 
       {/* Contenu scroll vertical */}
-      <div className="flex-1 overflow-y-scroll snap-y snap-mandatory pt-14 pb-16 flex flex-col items-center w-full">
-        {filteredPosts.map((post, index) => {
-          const isPaused = pausedVideos[index] || false;
-          const isMuted = mutedVideos[index] || false;
-          const isExpanded = expandedCaptions[post._id] || false;
-          const isFollowing = followingUsers[post.user?._id] || false;
+<div className="flex-1 overflow-y-scroll snap-y snap-mandatory flex flex-col w-full">
+  {filteredPosts.map((post, index) => {
+    const isPaused = pausedVideos[index] || false;
+    const isMuted = mutedVideos[index] || false;
+    const isExpanded = expandedCaptions[post._id] || false;
+    const isFollowing = followingUsers[post.user?._id] || false;
 
-          return (
-            <div key={post._id || index} className="h-[calc(100vh-70px)] flex justify-center items-center snap-start relative w-full md:max-w-2xl">
-              <div className="relative w-full h-full flex justify-center items-center cursor-pointer overflow-hidden"
-                   onClick={() => handleVideoClick(index)}>
-
-                {post.mediaType === "video" ? (
-                  <video 
-                    ref={el => videoRefs.current[index] = el} 
-                    src={post.mediaUrl} 
-                    loop muted={isMuted} 
-                    playsInline controls={false} 
-                    autoPlay 
-                    onTimeUpdate={() => handleTimeUpdate(index)}
-                    className="w-full h-full object-cover"/>
-                ) : (
-                  <img src={post.mediaUrl} alt="post" className="w-full h-full object-contain"/>
-                )}
+    return (
+      <div key={post._id || index} className="h-screen flex justify-center items-center snap-start relative w-full">
+        <div className="relative w-full h-full flex justify-center items-center cursor-pointer overflow-hidden"
+             onClick={() => handleVideoClick(index)}>
+          {post.mediaType === "video" ? (
+            <video 
+              ref={el => videoRefs.current[index] = el} 
+              src={post.mediaUrl} 
+              loop muted={isMuted} 
+              playsInline controls={false} 
+              autoPlay 
+              onTimeUpdate={() => handleTimeUpdate(index)}
+              className="w-full h-full object-cover"/>
+          ) : (
+            <img src={post.mediaUrl} alt="post" className="w-full h-full object-contain"/>
+          )}
 
                 {/* Toggle mute */}
                 <button className="absolute top-4 right-4 text-white text-2xl bg-black/40 p-2 rounded-full"
