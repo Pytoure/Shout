@@ -36,6 +36,7 @@ const Videos = () => {
       try {
         console.log("[DEBUG] Récupération des posts...");
         const data = await getPosts(user.token);
+        console.log("[DEBUG] getPosts response:", data);
 
         if (!Array.isArray(data)) {
           console.error("Réponse inattendue du backend :", data);
@@ -103,7 +104,10 @@ const Videos = () => {
     const video = videoRefs.current[index];
     if (!video) return;
     if (video.paused) video.play().catch(() => setPausedVideos((prev) => ({ ...prev, [index]: false })));
-    else video.pause() && setPausedVideos((prev) => ({ ...prev, [index]: true }));
+    else {
+      video.pause();
+      setPausedVideos((prev) => ({ ...prev, [index]: true }));
+    }
   };
 
   const toggleMute = (index) => {
@@ -148,7 +152,7 @@ const Videos = () => {
     }));
 
     try {
-      await addReaction(user.token, postId, type);
+      await addReaction(user.token, postId, type); // ordre corrigé
     } catch (err) {
       console.error("Erreur réaction:", err);
     }
