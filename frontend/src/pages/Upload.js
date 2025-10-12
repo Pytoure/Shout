@@ -126,35 +126,22 @@ const Upload = () => {
   }
 
   try {
-    const formData = new FormData();
-    selectedFiles.forEach((item, idx) => {
-      formData.append("files", item.file); // backend attend "files" comme tableau
-    });
-    formData.append("caption", caption);
-    formData.append(
-      "tags",
-      JSON.stringify(tagEmotionPairs.map((p) => ({ label: p.tag })))
-    );
-    formData.append(
-      "emotions",
-      JSON.stringify(
-        tagEmotionPairs
-          .filter((p) => p.emotion)
-          .map((p) => ({ type: p.emotion }))
-      )
-    );
-
-    // Progression globale
-    await createPost(token, formData, {
-      onUploadProgress: (event) => {
+    for (let i = 0; i < selectedFiles.length; i++) {
+      const fileObj = selectedFiles[i];
+      const progressCallback = (event) => {
         const percent = Math.round((event.loaded * 100) / event.total);
-        // On applique à tous les fichiers pour simplifier
-        const newProgress = {};
-        selectedFiles.forEach((f) => (newProgress[f.name] = percent));
-        setUploadProgress(newProgress);
-      },
-    });
+        setUploadProgress((prev) => ({ ...prev, [fileObj.name]: percent }));
+      };
 
+      await createPost(token, fileObj.file, {
+        caption: i === 0 ? caption : "", // caption global sur le premier fichier
+        tags: i === 0 ? tagEmotionPairs.map((p) => p.tag) : [],
+        emotions: i === 0 ? tagEmotionPairs.map((p) => p.emotion).filter(Boolean) : [],
+        onUploadProgress: progressCallback,
+      });
+    }
+
+    // Cleanup après upload
     selectedFiles.forEach((s) => s.url && URL.revokeObjectURL(s.url));
     setSelectedFiles([]);
     setCaption("");
@@ -165,6 +152,7 @@ const Upload = () => {
   } catch (err) {
     console.error("Erreur publication :", err);
     setError("Erreur serveur inattendue.");
+    // Si tu veux, tu peux marquer les fichiers en échec ici
   } finally {
     setPublishing(false);
   }

@@ -196,7 +196,9 @@ const Landing = () => {
         <button
           onClick={() => setFilter("all")}
           className={`px-3 py-1 rounded-full border ${
-            filter === "all" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"
+            filter === "all"
+              ? "bg-blue-600 text-white border-blue-600"
+              : "bg-white text-gray-700 border-gray-300"
           }`}
         >
           Tous
@@ -206,7 +208,9 @@ const Landing = () => {
             key={key}
             onClick={() => setFilter(key)}
             className={`px-3 py-1 rounded-full border whitespace-nowrap ${
-              filter === key ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"
+              filter === key
+                ? "bg-blue-600 text-white border-blue-600"
+                : "bg-white text-gray-700 border-gray-300"
             }`}
           >
             {emotionLabels[key]}
@@ -234,26 +238,6 @@ const Landing = () => {
                 height: window.innerWidth < 768 ? "calc(100vh - 120px)" : "60vh", // mobile = plein écran, desktop = 60vh
               }}
             >
-
-              {/* Réactions flottantes en bas, légèrement remontées */}
-            <div className="absolute bottom-16 left-1/2 transform -translate-x-1/2 flex gap-2 px-2">
-              {reactionsList.map((reaction) => (
-                <button
-                  key={reaction.type}
-                  onClick={() => handleReaction(shout._id, reaction.type)}
-                  className={`flex-1 flex items-center justify-center gap-1 text-[10px] sm:text-[12px] py-2 rounded shadow-md transition whitespace-nowrap ${
-                    activePulse === `${shout._id}-${reaction.type}`
-                      ? "pulse-pop bg-gray-300"
-                      : currentReaction === reaction.type
-                      ? "bg-gray-300"
-                      : "hover:bg-gray-200"
-                  }`}
-                >
-                  {reaction.label} {shout.reactions?.[reaction.type]?.length || 0}
-                </button>
-              ))}
-            </div>
-
               {/* Badge émotion */}
               <div className="absolute top-4 right-4 px-3 py-1 rounded-full text-xs font-semibold text-white bg-black/50">
                 {emotionLabels[shout.emotion] || "Autre ✨"}
@@ -282,13 +266,13 @@ const Landing = () => {
                 />
               </div>
 
-              {/* Réactions */}
-              <div className="flex gap-2 mt-2">
+              {/* Réactions flottantes en bas */}
+              <div className="absolute bottom-16 left-1/2 transform -translate-x-1/2 flex gap-2 px-2">
                 {reactionsList.map((reaction) => (
                   <button
                     key={reaction.type}
                     onClick={() => handleReaction(shout._id, reaction.type)}
-                    className={`flex-1 flex items-center justify-center gap-1 text-[9px] sm:text-[10px] py-1 rounded transition ${
+                    className={`flex-1 flex items-center justify-center gap-1 text-[10px] sm:text-[12px] py-2 rounded shadow-md transition whitespace-nowrap ${
                       activePulse === `${shout._id}-${reaction.type}`
                         ? "pulse-pop bg-gray-300"
                         : currentReaction === reaction.type
