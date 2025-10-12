@@ -1,5 +1,6 @@
 // src/components/ui/Card.js
 import React from "react";
+import DOMPurify from "dompurify";
 
 // Carte principale
 export const Card = ({ children, className }) => {
@@ -12,12 +13,15 @@ export const Card = ({ children, className }) => {
   );
 };
 
-// CardContent : affiche le contenu HTML de TipTap correctement
+// CardContent : affiche le contenu HTML (TipTap) correctement et en toute sécurité
 export const CardContent = ({ content, className }) => {
+  // Nettoyage du HTML pour éviter XSS
+  const sanitizedContent = DOMPurify.sanitize(content);
+
   return (
     <div
       className={`prose prose-sm sm:prose lg:prose-lg xl:prose-xl text-gray-800 break-words ${className}`}
-      dangerouslySetInnerHTML={{ __html: content }}
+      dangerouslySetInnerHTML={{ __html: sanitizedContent }}
     />
   );
 };

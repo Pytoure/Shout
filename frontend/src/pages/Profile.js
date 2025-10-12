@@ -1,14 +1,24 @@
 // src/pages/Profile.js
 import React, { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { AiFillHome, AiOutlinePlus, AiOutlineArrowLeft, AiOutlineAreaChart } from "react-icons/ai";
+import {
+  AiFillHome,
+  AiOutlinePlus,
+  AiOutlineArrowLeft,
+  AiOutlineAreaChart,
+} from "react-icons/ai";
 import { FaPlayCircle } from "react-icons/fa";
 import { RiQuillPenLine } from "react-icons/ri";
 import { CgProfile, CgUser } from "react-icons/cg";
 import { useAuth } from "../context/AuthContext";
-import { getProfile, getUserPosts, getUserShouts, addReaction } from "../services/api";
+import {
+  getProfile,
+  getUserPosts,
+  getUserShouts,
+  addReaction,
+} from "../services/api";
 
-// 🎨 Couleurs émotions
+// 🎨 Couleurs des émotions
 const emotionColors = {
   amour: "bg-pink-300 border-pink-400",
   coeur_brise: "bg-red-300 border-red-400",
@@ -27,7 +37,7 @@ const emotionColors = {
   autre: "bg-gray-300 border-gray-400",
 };
 
-// 🏷️ Labels émotions
+// 🏷️ Labels des émotions
 const emotionLabels = {
   amour: "Amour ❤️",
   joie: "Joie 😊",
@@ -46,7 +56,7 @@ const emotionLabels = {
   autre: "Autre 🤷",
 };
 
-// 🔥 Réactions possibles
+// 🔥 Liste des réactions possibles
 const reactionsList = [
   { type: "like", label: "Like 💖" },
   { type: "empathie", label: "Empathie 🤗" },
@@ -54,8 +64,14 @@ const reactionsList = [
   { type: "soutien", label: "Soutien 👊" },
 ];
 
-// ⚡ Icônes de navigation bas
-const BottomIcon = ({ Icon, label, onClick, color = "text-gray-700", active = false }) => (
+// ⚡ Icône de navigation bas
+const BottomIcon = ({
+  Icon,
+  label,
+  onClick,
+  color = "text-gray-700",
+  active = false,
+}) => (
   <button
     onClick={onClick}
     className="flex flex-col items-center justify-center focus:outline-none"
@@ -63,63 +79,77 @@ const BottomIcon = ({ Icon, label, onClick, color = "text-gray-700", active = fa
     type="button"
   >
     <Icon className={`text-2xl ${active ? "text-blue-600" : color}`} />
-    <span className="text-[10px] text-gray-600 mt-1 hidden sm:block">{label}</span>
+    <span className="text-[10px] text-gray-600 mt-1 hidden sm:block">
+      {label}
+    </span>
   </button>
 );
 
-// 👤 Composant memoized pour chaque shout
-const ShoutCard = React.memo(({ shout, userId, handleReaction, pulseReaction }) => {
-  const currentReaction = reactionsList.find((r) => shout.reactions?.[r.type]?.includes(userId))?.type;
+// 👤 Carte pour chaque shout
+const ShoutCard = React.memo(
+  ({ shout, userId, handleReaction, pulseReaction }) => {
+    const currentReaction = reactionsList.find((r) =>
+      shout.reactions?.[r.type]?.includes(userId)
+    )?.type;
 
-  return (
-    <div
-      className={`relative rounded-2xl border p-3 sm:p-4 shadow-sm transition transform hover:scale-105 hover:shadow-lg cursor-pointer ${
-        emotionColors[shout.emotion] || "bg-white border-gray-200"
-      }`}
-    >
-      <div className="absolute top-2 right-2 px-2 py-1 rounded-full text-xs font-semibold text-gray-800 border border-gray-300">
-        {emotionLabels[shout.emotion] || "Autre 🤷"}
+    return (
+      <div
+        className={`relative rounded-xl border p-3 sm:p-4 shadow-sm transition transform hover:scale-105 hover:shadow-lg cursor-pointer overflow-hidden aspect-square ${
+          emotionColors[shout.emotion] || "bg-white border-gray-200"
+        }`}
+      >
+        <div className="absolute top-2 right-2 px-2 py-1 rounded-full text-xs font-semibold text-gray-800 border border-gray-300">
+          {emotionLabels[shout.emotion] || "Autre 🤷"}
+        </div>
+
+        {shout.media &&
+          (shout.media.endsWith(".mp4") ? (
+            <video
+              controls
+              preload="metadata"
+              className="rounded-xl w-full h-full object-cover mb-2"
+            >
+              <source src={shout.media} type="video/mp4" />
+            </video>
+          ) : (
+            <img
+              src={shout.media}
+              alt="media"
+              loading="lazy"
+              onError={(e) => (e.target.src = "/default-media.png")}
+              className="rounded-xl w-full h-full object-cover mb-2"
+            />
+          ))}
+
+        <div className="absolute inset-0 flex items-center justify-center px-3">
+          <p className="text-gray-800 font-medium text-sm sm:text-base text-center line-clamp-5">
+            {shout.content}
+          </p>
+        </div>
+
+        <div className="absolute bottom-2 left-0 right-0 flex justify-center gap-1">
+          {reactionsList.map((reaction) => (
+            <button
+              key={reaction.type}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleReaction(shout._id, reaction.type);
+              }}
+              className={`flex items-center gap-1 text-[10px] sm:text-[11px] px-2 py-1 rounded-full transition ${
+                currentReaction === reaction.type ||
+                pulseReaction === reaction.type
+                  ? "bg-blue-500 text-white animate-pulse"
+                  : "bg-white/80 hover:bg-gray-200 text-gray-700"
+              }`}
+            >
+              {reaction.label} {shout.reactions?.[reaction.type]?.length || 0}
+            </button>
+          ))}
+        </div>
       </div>
-
-      {shout.media && (
-        shout.media.endsWith(".mp4") ? (
-          <video controls preload="metadata" className="rounded-xl w-full mb-2">
-            <source src={shout.media} type="video/mp4" />
-          </video>
-        ) : (
-          <img
-            src={shout.media}
-            alt="media"
-            loading="lazy"
-            onError={(e) => (e.target.src = "/default-media.png")}
-            className="rounded-xl w-full mb-2 object-cover"
-          />
-        )
-      )}
-
-      <p className="text-gray-800 font-medium mb-2 text-sm sm:text-base line-clamp-3">{shout.content}</p>
-
-      <div className="flex flex-wrap items-center gap-1 mb-1">
-        {reactionsList.map((reaction) => (
-          <button
-            key={reaction.type}
-            onClick={(e) => {
-              e.stopPropagation();
-              handleReaction(shout._id, reaction.type);
-            }}
-            className={`flex items-center gap-1 text-[10px] sm:text-[11px] p-1 rounded transition flex-shrink-0 ${
-              currentReaction === reaction.type || pulseReaction === reaction.type
-                ? "bg-blue-400 text-white animate-pulse"
-                : "hover:bg-gray-200"
-            }`}
-          >
-            {reaction.label} {shout.reactions?.[reaction.type]?.length || 0}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-});
+    );
+  }
+);
 
 const Profile = () => {
   const navigate = useNavigate();
@@ -137,7 +167,7 @@ const Profile = () => {
   const [hasMore, setHasMore] = useState(true);
   const ITEMS_PER_PAGE = 10;
 
-  // 🔄 Charger données profil + posts + shouts
+  // 🔄 Charger profil + posts + shouts
   useEffect(() => {
     if (!user || !token) return;
     const fetchData = async () => {
@@ -184,15 +214,12 @@ const Profile = () => {
         Object.keys(reactions).forEach((rType) => {
           reactions[rType] = reactions[rType]?.filter((uid) => uid !== user._id) || [];
         });
-        const current = reactionsList.find((r) => reactions[r.type]?.includes(user._id));
-        if (type !== current?.type) {
-          reactions[type] = reactions[type] ? [...reactions[type], user._id] : [user._id];
-        }
+        if (!reactions[type]?.includes(user._id))
+          reactions[type] = [...(reactions[type] || []), user._id];
         return { ...s, reactions };
       })
     );
 
-    // Pulse visuel local
     setPulseReaction(type);
     setTimeout(() => setPulseReaction(null), 300);
 
@@ -246,33 +273,11 @@ const Profile = () => {
               ) : (
                 <CgUser className="text-blue-500 w-24 h-24 rounded-full p-4 bg-white shadow mb-3" />
               )}
-
-              <input
-                type="file"
-                accept="image/*"
-                onChange={async (e) => {
-                  const file = e.target.files[0];
-                  if (!file) return;
-                  const formData = new FormData();
-                  formData.append("avatar", file);
-                  try {
-                    const res = await fetch(`${process.env.REACT_APP_API_URL}/api/users/profile`, {
-                      method: "PUT",
-                      headers: { Authorization: `Bearer ${token}` },
-                      body: formData,
-                    });
-                    const text = await res.text();
-                    let data;
-                    try { data = JSON.parse(text); } catch { throw new Error("Réponse non JSON: " + text); }
-                    if (res.ok) setProfile((prev) => ({ ...prev, avatar: data.user.avatar }));
-                    else alert("Erreur lors de la mise à jour de l'avatar");
-                  } catch (err) { console.error(err); alert("Erreur réseau"); }
-                }}
-                className="absolute w-24 h-24 top-0 left-0 opacity-0 cursor-pointer rounded-full"
-              />
             </div>
 
-            <h2 className="text-xl font-semibold text-gray-800">{profile?.username}</h2>
+            <h2 className="text-xl font-semibold text-gray-800">
+              {profile?.username}
+            </h2>
             {profile?.bio && <p className="text-gray-500 text-sm">{profile.bio}</p>}
 
             <div className="flex gap-6 mt-2 text-gray-600 text-sm">
@@ -299,13 +304,17 @@ const Profile = () => {
             </div>
           </div>
 
-          {error && <p className="text-red-500 text-center text-sm mt-2">{error}</p>}
+          {error && (
+            <p className="text-red-500 text-center text-sm mt-2">{error}</p>
+          )}
 
           {/* Onglets */}
           <div className="flex border-b border-gray-300 w-full mt-4">
             <button
               className={`flex-1 py-3 ${
-                activeTab === "posts" ? "border-b-2 border-blue-600 font-bold text-blue-600" : "text-gray-400"
+                activeTab === "posts"
+                  ? "border-b-2 border-blue-600 font-bold text-blue-600"
+                  : "text-gray-400"
               }`}
               onClick={() => setActiveTab("posts")}
             >
@@ -313,7 +322,9 @@ const Profile = () => {
             </button>
             <button
               className={`flex-1 py-3 ${
-                activeTab === "shouts" ? "border-b-2 border-blue-600 font-bold text-blue-600" : "text-gray-400"
+                activeTab === "shouts"
+                  ? "border-b-2 border-blue-600 font-bold text-blue-600"
+                  : "text-gray-400"
               }`}
               onClick={() => setActiveTab("shouts")}
             >
@@ -321,11 +332,12 @@ const Profile = () => {
             </button>
           </div>
 
-          {/* Contenu onglets */}
+          {/* Contenu des onglets */}
           <div className="w-full">
+            {/* --- Posts --- */}
             {activeTab === "posts" &&
               (posts.length > 0 ? (
-                <div className="grid grid-cols-3 gap-1">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
                   {posts.map((post) => (
                     <div
                       key={post._id}
@@ -333,9 +345,19 @@ const Profile = () => {
                       onClick={() => navigate(`/post/${post._id}`)}
                     >
                       {post.mediaUrl?.includes(".mp4") ? (
-                        <video src={post.mediaUrl} className="w-full h-full object-cover rounded" muted preload="metadata" />
+                        <video
+                          src={post.mediaUrl}
+                          className="w-full h-full object-cover rounded"
+                          muted
+                          preload="metadata"
+                        />
                       ) : (
-                        <img src={post.mediaUrl} alt="post" className="w-full h-full object-cover rounded" loading="lazy" />
+                        <img
+                          src={post.mediaUrl}
+                          alt="post"
+                          className="w-full h-full object-cover rounded"
+                          loading="lazy"
+                        />
                       )}
                     </div>
                   ))}
@@ -344,9 +366,10 @@ const Profile = () => {
                 <p className="text-gray-400 text-center py-8">Aucun post</p>
               ))}
 
+            {/* --- Shouts --- */}
             {activeTab === "shouts" &&
               (shouts.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
                   {shouts.map((shout) => (
                     <ShoutCard
                       key={shout._id}
@@ -357,7 +380,10 @@ const Profile = () => {
                     />
                   ))}
                   {hasMore && (
-                    <button className="text-blue-600 mt-2" onClick={loadMoreShouts}>
+                    <button
+                      className="text-blue-600 text-center w-full py-3"
+                      onClick={loadMoreShouts}
+                    >
                       Charger plus
                     </button>
                   )}
@@ -377,11 +403,21 @@ const Profile = () => {
         Se déconnecter
       </button>
 
-      {/* BottomNav */}
+      {/* Navigation bas */}
       <div className="fixed bottom-0 left-0 w-full z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 px-6 py-3 shadow-lg">
         <div className="flex justify-around items-center">
-          <BottomIcon Icon={AiFillHome} label="Accueil" onClick={() => navigate("/landing")} color="text-blue-600" />
-          <BottomIcon Icon={FaPlayCircle} label="Vidéos" onClick={() => navigate("/videos")} color="text-red-500" />
+          <BottomIcon
+            Icon={AiFillHome}
+            label="Accueil"
+            onClick={() => navigate("/landing")}
+            color="text-blue-600"
+          />
+          <BottomIcon
+            Icon={FaPlayCircle}
+            label="Vidéos"
+            onClick={() => navigate("/videos")}
+            color="text-red-500"
+          />
           <button
             onClick={() => navigate("/Upload")}
             className="bg-gradient-to-br from-pink-500 to-yellow-400 p-1 rounded-full shadow-2xl transform hover:scale-105 transition"
@@ -390,8 +426,18 @@ const Profile = () => {
           >
             <AiOutlinePlus className="text-white text-3xl" />
           </button>
-          <BottomIcon Icon={RiQuillPenLine} label="Shouter" onClick={() => navigate("/CreateShout")} color="text-green-500" />
-          <BottomIcon Icon={CgProfile} label="Profil" onClick={() => navigate("/profile")} active />
+          <BottomIcon
+            Icon={RiQuillPenLine}
+            label="Shouter"
+            onClick={() => navigate("/CreateShout")}
+            color="text-green-500"
+          />
+          <BottomIcon
+            Icon={CgProfile}
+            label="Profil"
+            onClick={() => navigate("/profile")}
+            active
+          />
         </div>
       </div>
     </div>
