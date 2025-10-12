@@ -32,14 +32,14 @@ const Videos = () => {
 
   const videoRefs = useRef([]);
 
-  // --- Gestion hauteur écran mobile PWA ---
+  // --- Hauteur écran dynamique mobile ---
   useEffect(() => {
     const handleResize = () => setScreenHeight(window.innerHeight);
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  // --- Récupération posts ---
+  // --- Fetch posts ---
   useEffect(() => {
     if (!token) return;
     const fetchPosts = async () => {
@@ -81,11 +81,8 @@ const Videos = () => {
           const index = videoRefs.current.indexOf(entry.target);
           if (index === -1) return;
           const video = entry.target;
-          if (entry.isIntersecting && !pausedVideos[index]) {
-            video.play().catch(() => {});
-          } else {
-            video.pause();
-          }
+          if (entry.isIntersecting && !pausedVideos[index]) video.play().catch(() => {});
+          else video.pause();
         });
       },
       { threshold: 0.9 }
@@ -94,7 +91,7 @@ const Videos = () => {
     return () => observer.disconnect();
   }, [filteredPosts, pausedVideos]);
 
-  // --- Gestion clic vidéo ---
+  // --- Video click ---
   const handleVideoClick = index => {
     const video = videoRefs.current[index];
     if (!video) return;
@@ -104,7 +101,7 @@ const Videos = () => {
     setPausedVideos(prev => ({ ...prev, [index]: isPaused }));
   };
 
-  // --- Barre de progression ---
+  // --- Progress bar ---
   const handleTimeUpdate = index => {
     const video = videoRefs.current[index];
     if (!video) return;
@@ -181,7 +178,6 @@ const Videos = () => {
     }
   };
 
-  // --- Loading / error ---
   if (loading) return (
     <div className="h-screen flex justify-center items-center bg-black text-white">
       <div className="w-16 h-16 border-4 border-white border-t-transparent rounded-full animate-spin"></div>
@@ -229,7 +225,7 @@ const Videos = () => {
 
           return (
             <div key={post._id || index} className={`snap-start relative w-full ${isMobile ? 'h-screen' : 'h-[70vh] flex justify-center items-center'}`}>
-              <div className="relative w-full h-full flex justify-center items-center cursor-pointer overflow-hidden"
+              <div className={`relative ${isMobile ? 'w-full h-full' : 'w-[50%] h-full flex justify-center items-center'} cursor-pointer overflow-hidden`}
                    onClick={() => handleVideoClick(index)}>
 
                 {/* Vidéo ou image */}
@@ -245,14 +241,16 @@ const Videos = () => {
                     className={`object-cover w-full h-full ${isMobile ? 'min-h-[100vh]' : ''}`}
                   />
                 ) : (
-                  <img src={post.mediaUrl} alt="post" className={`object-contain w-full h-full ${isMobile ? 'min-h-[100vh]' : 'object-cover'}`} />
+                  <img src={post.mediaUrl} alt="post" className={`object-cover w-full h-full`} />
                 )}
 
                 {/* Toggle mute */}
-                <button className="absolute top-4 right-4 text-white text-2xl bg-black/40 p-2 rounded-full"
-                        onClick={e => { e.stopPropagation(); toggleMute(index); }}>
-                  {isMuted ? <BsVolumeMute/> : <BsVolumeUp/>}
-                </button>
+                {post.mediaType === "video" && (
+                  <button className="absolute top-4 right-4 text-white text-2xl bg-black/40 p-2 rounded-full"
+                          onClick={e => { e.stopPropagation(); toggleMute(index); }}>
+                    {isMuted ? <BsVolumeMute/> : <BsVolumeUp/>}
+                  </button>
+                )}
 
                 {/* Overlay pause */}
                 {isPaused && post.mediaType === "video" && (
@@ -269,8 +267,8 @@ const Videos = () => {
                   </div>
                 </div>
 
-                {/* Réactions + follow fixés vers le bas */}
-                <div className="absolute right-4 bottom-24 flex flex-col items-center gap-4">
+                {/* Réactions + follow */}
+                <div className={`absolute ${isMobile ? 'right-4 bottom-24' : 'right-4 bottom-4'} flex flex-col items-center gap-4`}>
                   {post.user?._id && (
                     <button onClick={e => { e.stopPropagation(); toggleFollow(post.user._id); }}
                             className="w-12 h-12 flex justify-center items-center rounded-full bg-blue-500 text-white text-xl mb-2">
@@ -286,9 +284,9 @@ const Videos = () => {
                   ))}
                 </div>
 
-                {/* Barre de progression uniquement si desktop et vidéo */}
+                {/* Barre de progression desktop */}
                 {post.mediaType === "video" && !isMobile && (
-                  <div className="absolute bottom-4 left-0 w-full px-4">
+                  <div className="absolute bottom-2 left-0 w-full px-4">
                     <div className="h-2 w-full bg-gray-500 rounded cursor-pointer" onClick={e => handleSeek(index, e)}>
                       <div className="h-2 bg-blue-500 rounded" style={{ width: `${progressVideos[index] || 0}%` }}></div>
                     </div>
