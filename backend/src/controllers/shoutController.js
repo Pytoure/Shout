@@ -1,7 +1,5 @@
 const Shout = require("../models/Shout");
 const { getIo } = require("../socket");
-const path = require("path");
-const fs = require("fs");
 
 // -------------------- CRÉATION D’UN SHOUT --------------------
 const createShout = async (req, res) => {
@@ -109,6 +107,7 @@ const reactToShout = async (req, res) => {
 
     if (!shout.reactions) shout.reactions = {};
 
+    // Supprime la réaction précédente de cet utilisateur
     Object.keys(shout.reactions).forEach((key) => {
       shout.reactions[key] = shout.reactions[key].filter(
         (id) => id.toString() !== req.user.id.toString()

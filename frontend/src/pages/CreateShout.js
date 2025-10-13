@@ -119,12 +119,13 @@ const CreateShout = () => {
 
       mediaRecorder.ondataavailable = (e) => chunks.push(e.data);
       mediaRecorder.onstop = () => {
-        const blob = new Blob(chunks, { type: "audio/webm" });
+        const blob = new Blob(chunks, { type: "audio/webm; codecs=opus" });
         if (blob.size / 1024 / 1024 > MAX_AUDIO_SIZE_MB) {
           setError(`Audio trop lourd (> ${MAX_AUDIO_SIZE_MB} Mo)`);
           return;
         }
-        setAudioBlob(new File([blob], "recording.webm", { type: "audio/webm" }));
+        const file = new File([blob], "recording.webm", { type: blob.type });
+        setAudioBlob(file);
         setAudioURL(URL.createObjectURL(blob));
       };
 
@@ -175,6 +176,11 @@ const CreateShout = () => {
       formData.append("emotion", emotion);
       formData.append("category", category);
       if (audioBlob) formData.append("audio", audioBlob);
+
+      // Debug FormData
+      for (let pair of formData.entries()) {
+        console.log(pair[0], pair[1]);
+      }
 
       await createShout(token, formData);
 

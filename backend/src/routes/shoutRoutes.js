@@ -13,12 +13,12 @@ const {
 
 // -------------------- CONFIGURATION MULTER --------------------
 const audioStorage = multer.diskStorage({
-  destination: function (req, file, cb) {
+  destination: (req, file, cb) => {
     const uploadDir = path.join(__dirname, "../uploads/audio");
     if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
     cb(null, uploadDir);
   },
-  filename: function (req, file, cb) {
+  filename: (req, file, cb) => {
     const ext = path.extname(file.originalname);
     const uniqueName = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
     cb(null, uniqueName);
@@ -33,17 +33,20 @@ const audioFilter = (req, file, cb) => {
 const upload = multer({
   storage: audioStorage,
   fileFilter: audioFilter,
-  limits: { fileSize: 50 * 1024 * 1024 }, // 50 Mo max par audio
+  limits: { fileSize: 50 * 1024 * 1024 }, // 50 Mo max
 });
 
 // -------------------- ROUTES SHOUTS --------------------
 
 // Créer un shout (texte + audio possible)
-// Multer doit être avant tout traitement de req.body
+// Multer doit être exécuté avant le contrôleur
 router.post("/", protect, (req, res, next) => {
   upload.single("audio")(req, res, (err) => {
     if (err) {
       console.error("Erreur Multer:", err);
+      if (err.code === "LIMIT_FILE_SIZE") {
+        return res.status(413).json({ message: "Le fichier audio dépasse 50 Mo" });
+      }
       return res.status(400).json({ message: err.message });
     }
     next();
