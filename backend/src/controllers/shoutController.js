@@ -19,6 +19,7 @@ const createShout = async (req, res) => {
 
     let audioPath = null;
     if (req.file) {
+      // Chemin accessible depuis le frontend
       audioPath = `/uploads/audio/${req.file.filename}`;
     }
 
@@ -35,7 +36,7 @@ const createShout = async (req, res) => {
       "username avatar"
     );
 
-    // Émission Socket.IO
+    // Émission Socket.IO pour mise à jour temps réel
     const io = getIo();
     io.emit("newShout", populatedShout);
 
@@ -46,7 +47,7 @@ const createShout = async (req, res) => {
     // Gestion Multer pour fichiers trop volumineux
     if (error.code === "LIMIT_FILE_SIZE") {
       return res.status(413).json({
-        message: "Le fichier audio dépasse la taille maximale autorisée (50Mo)",
+        message: "Le fichier audio dépasse la taille maximale autorisée (50 Mo)",
       });
     }
 
@@ -99,8 +100,10 @@ const reactToShout = async (req, res) => {
     const shoutId = req.params.id;
     const { reactionType } = req.body;
 
-    if (!reactionType) return res.status(400).json({ message: "Type de réaction manquant" });
-    if (!req.user || !req.user.id) return res.status(401).json({ message: "Utilisateur non authentifié" });
+    if (!reactionType)
+      return res.status(400).json({ message: "Type de réaction manquant" });
+    if (!req.user || !req.user.id)
+      return res.status(401).json({ message: "Utilisateur non authentifié" });
 
     const shout = await Shout.findById(shoutId);
     if (!shout) return res.status(404).json({ message: "Shout non trouvé" });
@@ -119,9 +122,12 @@ const reactToShout = async (req, res) => {
 
     await shout.save();
 
-    const updatedShout = await Shout.findById(shoutId).populate("user", "username avatar");
+    const updatedShout = await Shout.findById(shoutId).populate(
+      "user",
+      "username avatar"
+    );
 
-    // Émission Socket.IO
+    // Émission Socket.IO pour mise à jour temps réel
     const io = getIo();
     io.emit("updateReaction", { shoutId, reactions: updatedShout.reactions });
 

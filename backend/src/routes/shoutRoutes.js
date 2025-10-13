@@ -25,7 +25,7 @@ const audioStorage = multer.diskStorage({
   },
 });
 
-// Accepte tous les types audio courants, y compris webm avec codecs
+// Filtre amélioré pour tous les fichiers audio connus
 const audioFilter = (req, file, cb) => {
   const allowedMimeTypes = [
     "audio/webm",
@@ -54,18 +54,23 @@ const upload = multer({
 // -------------------- ROUTES SHOUTS --------------------
 
 // Créer un shout (texte + audio possible)
-router.post("/", protect, (req, res, next) => {
-  upload.single("audio")(req, res, (err) => {
-    if (err) {
-      console.error("Erreur Multer:", err);
-      if (err.code === "LIMIT_FILE_SIZE") {
-        return res.status(413).json({ message: "Le fichier audio dépasse 50 Mo" });
+router.post(
+  "/",
+  protect,
+  (req, res, next) => {
+    upload.single("audio")(req, res, (err) => {
+      if (err) {
+        console.error("Erreur Multer:", err);
+        if (err.code === "LIMIT_FILE_SIZE") {
+          return res.status(413).json({ message: "Le fichier audio dépasse 50 Mo" });
+        }
+        return res.status(400).json({ message: err.message });
       }
-      return res.status(400).json({ message: err.message });
-    }
-    next();
-  });
-}, createShout);
+      next();
+    });
+  },
+  createShout
+);
 
 // Récupérer tous les shouts
 router.get("/", getShouts);
