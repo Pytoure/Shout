@@ -167,7 +167,8 @@ const CreateShout = () => {
       if (contentText) formData.append("content", editor.getHTML());
       formData.append("emotion", emotion);
       formData.append("category", category);
-      if (audioBlob) formData.append("audio", audioBlob); // ✅ correct field
+      if (audioBlob)
+        formData.append("audio", audioBlob, "recording.webm"); // ✅ nom de fichier ajouté
 
       await createShout(token, formData);
 

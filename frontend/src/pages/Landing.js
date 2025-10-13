@@ -104,7 +104,6 @@ const Landing = () => {
   const userId = localStorage.getItem("userId");
   const audioRefs = useRef({});
 
-  // 🔗 Socket.IO pour shouts et réactions
   useEffect(() => {
     if (!userId) return;
     socket.connect();
@@ -124,7 +123,6 @@ const Landing = () => {
     return () => socket.disconnect();
   }, [userId]);
 
-  // ⚡ Fetch initial des shouts
   useEffect(() => {
     const fetchShouts = async () => {
       setLoading(true);
@@ -271,19 +269,11 @@ const Landing = () => {
           const currentReaction = userReaction(shout);
           return (
             <div key={shout._id} className={`relative rounded-2xl border shadow-md flex flex-col justify-between p-4 snap-start ${emotionColors[shout.emotion] || "bg-white border-gray-200"}`} style={{height: window.innerWidth < 768 ? "calc(100vh - 120px)" : "60vh"}}>
-              {/* Badge émotion */}
-              <div className="absolute top-4 left-4 px-3 py-1 rounded-full text-xs font-semibold text-white bg-black/50">{emotionLabels[shout.emotion] || "Autre ✨"}</div>
 
-              {/* Profil */}
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-gray-300 overflow-hidden">
-                    <img src={shout.user?.avatar || "/default-avatar.png"} alt={shout.user?.username || "Utilisateur"} className="w-full h-full object-cover"/>
-                  </div>
-                  <div>
-                    <p className="text-gray-800 font-semibold text-sm">{shout.user?.username || "Anonyme"}</p>
-                    <p className="text-gray-500 text-xs">{new Date(shout.createdAt).toLocaleString()}</p>
-                  </div>
+              {/* Badge + Follow */}
+              <div className="absolute top-4 right-4 flex flex-col items-end gap-2">
+                <div className="px-3 py-1 rounded-full text-xs font-semibold text-white bg-black/50">
+                  {emotionLabels[shout.emotion] || "Autre ✨"}
                 </div>
                 {shout.user?._id && (
                   <button onClick={() => toggleFollow(shout.user._id)} className="w-10 h-10 flex justify-center items-center rounded-full bg-blue-500 text-white text-sm">
@@ -292,10 +282,21 @@ const Landing = () => {
                 )}
               </div>
 
+              {/* Profil */}
+              <div className="flex items-center gap-3 mt-2">
+                <div className="w-12 h-12 rounded-full bg-gray-300 overflow-hidden">
+                  <img src={shout.user?.avatar || "/default-avatar.png"} alt={shout.user?.username || "Utilisateur"} className="w-full h-full object-cover"/>
+                </div>
+                <div>
+                  <p className="text-gray-800 font-semibold text-sm">{shout.user?.username || "Anonyme"}</p>
+                  <p className="text-gray-500 text-xs">{new Date(shout.createdAt).toLocaleString()}</p>
+                </div>
+              </div>
+
               {/* Contenu / Audio */}
-              <div className="flex-1 overflow-y-auto mt-2 mb-2 px-2">
+              <div className="flex-1 overflow-y-auto mt-2 mb-2 px-2 flex justify-end">
                 {shout.audio ? (
-                  <div className="mt-2 p-2 border rounded-lg bg-white shadow flex flex-col gap-2">
+                  <div className="mt-2 p-2 border rounded-lg bg-white shadow flex flex-col gap-2 w-full">
                     <audio
                       ref={(el) => (audioRefs.current[shout._id] = el)}
                       src={shout.audio}
@@ -318,7 +319,7 @@ const Landing = () => {
                     />
                   </div>
                 ) : (
-                  <div className="text-gray-800 font-medium text-base sm:text-lg" dangerouslySetInnerHTML={{ __html: shout.content }} />
+                  <div className="w-2/3 text-gray-800 font-medium text-base sm:text-lg" dangerouslySetInnerHTML={{ __html: shout.content }} />
                 )}
               </div>
 
@@ -334,6 +335,7 @@ const Landing = () => {
                   </button>
                 ))}
               </div>
+
             </div>
           );
         })}

@@ -47,9 +47,12 @@ app.use(
     },
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
-    credentials: false, // pas nécessaire pour token Bearer
+    credentials: false,
   })
 );
+
+// -------------------- DOSSIER AUDIO PUBLIC --------------------
+app.use("/uploads/audio", express.static(path.join(__dirname, "uploads/audio")));
 
 // -------------------- ROUTES API --------------------
 app.use("/api/auth", authRoutes);
