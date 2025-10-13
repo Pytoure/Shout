@@ -61,6 +61,8 @@ const categories = [
 
 const fontSizes = ["14px", "16px", "18px", "20px", "24px", "30px"];
 
+const MAX_AUDIO_SIZE_MB = 50; // respecter la limite backend
+
 const CreateShout = () => {
   const navigate = useNavigate();
   const token = localStorage.getItem("token");
@@ -123,6 +125,13 @@ const CreateShout = () => {
       mediaRecorder.ondataavailable = (e) => chunks.push(e.data);
       mediaRecorder.onstop = () => {
         const blob = new Blob(chunks, { type: "audio/webm" });
+
+        // Vérifier la taille max
+        if (blob.size / 1024 / 1024 > MAX_AUDIO_SIZE_MB) {
+          setError(`Audio trop lourd (> ${MAX_AUDIO_SIZE_MB} Mo)`);
+          return;
+        }
+
         setAudioBlob(blob);
         setAudioURL(URL.createObjectURL(blob));
       };
@@ -176,8 +185,9 @@ const CreateShout = () => {
       formData.append("emotion", emotion);
       formData.append("category", category);
       if (audioBlob)
-        formData.append("audio", audioBlob, "recording.webm");
+        formData.append("audio", audioBlob, "recording.webm"); // nom correct et type géré par Axios
 
+      // ⚠️ Envoi sécurisé FormData
       await createShout(token, formData);
 
       setSuccess("✅ Shout publié avec succès !");
@@ -188,7 +198,7 @@ const CreateShout = () => {
       deleteAudio();
     } catch (err) {
       console.error(err);
-      setError(err.response?.data?.message || "Erreur serveur lors de la création du shout");
+      setError(err.message || "Erreur serveur lors de la création du shout");
     }
   };
 

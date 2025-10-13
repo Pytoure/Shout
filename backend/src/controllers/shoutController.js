@@ -1,12 +1,12 @@
 const Shout = require("../models/Shout");
-const { getIo } = require("../socket"); // ✅ Import correct
+const { getIo } = require("../socket");
 const path = require("path");
 const fs = require("fs");
 
 // -------------------- CRÉATION D’UN SHOUT --------------------
 const createShout = async (req, res) => {
   try {
-    const { content, emotion, category, media } = req.body;
+    const { content, emotion, category } = req.body;
 
     // Vérifie qu'il y a au moins du texte ou un fichier audio
     if ((!content || content.trim() === "") && !req.file) {
@@ -19,7 +19,6 @@ const createShout = async (req, res) => {
 
     let audioPath = null;
     if (req.file) {
-      // Stockage de l'audio
       audioPath = `/uploads/audio/${req.file.filename}`;
     }
 
@@ -27,7 +26,6 @@ const createShout = async (req, res) => {
       content: content?.trim() || "",
       emotion: emotion || null,
       category: category || null,
-      media: media || null,
       audio: audioPath,
       user: req.user.id,
     });
@@ -37,13 +35,19 @@ const createShout = async (req, res) => {
       "username avatar"
     );
 
-    // 🔌 Émission Socket.IO
+    // Émission Socket.IO
     const io = getIo();
     io.emit("newShout", populatedShout);
 
     res.status(201).json(populatedShout);
   } catch (error) {
     console.error("Erreur lors de la création du shout:", error);
+
+    // Gestion Multer pour fichiers trop volumineux
+    if (error.code === "LIMIT_FILE_SIZE") {
+      return res.status(413).json({ message: "Le fichier audio dépasse la taille maximale autorisée (50Mo)" });
+    }
+
     res.status(500).json({
       message: "Erreur serveur lors de la création du shout",
       error: error.message,
@@ -114,7 +118,7 @@ const reactToShout = async (req, res) => {
 
     const updatedShout = await Shout.findById(shoutId).populate("user", "username avatar");
 
-    // 🔌 Émission Socket.IO
+    // Émission Socket.IO
     const io = getIo();
     io.emit("updateReaction", { shoutId, reactions: updatedShout.reactions });
 

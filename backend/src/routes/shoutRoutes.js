@@ -33,7 +33,7 @@ const audioFilter = (req, file, cb) => {
 const upload = multer({
   storage: audioStorage,
   fileFilter: audioFilter,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5 Mo max par audio
+  limits: { fileSize: 50 * 1024 * 1024 }, // 5 Mo max par audio
 });
 
 // -------------------- ROUTES SHOUTS --------------------
