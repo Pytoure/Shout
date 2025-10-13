@@ -72,7 +72,6 @@ export const updateProfile = async (token, updates) => {
 };
 
 // --- SHOUTS ---
-
 export const createShout = async (token, data) => {
   if (!token || !data) throw new Error("Données ou token manquants pour créer un shout");
 
@@ -80,7 +79,7 @@ export const createShout = async (token, data) => {
     const res = await axiosInstance.post("/shouts", data, {
       headers: {
         Authorization: `Bearer ${token}`,
-        // Ne pas mettre Content-Type ici, Axios le définit automatiquement pour FormData
+        // ⚠ PAS Content-Type ici, Axios le définit automatiquement pour FormData
       },
     });
     return res.data;

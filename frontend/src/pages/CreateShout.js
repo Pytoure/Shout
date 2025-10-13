@@ -61,6 +61,7 @@ const categories = [
 
 const fontSizes = ["14px", "16px", "18px", "20px", "24px", "30px"];
 const MAX_AUDIO_SIZE_MB = 50;
+const MAX_RECORD_DURATION = 60;
 
 const CreateShout = () => {
   const navigate = useNavigate();
@@ -68,17 +69,17 @@ const CreateShout = () => {
 
   const [emotion, setEmotion] = useState("amour");
   const [category, setCategory] = useState("confession");
+  const [fontSize, setFontSize] = useState("16px");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [bgGradient, setBgGradient] = useState(emotionColors[emotion].gradient);
   const [fontClass, setFontClass] = useState(emotionColors[emotion].font);
-  const [fontSize, setFontSize] = useState("16px");
 
   const [recording, setRecording] = useState(false);
   const [audioURL, setAudioURL] = useState(null);
   const [audioBlob, setAudioBlob] = useState(null);
   const [timer, setTimer] = useState(0);
-  const maxDuration = 60;
+
   const mediaRecorderRef = useRef(null);
   const timerRef = useRef(null);
 
@@ -124,7 +125,7 @@ const CreateShout = () => {
           setError(`Audio trop lourd (> ${MAX_AUDIO_SIZE_MB} Mo)`);
           return;
         }
-        const file = new File([blob], "recording.webm", { type: blob.type });
+        const file = new File([blob], "shout_audio.webm", { type: blob.type });
         setAudioBlob(file);
         setAudioURL(URL.createObjectURL(blob));
       };
@@ -135,7 +136,7 @@ const CreateShout = () => {
 
       timerRef.current = setInterval(() => {
         setTimer((prev) => {
-          if (prev >= maxDuration - 1) stopRecording();
+          if (prev >= MAX_RECORD_DURATION - 1) stopRecording();
           return prev + 1;
         });
       }, 1000);
@@ -162,6 +163,7 @@ const CreateShout = () => {
   const handleSubmit = async () => {
     setError("");
     setSuccess("");
+
     if (!editor) return setError("Éditeur non disponible");
 
     const contentText = editor.getText().trim();
@@ -176,11 +178,6 @@ const CreateShout = () => {
       formData.append("emotion", emotion);
       formData.append("category", category);
       if (audioBlob) formData.append("audio", audioBlob);
-
-      // Debug FormData
-      for (let pair of formData.entries()) {
-        console.log(pair[0], pair[1]);
-      }
 
       await createShout(token, formData);
 
@@ -242,7 +239,7 @@ const CreateShout = () => {
               <button onClick={startRecording} className="py-2 px-4 bg-red-500 text-white rounded-lg hover:scale-105 transition-transform">🎤 Commencer l'enregistrement</button>
             )}
             {recording && (
-              <button onClick={stopRecording} className="py-2 px-4 bg-gray-800 text-white rounded-lg hover:scale-105 transition-transform">⏹ Arrêter ({timer}s / {maxDuration}s)</button>
+              <button onClick={stopRecording} className="py-2 px-4 bg-gray-800 text-white rounded-lg hover:scale-105 transition-transform">⏹ Arrêter ({timer}s / {MAX_RECORD_DURATION}s)</button>
             )}
             {audioURL && (
               <div className="flex flex-col gap-2">
