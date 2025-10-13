@@ -8,6 +8,8 @@ const createShout = async (req, res) => {
   try {
     const { content, emotion, category } = req.body;
 
+    console.log("REQ FILE:", req.file); // 🔍 Debug : vérifier si Multer a bien récupéré le fichier
+
     // Vérifie qu'il y a au moins du texte ou un fichier audio
     if ((!content || content.trim() === "") && !req.file) {
       return res.status(400).json({ message: "Le contenu texte ou audio est requis" });
@@ -45,7 +47,9 @@ const createShout = async (req, res) => {
 
     // Gestion Multer pour fichiers trop volumineux
     if (error.code === "LIMIT_FILE_SIZE") {
-      return res.status(413).json({ message: "Le fichier audio dépasse la taille maximale autorisée (50Mo)" });
+      return res.status(413).json({
+        message: "Le fichier audio dépasse la taille maximale autorisée (50Mo)",
+      });
     }
 
     res.status(500).json({

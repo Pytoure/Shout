@@ -5,7 +5,7 @@ const shoutSchema = new mongoose.Schema(
     content: {
       type: String,
       trim: true,
-      required: true,
+      default: "", // Plus required, peut être vide si audio seul
     },
     media: {
       type: String,

@@ -33,13 +33,22 @@ const audioFilter = (req, file, cb) => {
 const upload = multer({
   storage: audioStorage,
   fileFilter: audioFilter,
-  limits: { fileSize: 50 * 1024 * 1024 }, // 5 Mo max par audio
+  limits: { fileSize: 50 * 1024 * 1024 }, // 50 Mo max par audio
 });
 
 // -------------------- ROUTES SHOUTS --------------------
 
 // Créer un shout (texte + audio possible)
-router.post("/", protect, upload.single("audio"), createShout);
+// Multer doit être avant tout traitement de req.body
+router.post("/", protect, (req, res, next) => {
+  upload.single("audio")(req, res, (err) => {
+    if (err) {
+      console.error("Erreur Multer:", err);
+      return res.status(400).json({ message: err.message });
+    }
+    next();
+  });
+}, createShout);
 
 // Récupérer tous les shouts
 router.get("/", getShouts);
