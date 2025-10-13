@@ -248,7 +248,7 @@ const Landing = () => {
       </div>
 
       {/* Liste des shouts */}
-      <main className="flex-1 px-2 sm:px-4 max-w-md mx-auto h-screen overflow-y-scroll snap-y snap-mandatory pt-[120px] pb-[100px]">
+          <main className="flex-1 px-2 sm:px-4 max-w-md mx-auto h-screen overflow-y-scroll snap-y snap-mandatory pt-[160px] pb-[120px]">
         {loading && <p className="text-center text-gray-400 py-6">Chargement des shouts...</p>}
         {error && <p className="text-center text-red-500 py-6">{error}</p>}
         {!loading && filteredShouts.length === 0 && !error && <p className="text-center text-gray-400 py-6">Aucun shout pour le moment.</p>}
@@ -258,11 +258,11 @@ const Landing = () => {
           return (
             <div
               key={shout._id}
-              className={`relative rounded-2xl border shadow-md flex flex-row justify-between p-4 snap-start ${emotionColors[shout.emotion] || "bg-white border-gray-200"}`}
-              style={{ height: window.innerWidth < 768 ? "calc(100vh - 140px)" : "50vh" }}
+              className={`relative rounded-2xl border shadow-md flex flex-col justify-between p-4 snap-start ${emotionColors[shout.emotion] || "bg-white border-gray-200"}`}
+              style={{ minHeight: window.innerWidth < 768 ? "calc(100vh - 180px)" : "50vh" }}
             >
-              {/* Texte / Contenu */}
-              <div className="flex-1 pr-12 overflow-y-auto">
+              {/* Contenu texte / audio */}
+              <div className="flex-1 overflow-y-auto mb-12">
                 <div className="flex items-center gap-3 mb-2">
                   <div className="w-12 h-12 rounded-full bg-gray-300 overflow-hidden">
                     <img src={shout.user?.avatar || "/default-avatar.png"} alt={shout.user?.username || "Utilisateur"} className="w-full h-full object-cover"/>
@@ -299,19 +299,19 @@ const Landing = () => {
                 ) : (
                   <div className="text-gray-800 font-medium text-base sm:text-lg" dangerouslySetInnerHTML={{ __html: shout.content }} />
                 )}
+              </div>
 
-                {/* Réactions */}
-                <div className="flex gap-2 mt-2">
-                  {reactionsList.map((reaction) => (
-                    <button
-                      key={reaction.type}
-                      onClick={() => handleReaction(shout._id, reaction.type)}
-                      className={`flex-1 flex items-center justify-center gap-1 text-[10px] sm:text-[12px] py-2 rounded shadow-md transition whitespace-nowrap ${activePulse === `${shout._id}-${reaction.type}` ? "pulse-pop bg-gray-300" : currentReaction === reaction.type ? "bg-gray-300" : "hover:bg-gray-200"}`}
-                    >
-                      {reaction.label} {shout.reactions?.[reaction.type]?.length || 0}
-                    </button>
-                  ))}
-                </div>
+              {/* Réactions fixées en bas */}
+              <div className="absolute bottom-4 left-4 right-4 flex gap-2">
+                {reactionsList.map((reaction) => (
+                  <button
+                    key={reaction.type}
+                    onClick={() => handleReaction(shout._id, reaction.type)}
+                    className={`flex-1 flex items-center justify-center gap-1 text-[10px] sm:text-[12px] py-2 rounded shadow-md transition whitespace-nowrap ${activePulse === `${shout._id}-${reaction.type}` ? "pulse-pop bg-gray-300" : currentReaction === reaction.type ? "bg-gray-300" : "hover:bg-gray-200"}`}
+                  >
+                    {reaction.label} {shout.reactions?.[reaction.type]?.length || 0}
+                  </button>
+                ))}
               </div>
 
               {/* Espace droit pour toggle follow / badges */}
@@ -325,11 +325,11 @@ const Landing = () => {
                   </button>
                 )}
               </div>
-
             </div>
           );
         })}
       </main>
+
     </Layout>
   );
 };
