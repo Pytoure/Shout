@@ -19,15 +19,30 @@ const audioStorage = multer.diskStorage({
     cb(null, uploadDir);
   },
   filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname);
+    const ext = path.extname(file.originalname) || ".webm"; // fallback
     const uniqueName = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
     cb(null, uniqueName);
   },
 });
 
+// Accepte tous les types audio courants, y compris webm avec codecs
 const audioFilter = (req, file, cb) => {
-  if (file.mimetype.startsWith("audio/")) cb(null, true);
-  else cb(new Error("Seuls les fichiers audio sont autorisés"), false);
+  const allowedMimeTypes = [
+    "audio/webm",
+    "audio/webm; codecs=opus",
+    "audio/mpeg",
+    "audio/mp3",
+    "audio/wav",
+    "audio/ogg",
+    "audio/aac",
+    "audio/x-wav",
+    "audio/flac",
+  ];
+  if (allowedMimeTypes.includes(file.mimetype) || file.mimetype.startsWith("audio/")) {
+    cb(null, true);
+  } else {
+    cb(new Error("Seuls les fichiers audio sont autorisés"), false);
+  }
 };
 
 const upload = multer({
@@ -39,7 +54,6 @@ const upload = multer({
 // -------------------- ROUTES SHOUTS --------------------
 
 // Créer un shout (texte + audio possible)
-// Multer doit être exécuté avant le contrôleur
 router.post("/", protect, (req, res, next) => {
   upload.single("audio")(req, res, (err) => {
     if (err) {
