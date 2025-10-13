@@ -7,25 +7,23 @@ const {
   getPosts,
   getUserPosts,
   reactToPost,
-  toggleFollow, // ajout pour follow/unfollow
+  toggleFollow,
 } = require("../controllers/postController");
 
 // --- POSTS ---
-// Créer un post (upload média)
-router.post("/", protect, upload.single("file"), createPost);
+// Créer un ou plusieurs posts (upload médias)
+router.post("/", protect, upload.array("file", 10), createPost); // max 10 fichiers
 
-// Récupérer tous les posts (avec infos utilisateur)
+// Récupérer tous les posts
 router.get("/", getPosts);
 
-// Récupérer les posts d’un utilisateur (avec infos utilisateur)
+// Récupérer les posts d’un utilisateur
 router.get("/user/:userId", getUserPosts);
 
 // --- RÉACTIONS ---
-// Ajouter ou modifier une réaction sur un post
 router.post("/react", protect, reactToPost);
 
 // --- FOLLOW / UNFOLLOW ---
-// Suivre ou ne plus suivre un utilisateur
 router.post("/follow/:userId", protect, toggleFollow);
 
 module.exports = router;

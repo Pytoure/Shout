@@ -55,7 +55,7 @@ const Videos = () => {
         const initialUserReactions = {};
         const initialFollowing = {};
         validPosts.forEach(p => {
-          initialReactions[p._id] = p.reactions || {};
+          initialReactions[p._id] = p.reactionCounts || {};
           initialUserReactions[p._id] = p.userReaction || {};
           if (p.user?._id) initialFollowing[p.user._id] = !!p.user.isFollowed;
         });
@@ -156,8 +156,9 @@ const Videos = () => {
       [postId]: { ...prev[postId], [type]: (prev[postId]?.[type] || 0) + 1 }
     }));
     setUserReactions(prev => ({ ...prev, [postId]: { ...prev[postId], [type]: true } }));
-    try { await addReaction(token, postId, type); } 
-    catch { 
+    try { 
+      await addReaction(token, postId, type); 
+    } catch { 
       setReactionsCount(prev => ({
         ...prev,
         [postId]: { ...prev[postId], [type]: Math.max((prev[postId]?.[type] || 1) - 1, 0) }
@@ -228,7 +229,6 @@ const Videos = () => {
               <div className={`relative ${isMobile ? 'w-full h-full' : 'w-[50%] h-full flex justify-center items-center'} cursor-pointer overflow-hidden`}
                    onClick={() => handleVideoClick(index)}>
 
-                {/* Vidéo ou image */}
                 {post.mediaType === "video" ? (
                   <video
                     ref={el => videoRefs.current[index] = el}
@@ -244,7 +244,6 @@ const Videos = () => {
                   <img src={post.mediaUrl} alt="post" className={`object-cover w-full h-full`} />
                 )}
 
-                {/* Toggle mute */}
                 {post.mediaType === "video" && (
                   <button className="absolute top-4 right-4 text-white text-2xl bg-black/40 p-2 rounded-full"
                           onClick={e => { e.stopPropagation(); toggleMute(index); }}>
@@ -252,14 +251,12 @@ const Videos = () => {
                   </button>
                 )}
 
-                {/* Overlay pause */}
                 {isPaused && post.mediaType === "video" && (
                   <div className="absolute inset-0 flex justify-center items-center text-white text-6xl pointer-events-none bg-black/20">
                     <AiOutlinePause/>
                   </div>
                 )}
 
-                {/* Profil */}
                 <div className="absolute top-4 left-4 flex flex-col gap-2 bg-black/30 p-2 rounded-lg">
                   <div className="flex items-center gap-2">
                     <img src={post.user?.avatar || "/default-avatar.png"} alt={post.user?.username || "Utilisateur"} className="w-10 h-10 rounded-full border-2 border-white"/>
@@ -267,7 +264,6 @@ const Videos = () => {
                   </div>
                 </div>
 
-                {/* Réactions + follow */}
                 <div className={`absolute ${isMobile ? 'right-4 bottom-24' : 'right-4 bottom-4'} flex flex-col items-center gap-4`}>
                   {post.user?._id && (
                     <button onClick={e => { e.stopPropagation(); toggleFollow(post.user._id); }}
@@ -284,7 +280,6 @@ const Videos = () => {
                   ))}
                 </div>
 
-                {/* Barre de progression desktop */}
                 {post.mediaType === "video" && !isMobile && (
                   <div className="absolute bottom-2 left-0 w-full px-4">
                     <div className="h-2 w-full bg-gray-500 rounded cursor-pointer" onClick={e => handleSeek(index, e)}>
@@ -293,7 +288,6 @@ const Videos = () => {
                   </div>
                 )}
 
-                {/* Caption + tags */}
                 <div className="absolute bottom-36 left-4 text-white max-w-[70%]">
                   <p className="text-sm">
                     {isExpanded ? post.caption : post.caption?.length > 100 ? `${post.caption.slice(0,100)}...` : post.caption}{" "}

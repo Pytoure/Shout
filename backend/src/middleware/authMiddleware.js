@@ -3,39 +3,35 @@ const User = require("../models/User");
 
 exports.protect = async (req, res, next) => {
   try {
-    let token;
-
-    // 1️⃣ Récupération du token depuis Authorization header
-    if (
-      req.headers.authorization &&
-      req.headers.authorization.startsWith("Bearer")
-    ) {
-      token = req.headers.authorization.split(" ")[1];
-    }
-
-    if (!token) {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
       return res.status(401).json({ success: false, message: "Token manquant" });
     }
 
-    // 2️⃣ Vérification du token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || "secretkey");
+    const token = authHeader.split(" ")[1];
 
-    // 3️⃣ Récupération de l'utilisateur
+    // Vérification du token
+    let decoded;
+    try {
+      decoded = jwt.verify(token, process.env.JWT_SECRET);
+    } catch (err) {
+      return res.status(401).json({
+        success: false,
+        message: err.name === "TokenExpiredError"
+          ? "Token expiré, veuillez vous reconnecter"
+          : "Token invalide",
+      });
+    }
+
+    // Récupération de l'utilisateur
     const user = await User.findById(decoded.id).select(
       "_id username avatar email gender isOnline"
     );
-
     if (!user) {
       return res.status(404).json({ success: false, message: "Utilisateur introuvable" });
     }
 
-    // 4️⃣ Marquer l'utilisateur comme en ligne (utile pour Confide)
-    if (!user.isOnline) {
-      user.isOnline = true;
-      await user.save();
-    }
-
-    // 5️⃣ Injection dans req.user uniquement des infos nécessaires
+    // Injection dans req.user
     req.user = {
       id: user._id,
       username: user.username,
@@ -47,20 +43,9 @@ exports.protect = async (req, res, next) => {
     next();
   } catch (error) {
     console.error("Erreur authMiddleware:", error.message);
-
-    // Cas où le token a expiré
-    if (error.name === "TokenExpiredError") {
-      return res.status(401).json({
-        success: false,
-        message: "Token expiré, veuillez vous reconnecter",
-      });
-    }
-
-    // Cas token invalide
-    return res.status(401).json({
+    res.status(500).json({
       success: false,
-      message: "Token invalide",
-      error: error.message,
+      message: "Erreur interne du serveur",
     });
   }
 };

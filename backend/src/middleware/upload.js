@@ -3,13 +3,23 @@ const multer = require("multer");
 // Stockage en mémoire pour Cloudinary
 const storage = multer.memoryStorage();
 
+const MAX_FILE_SIZE_MB = 200;
+
 const upload = multer({
   storage,
   limits: {
-    fileSize: 50 * 1024 * 1024, // 50 Mo max
+    fileSize: MAX_FILE_SIZE_MB * 1024 * 1024, // 200 Mo max
   },
   fileFilter: (req, file, cb) => {
-    const allowedTypes = ["image/jpeg", "image/png", "image/gif", "video/mp4", "video/quicktime"];
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/gif",
+      "video/mp4",
+      "video/quicktime",
+      "video/mov",
+      "video/avi",
+    ];
     if (allowedTypes.includes(file.mimetype)) {
       cb(null, true);
     } else {

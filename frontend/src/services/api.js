@@ -153,9 +153,9 @@ export const getUserPosts = async (token, userId) => {
   }
 };
 
-// --- RÉACTIONS POSTS ---
+// --- REACTIONS POSTS (unifié pour shouts et posts) ---
 export const reactToPost = async (token, postId, type) => {
-  if (!token || !postId || !type) throw new Error("Données manquantes pour la réaction du post");
+  if (!token || !postId || !type) throw new Error("Données manquantes pour la réaction");
   try {
     const res = await axiosInstance.post(
       "/posts/react",
@@ -168,45 +168,24 @@ export const reactToPost = async (token, postId, type) => {
   }
 };
 
-// --- REACTIONS ---
-export const addReaction = async (token, shoutId, reactionType) => {
-  if (!token || !shoutId || !reactionType) throw new Error("Données manquantes pour la réaction");
+// --- FOLLOW / UNFOLLOW utilisateur ---
+export const toggleFollowUser = async (token, userId, isCurrentlyFollowing) => {
+  if (!token || !userId) throw new Error("Données manquantes pour follow/unfollow");
   try {
-    const res = await axiosInstance.post(
-      `/shouts/${shoutId}/reaction`,
-      { reactionType },
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
-    return res.data;
-  } catch (err) {
-    handleError(err, "addReaction");
-  }
-};
-
-// --- FOLLOW / UNFOLLOW ---
-export const followUser = async (token, userId) => {
-  if (!token || !userId) throw new Error("Données manquantes pour follow");
-  try {
-    const res = await axiosInstance.post(`/users/${userId}/follow`, {}, {
+    const endpoint = `/posts/follow/${userId}`; // backend gère toggle
+    const res = await axiosInstance.post(endpoint, {}, {
       headers: { Authorization: `Bearer ${token}` },
     });
     return res.data;
   } catch (err) {
-    handleError(err, "followUser");
+    handleError(err, "toggleFollowUser");
   }
 };
 
-export const unfollowUser = async (token, userId) => {
-  if (!token || !userId) throw new Error("Données manquantes pour unfollow");
-  try {
-    const res = await axiosInstance.post(`/users/${userId}/unfollow`, {}, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    return res.data;
-  } catch (err) {
-    handleError(err, "unfollowUser");
-  }
-};
+// --- UTILITAIRES pour front ---
+export const addReaction = reactToPost; // alias pour ton composant Videos.js
+export const followUser = async (token, userId) => toggleFollowUser(token, userId, false);
+export const unfollowUser = async (token, userId) => toggleFollowUser(token, userId, true);
 
 // --- CHAT CONFIDENTIEL ---
 export const fetchMessages = async (token, pairId) => {
