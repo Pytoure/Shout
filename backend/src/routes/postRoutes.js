@@ -1,29 +1,53 @@
 const express = require("express");
 const router = express.Router();
 const { protect } = require("../middleware/authMiddleware");
-const upload = require("../middleware/upload");
+const multer = require("multer");
+const path = require("path");
+const fs = require("fs");
 const {
-  createPost,
-  getPosts,
-  getUserPosts,
-  reactToPost,
-  toggleFollow,
-} = require("../controllers/postController");
+  createShout,
+  getShouts,
+  getUserShouts,
+  reactToShout,
+} = require("../controllers/shoutController");
 
-// --- POSTS ---
-// Créer un ou plusieurs posts (upload médias)
-router.post("/", protect, upload.array("file", 10), createPost); // max 10 fichiers
+// -------------------- CONFIGURATION MULTER --------------------
+const audioStorage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    const uploadDir = path.join(__dirname, "../uploads/audio");
+    if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+    cb(null, uploadDir);
+  },
+  filename: function (req, file, cb) {
+    const ext = path.extname(file.originalname);
+    const uniqueName = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
+    cb(null, uniqueName);
+  },
+});
 
-// Récupérer tous les posts
-router.get("/", getPosts);
+const audioFilter = (req, file, cb) => {
+  if (file.mimetype.startsWith("audio/")) cb(null, true);
+  else cb(new Error("Seuls les fichiers audio sont autorisés"), false);
+};
 
-// Récupérer les posts d’un utilisateur
-router.get("/user/:userId", getUserPosts);
+const upload = multer({
+  storage: audioStorage,
+  fileFilter: audioFilter,
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5 Mo max par audio
+});
 
-// --- RÉACTIONS ---
-router.post("/react", protect, reactToPost);
+// -------------------- ROUTES SHOUTS --------------------
 
-// --- FOLLOW / UNFOLLOW ---
-router.post("/follow/:userId", protect, toggleFollow);
+// Créer un shout (texte + audio possible)
+router.post("/", protect, upload.single("audio"), createShout);
+
+// Récupérer tous les shouts
+router.get("/", getShouts);
+
+// Récupérer les shouts d’un utilisateur
+router.get("/user/:id", getUserShouts);
+
+// Réagir à un shout
+router.post("/react/:id", protect, reactToShout);
 
 module.exports = router;

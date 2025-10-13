@@ -1,5 +1,5 @@
 // src/pages/CreateShout.js
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { AiOutlineArrowLeft } from "react-icons/ai";
 import { createShout } from "../services/api";
@@ -14,7 +14,7 @@ import Strike from "@tiptap/extension-strike";
 import TextAlign from "@tiptap/extension-text-align";
 import { FontSize, TextStyle } from "@tiptap/extension-text-style";
 
-// Définition des couleurs et fonts par émotion
+// Couleurs et fonts par émotion
 const emotionColors = {
   amour: { gradient: "from-pink-300 to-red-400", font: "font-serif" },
   coeur_brise: { gradient: "from-gray-300 to-gray-500", font: "font-sans" },
@@ -73,6 +73,15 @@ const CreateShout = () => {
   const [fontClass, setFontClass] = useState(emotionColors[emotion].font);
   const [fontSize, setFontSize] = useState("16px");
 
+  // Audio states
+  const [recording, setRecording] = useState(false);
+  const [audioURL, setAudioURL] = useState(null);
+  const [audioBlob, setAudioBlob] = useState(null);
+  const [timer, setTimer] = useState(0);
+  const maxDuration = 60; // secondes
+  const mediaRecorderRef = useRef(null);
+  const timerRef = useRef(null);
+
   const editor = useEditor({
     extensions: [
       StarterKit,
@@ -97,29 +106,77 @@ const CreateShout = () => {
     if (editor) editor.chain().focus().setFontSize(fontSize).run();
   }, [fontSize, editor]);
 
+  // Audio recording
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mediaRecorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = mediaRecorder;
+      const chunks = [];
+
+      mediaRecorder.ondataavailable = (e) => chunks.push(e.data);
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(chunks, { type: "audio/webm" });
+        setAudioBlob(blob);
+        setAudioURL(URL.createObjectURL(blob));
+      };
+
+      mediaRecorder.start();
+      setRecording(true);
+      setTimer(0);
+
+      timerRef.current = setInterval(() => {
+        setTimer((prev) => {
+          if (prev >= maxDuration - 1) stopRecording();
+          return prev + 1;
+        });
+      }, 1000);
+    } catch (err) {
+      console.error("Microphone inaccessible", err);
+      setError("Impossible d'accéder au micro");
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && recording) {
+      mediaRecorderRef.current.stop();
+      mediaRecorderRef.current.stream.getTracks().forEach((track) => track.stop());
+    }
+    setRecording(false);
+    clearInterval(timerRef.current);
+  };
+
+  const deleteAudio = () => {
+    setAudioBlob(null);
+    setAudioURL(null);
+    setTimer(0);
+  };
+
   const handleSubmit = async () => {
     setError("");
     setSuccess("");
-    const content = editor.getHTML();
-    if (!content || content === "<p></p>") {
-      setError("Veuillez écrire quelque chose avant de publier !");
+
+    const contentText = editor.getText().trim();
+    if (!contentText && !audioBlob) {
+      setError("Veuillez écrire ou enregistrer quelque chose avant de publier !");
       return;
     }
 
     try {
-      // Récupérer l'userId depuis le token JWT
-      let userId = null;
-      if (token) {
-        const payload = JSON.parse(atob(token.split(".")[1]));
-        userId = payload.id || payload.userId || payload._id;
-      }
+      const formData = new FormData();
+      if (contentText) formData.append("content", editor.getHTML());
+      formData.append("emotion", emotion);
+      formData.append("category", category);
+      if (audioBlob) formData.append("audio", audioBlob); // ✅ correct field
 
-      await createShout(token, { content, emotion, category, media: null, userId });
+      await createShout(token, formData);
+
       setSuccess("✅ Shout publié avec succès !");
       editor.commands.setContent("");
       setEmotion("amour");
       setCategory("confession");
       setFontSize("16px");
+      deleteAudio();
     } catch (err) {
       console.error(err);
       setError(err.response?.data?.message || "Erreur serveur lors de la création du shout");
@@ -237,8 +294,49 @@ const CreateShout = () => {
 
           <EditorContent
             editor={editor}
-            className="flex-1 min-h-[70vh] md:min-h-[80vh] p-4 rounded-lg bg-white focus:outline-none text-xl md:text-2xl overflow-auto"
+            className="flex-1 min-h-[50vh] md:min-h-[60vh] p-4 rounded-lg bg-white focus:outline-none text-xl md:text-2xl overflow-auto"
           />
+
+          {/* AUDIO CONTROLS */}
+          <div className="mt-4 flex flex-col gap-2 bg-white p-2 rounded-lg shadow-sm">
+            {!recording && !audioURL && (
+              <button
+                onClick={startRecording}
+                className="py-2 px-4 bg-red-500 text-white rounded-lg hover:scale-105 transition-transform"
+              >
+                🎤 Commencer l'enregistrement
+              </button>
+            )}
+
+            {recording && (
+              <button
+                onClick={stopRecording}
+                className="py-2 px-4 bg-gray-800 text-white rounded-lg hover:scale-105 transition-transform"
+              >
+                ⏹ Arrêter ({timer}s / {maxDuration}s)
+              </button>
+            )}
+
+            {audioURL && (
+              <div className="flex flex-col gap-2">
+                <audio controls src={audioURL} className="w-full" />
+                <div className="flex gap-2">
+                  <button
+                    onClick={startRecording}
+                    className="flex-1 py-2 px-4 bg-yellow-500 text-white rounded-lg hover:scale-105 transition-transform"
+                  >
+                    🔄 Réenregistrer
+                  </button>
+                  <button
+                    onClick={deleteAudio}
+                    className="flex-1 py-2 px-4 bg-gray-300 text-gray-700 rounded-lg hover:scale-105 transition-transform"
+                  >
+                    ❌ Supprimer audio
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* BOUTONS ACTION */}
           <div className="flex gap-2 mt-4 flex-wrap">

@@ -1,24 +1,34 @@
 const Shout = require("../models/Shout");
 const { getIo } = require("../socket"); // ✅ Import correct
+const path = require("path");
+const fs = require("fs");
 
 // -------------------- CRÉATION D’UN SHOUT --------------------
 const createShout = async (req, res) => {
   try {
     const { content, emotion, category, media } = req.body;
 
-    if (!content || content.trim() === "") {
-      return res.status(400).json({ message: "Le contenu est requis" });
+    // Vérifie qu'il y a au moins du texte ou un fichier audio
+    if ((!content || content.trim() === "") && !req.file) {
+      return res.status(400).json({ message: "Le contenu texte ou audio est requis" });
     }
 
     if (!req.user || !req.user.id) {
       return res.status(401).json({ message: "Utilisateur non authentifié" });
     }
 
+    let audioPath = null;
+    if (req.file) {
+      // Stockage de l'audio
+      audioPath = `/uploads/audio/${req.file.filename}`;
+    }
+
     const newShout = await Shout.create({
-      content: content.trim(),
+      content: content?.trim() || "",
       emotion: emotion || null,
       category: category || null,
       media: media || null,
+      audio: audioPath,
       user: req.user.id,
     });
 

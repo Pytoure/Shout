@@ -76,7 +76,10 @@ export const createShout = async (token, data) => {
   if (!token || !data) throw new Error("Données ou token manquants pour créer un shout");
   try {
     const res = await axiosInstance.post("/shouts", data, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        // Ne pas mettre Content-Type, Axios le gère pour FormData
+      },
     });
     return res.data;
   } catch (err) {

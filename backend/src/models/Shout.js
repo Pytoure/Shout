@@ -11,6 +11,10 @@ const shoutSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    audio: {
+      type: String,
+      default: null, // URL ou chemin du fichier audio
+    },
     emotion: {
       type: String,
       enum: [
@@ -28,7 +32,7 @@ const shoutSchema = new mongoose.Schema(
         "humour",
         "peur",
         "degout",
-        "autre"
+        "autre",
       ],
       default: "amour",
     },
