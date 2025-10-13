@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { BsChatHeart } from "react-icons/bs";
 import { RiQuillPenLine } from "react-icons/ri";
 import { CgProfile } from "react-icons/cg";
-import { getShouts, addReaction } from "../services/api";
+import { getShouts, addReaction, followUser, unfollowUser } from "../services/api";
 import socket from "../services/socket";
 
 /* 🎨 Couleurs des émotions */
@@ -95,6 +95,7 @@ const Landing = () => {
   const [activePulse, setActivePulse] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [followingUsers, setFollowingUsers] = useState({});
 
   const token = localStorage.getItem("token");
   const userId = localStorage.getItem("userId");
@@ -108,6 +109,12 @@ const Landing = () => {
 
     socket.on("newShout", (newShout) => {
       setShouts((prev) => [newShout, ...prev]);
+      if (newShout.user?._id) {
+        setFollowingUsers(prev => ({
+          ...prev,
+          [newShout.user._id]: !!newShout.user.isFollowed
+        }));
+      }
     });
 
     socket.on("updateReaction", ({ shoutId, reactions }) => {
@@ -126,6 +133,13 @@ const Landing = () => {
       try {
         const data = await getShouts(token);
         setShouts(data);
+
+        // Initialisation follow/unfollow
+        const initialFollowing = {};
+        data.forEach(s => {
+          if (s.user?._id) initialFollowing[s.user._id] = !!s.user.isFollowed;
+        });
+        setFollowingUsers(initialFollowing);
       } catch (err) {
         console.error(err);
         setError("Impossible de charger les shouts.");
@@ -168,6 +182,18 @@ const Landing = () => {
     setTimeout(() => setActivePulse(null), 350);
 
     addReaction(token, shoutId, type).catch((err) => console.error(err));
+  };
+
+  // ⚡ Follow/unfollow
+  const toggleFollow = async (shoutUserId) => {
+    const isFollowing = followingUsers[shoutUserId];
+    setFollowingUsers(prev => ({ ...prev, [shoutUserId]: !isFollowing }));
+    try {
+      if (isFollowing) await unfollowUser(token, shoutUserId);
+      else await followUser(token, shoutUserId);
+    } catch {
+      setFollowingUsers(prev => ({ ...prev, [shoutUserId]: isFollowing }));
+    }
   };
 
   const filteredShouts =
@@ -235,7 +261,7 @@ const Landing = () => {
                 emotionColors[shout.emotion] || "bg-white border-gray-200"
               }`}
               style={{
-                height: window.innerWidth < 768 ? "calc(100vh - 120px)" : "60vh", // mobile = plein écran, desktop = 60vh
+                height: window.innerWidth < 768 ? "calc(100vh - 120px)" : "60vh",
               }}
             >
               {/* Badge émotion */}
@@ -243,19 +269,30 @@ const Landing = () => {
                 {emotionLabels[shout.emotion] || "Autre ✨"}
               </div>
 
-              {/* Profil + date */}
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-full bg-gray-300 overflow-hidden">
-                  <img
-                    src={shout.user?.avatar || "/default-avatar.png"}
-                    alt={shout.user?.username || "Utilisateur"}
-                    className="w-full h-full object-cover"
-                  />
+              {/* Profil + date + follow/unfollow */}
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-full bg-gray-300 overflow-hidden">
+                    <img
+                      src={shout.user?.avatar || "/default-avatar.png"}
+                      alt={shout.user?.username || "Utilisateur"}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div>
+                    <p className="text-gray-800 font-semibold text-sm">{shout.user?.username || "Anonyme"}</p>
+                    <p className="text-gray-500 text-xs">{new Date(shout.createdAt).toLocaleString()}</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-gray-800 font-semibold text-sm">{shout.user?.username || "Anonyme"}</p>
-                  <p className="text-gray-500 text-xs">{new Date(shout.createdAt).toLocaleString()}</p>
-                </div>
+
+                {shout.user?._id && (
+                  <button
+                    onClick={() => toggleFollow(shout.user._id)}
+                    className="w-10 h-10 flex justify-center items-center rounded-full bg-blue-500 text-white text-sm"
+                  >
+                    {followingUsers[shout.user._id] ? "➖" : "➕"}
+                  </button>
+                )}
               </div>
 
               {/* Contenu */}
