@@ -103,7 +103,13 @@ const CreateShout = () => {
   }, [emotion]);
 
   useEffect(() => {
-    if (editor) editor.chain().focus().setFontSize(fontSize).run();
+    if (editor) {
+      try {
+        editor.chain().focus().setFontSize(fontSize).run();
+      } catch (err) {
+        console.warn("Editor not ready", err);
+      }
+    }
   }, [fontSize, editor]);
 
   // Audio recording
@@ -156,6 +162,8 @@ const CreateShout = () => {
     setError("");
     setSuccess("");
 
+    if (!editor) return setError("Éditeur non disponible");
+
     const contentText = editor.getText().trim();
     if (!contentText && !audioBlob) {
       setError("Veuillez écrire ou enregistrer quelque chose avant de publier !");
@@ -168,7 +176,7 @@ const CreateShout = () => {
       formData.append("emotion", emotion);
       formData.append("category", category);
       if (audioBlob)
-        formData.append("audio", audioBlob, "recording.webm"); // ✅ nom de fichier ajouté
+        formData.append("audio", audioBlob, "recording.webm");
 
       await createShout(token, formData);
 
@@ -250,43 +258,43 @@ const CreateShout = () => {
           {/* TOOLBAR */}
           <div className="flex gap-1 mb-2 sticky top-0 bg-white p-1 z-10 rounded-md shadow-sm flex-wrap overflow-x-auto">
             <button
-              onClick={() => editor.chain().focus().toggleBold().run()}
+              onClick={() => editor?.chain().focus().toggleBold().run()}
               className={styleButtonClass(editor?.isActive("bold"))}
             >
               <b>B</b>
             </button>
             <button
-              onClick={() => editor.chain().focus().toggleItalic().run()}
+              onClick={() => editor?.chain().focus().toggleItalic().run()}
               className={styleButtonClass(editor?.isActive("italic"))}
             >
               <em>I</em>
             </button>
             <button
-              onClick={() => editor.chain().focus().toggleUnderline().run()}
+              onClick={() => editor?.chain().focus().toggleUnderline().run()}
               className={styleButtonClass(editor?.isActive("underline"))}
             >
               <u>U</u>
             </button>
             <button
-              onClick={() => editor.chain().focus().toggleStrike().run()}
+              onClick={() => editor?.chain().focus().toggleStrike().run()}
               className={styleButtonClass(editor?.isActive("strike"))}
             >
               S
             </button>
             <button
-              onClick={() => editor.chain().focus().setTextAlign("left").run()}
+              onClick={() => editor?.chain().focus().setTextAlign("left").run()}
               className={styleButtonClass(editor?.isActive({ textAlign: "left" }))}
             >
               ←
             </button>
             <button
-              onClick={() => editor.chain().focus().setTextAlign("center").run()}
+              onClick={() => editor?.chain().focus().setTextAlign("center").run()}
               className={styleButtonClass(editor?.isActive({ textAlign: "center" }))}
             >
               C
             </button>
             <button
-              onClick={() => editor.chain().focus().setTextAlign("right").run()}
+              onClick={() => editor?.chain().focus().setTextAlign("right").run()}
               className={styleButtonClass(editor?.isActive({ textAlign: "right" }))}
             >
               →

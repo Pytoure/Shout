@@ -61,27 +61,15 @@ const Header = () => {
     <header className="flex justify-between items-center px-4 py-3 bg-white shadow-md fixed top-0 left-0 right-0 z-50">
       <h1 className="text-2xl font-bold text-blue-600">Shout</h1>
       <div className="flex space-x-6">
-        <button
-          aria-label="Me confier"
-          onClick={() => navigate("/MeConfier")}
-          className="flex flex-col items-center"
-        >
+        <button onClick={() => navigate("/MeConfier")} className="flex flex-col items-center">
           <BsChatHeart className="text-2xl text-pink-500" />
           <span className="text-xs text-gray-700 mt-1">Me confier</span>
         </button>
-        <button
-          aria-label="Créer un shout"
-          onClick={() => navigate("/CreateShout")}
-          className="flex flex-col items-center"
-        >
+        <button onClick={() => navigate("/CreateShout")} className="flex flex-col items-center">
           <RiQuillPenLine className="text-2xl text-green-500" />
           <span className="text-xs text-gray-700 mt-1">Shouter</span>
         </button>
-        <button
-          aria-label="Profil"
-          onClick={() => navigate("/profile")}
-          className="flex flex-col items-center"
-        >
+        <button onClick={() => navigate("/profile")} className="flex flex-col items-center">
           <CgProfile className="text-2xl text-indigo-500" />
           <span className="text-xs text-gray-700 mt-1">Profil</span>
         </button>
@@ -260,7 +248,7 @@ const Landing = () => {
       </div>
 
       {/* Liste des shouts */}
-      <main className="flex-1 px-2 sm:px-4 max-w-md mx-auto h-screen overflow-y-scroll snap-y snap-mandatory pt-[120px] pb-[70px]">
+      <main className="flex-1 px-2 sm:px-4 max-w-md mx-auto h-screen overflow-y-scroll snap-y snap-mandatory pt-[120px] pb-[100px]">
         {loading && <p className="text-center text-gray-400 py-6">Chargement des shouts...</p>}
         {error && <p className="text-center text-red-500 py-6">{error}</p>}
         {!loading && filteredShouts.length === 0 && !error && <p className="text-center text-gray-400 py-6">Aucun shout pour le moment.</p>}
@@ -268,33 +256,23 @@ const Landing = () => {
         {filteredShouts.map((shout) => {
           const currentReaction = userReaction(shout);
           return (
-            <div key={shout._id} className={`relative rounded-2xl border shadow-md flex flex-col justify-between p-4 snap-start ${emotionColors[shout.emotion] || "bg-white border-gray-200"}`} style={{height: window.innerWidth < 768 ? "calc(100vh - 120px)" : "60vh"}}>
-
-              {/* Badge + Follow */}
-              <div className="absolute top-4 right-4 flex flex-col items-end gap-2">
-                <div className="px-3 py-1 rounded-full text-xs font-semibold text-white bg-black/50">
-                  {emotionLabels[shout.emotion] || "Autre ✨"}
+            <div
+              key={shout._id}
+              className={`relative rounded-2xl border shadow-md flex flex-row justify-between p-4 snap-start ${emotionColors[shout.emotion] || "bg-white border-gray-200"}`}
+              style={{ height: window.innerWidth < 768 ? "calc(100vh - 140px)" : "50vh" }}
+            >
+              {/* Texte / Contenu */}
+              <div className="flex-1 pr-12 overflow-y-auto">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="w-12 h-12 rounded-full bg-gray-300 overflow-hidden">
+                    <img src={shout.user?.avatar || "/default-avatar.png"} alt={shout.user?.username || "Utilisateur"} className="w-full h-full object-cover"/>
+                  </div>
+                  <div>
+                    <p className="text-gray-800 font-semibold text-sm">{shout.user?.username || "Anonyme"}</p>
+                    <p className="text-gray-500 text-xs">{new Date(shout.createdAt).toLocaleString()}</p>
+                  </div>
                 </div>
-                {shout.user?._id && (
-                  <button onClick={() => toggleFollow(shout.user._id)} className="w-10 h-10 flex justify-center items-center rounded-full bg-blue-500 text-white text-sm">
-                    {followingUsers[shout.user._id] ? "➖" : "➕"}
-                  </button>
-                )}
-              </div>
 
-              {/* Profil */}
-              <div className="flex items-center gap-3 mt-2">
-                <div className="w-12 h-12 rounded-full bg-gray-300 overflow-hidden">
-                  <img src={shout.user?.avatar || "/default-avatar.png"} alt={shout.user?.username || "Utilisateur"} className="w-full h-full object-cover"/>
-                </div>
-                <div>
-                  <p className="text-gray-800 font-semibold text-sm">{shout.user?.username || "Anonyme"}</p>
-                  <p className="text-gray-500 text-xs">{new Date(shout.createdAt).toLocaleString()}</p>
-                </div>
-              </div>
-
-              {/* Contenu / Audio */}
-              <div className="flex-1 overflow-y-auto mt-2 mb-2 px-2 flex justify-end">
                 {shout.audio ? (
                   <div className="mt-2 p-2 border rounded-lg bg-white shadow flex flex-col gap-2 w-full">
                     <audio
@@ -319,21 +297,33 @@ const Landing = () => {
                     />
                   </div>
                 ) : (
-                  <div className="w-2/3 text-gray-800 font-medium text-base sm:text-lg" dangerouslySetInnerHTML={{ __html: shout.content }} />
+                  <div className="text-gray-800 font-medium text-base sm:text-lg" dangerouslySetInnerHTML={{ __html: shout.content }} />
                 )}
+
+                {/* Réactions */}
+                <div className="flex gap-2 mt-2">
+                  {reactionsList.map((reaction) => (
+                    <button
+                      key={reaction.type}
+                      onClick={() => handleReaction(shout._id, reaction.type)}
+                      className={`flex-1 flex items-center justify-center gap-1 text-[10px] sm:text-[12px] py-2 rounded shadow-md transition whitespace-nowrap ${activePulse === `${shout._id}-${reaction.type}` ? "pulse-pop bg-gray-300" : currentReaction === reaction.type ? "bg-gray-300" : "hover:bg-gray-200"}`}
+                    >
+                      {reaction.label} {shout.reactions?.[reaction.type]?.length || 0}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              {/* Réactions */}
-              <div className="absolute bottom-16 left-1/2 transform -translate-x-1/2 flex gap-2 px-2">
-                {reactionsList.map((reaction) => (
-                  <button
-                    key={reaction.type}
-                    onClick={() => handleReaction(shout._id, reaction.type)}
-                    className={`flex-1 flex items-center justify-center gap-1 text-[10px] sm:text-[12px] py-2 rounded shadow-md transition whitespace-nowrap ${activePulse === `${shout._id}-${reaction.type}` ? "pulse-pop bg-gray-300" : currentReaction === reaction.type ? "bg-gray-300" : "hover:bg-gray-200"}`}
-                  >
-                    {reaction.label} {shout.reactions?.[reaction.type]?.length || 0}
+              {/* Espace droit pour toggle follow / badges */}
+              <div className="absolute top-4 right-4 flex flex-col items-center gap-2">
+                <div className="px-3 py-1 rounded-full text-xs font-semibold text-white bg-black/50">
+                  {emotionLabels[shout.emotion] || "Autre ✨"}
+                </div>
+                {shout.user?._id && (
+                  <button onClick={() => toggleFollow(shout.user._id)} className="w-10 h-10 flex justify-center items-center rounded-full bg-blue-500 text-white text-sm">
+                    {followingUsers[shout.user._id] ? "➖" : "➕"}
                   </button>
-                ))}
+                )}
               </div>
 
             </div>
