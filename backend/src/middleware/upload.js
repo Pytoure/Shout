@@ -11,15 +11,21 @@ const upload = multer({
     fileSize: MAX_FILE_SIZE_MB * 1024 * 1024, // 200 Mo max
   },
   fileFilter: (req, file, cb) => {
-    const allowedTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/gif",
-      "video/mp4",
-      "video/quicktime",
-      "video/mov",
-      "video/avi",
-    ];
+   const allowedTypes = [
+  "image/jpeg",
+  "image/png",
+  "image/gif",
+  "video/mp4",
+  "video/quicktime",
+  "video/mov",
+  "video/avi",
+  "audio/mpeg",  // MP3
+  "audio/mp3",
+  "audio/wav",
+  "audio/ogg",
+  "audio/webm",
+];
+
     if (allowedTypes.includes(file.mimetype)) {
       cb(null, true);
     } else {
