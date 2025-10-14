@@ -1,4 +1,4 @@
-// ✅ src/pages/CreateShout.js (version sécurisée TipTap)
+// ✅ src/pages/CreateShout.js (version stable TipTap)
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { AiOutlineArrowLeft } from "react-icons/ai";
@@ -84,7 +84,7 @@ const CreateShout = () => {
   const editor = useEditor({
     extensions: [StarterKit, TextAlign.configure({ types: ["heading", "paragraph"] }), TextStyle, FontSize],
     content: "",
-    autofocus: "end",
+    autofocus: false,
   });
 
   useEffect(() => {
@@ -93,7 +93,10 @@ const CreateShout = () => {
   }, [emotion]);
 
   useEffect(() => {
-    if (editor && editor.view) editor.chain().focus().setFontSize(fontSize).run();
+    if (editor && editor.view) {
+      editor.commands.focus();
+      editor.commands.setFontSize(fontSize);
+    }
   }, [fontSize, editor]);
 
   // --- Audio recording logic ---
@@ -188,8 +191,10 @@ const CreateShout = () => {
       isActive ? "bg-gray-800 text-white" : "hover:bg-gray-200"
     }`;
 
-  // --- SAFE isActive check ---
-  const isActive = (type) => editor?.view && editor.isActive(type);
+  // --- Loader si editor pas prêt ---
+  if (!editor) {
+    return <div className="flex items-center justify-center h-screen">Chargement de l'éditeur...</div>;
+  }
 
   return (
     <div className={`flex flex-col min-h-screen bg-gradient-to-br ${bgGradient}`}>
@@ -226,12 +231,12 @@ const CreateShout = () => {
 
           {/* Toolbar */}
           <div className="flex gap-1 mb-2 sticky top-0 bg-white p-1 z-10 rounded-md shadow-sm flex-wrap overflow-x-auto">
-            <button onClick={() => editor?.view && editor.chain().focus().toggleBold().run()} className={styleButtonClass(isActive("bold"))}><b>B</b></button>
-            <button onClick={() => editor?.view && editor.chain().focus().toggleItalic().run()} className={styleButtonClass(isActive("italic"))}><em>I</em></button>
-            <button onClick={() => editor?.view && editor.chain().focus().toggleStrike().run()} className={styleButtonClass(isActive("strike"))}>S</button>
-            <button onClick={() => editor?.view && editor.chain().focus().setTextAlign("left").run()} className={styleButtonClass(isActive({ textAlign: "left" }))}>←</button>
-            <button onClick={() => editor?.view && editor.chain().focus().setTextAlign("center").run()} className={styleButtonClass(isActive({ textAlign: "center" }))}>C</button>
-            <button onClick={() => editor?.view && editor.chain().focus().setTextAlign("right").run()} className={styleButtonClass(isActive({ textAlign: "right" }))}>→</button>
+            <button onClick={() => editor?.view && editor.chain().focus().toggleBold().run()} className={styleButtonClass(editor?.view && editor.isActive("bold"))}><b>B</b></button>
+            <button onClick={() => editor?.view && editor.chain().focus().toggleItalic().run()} className={styleButtonClass(editor?.view && editor.isActive("italic"))}><em>I</em></button>
+            <button onClick={() => editor?.view && editor.chain().focus().toggleStrike().run()} className={styleButtonClass(editor?.view && editor.isActive("strike"))}>S</button>
+            <button onClick={() => editor?.view && editor.chain().focus().setTextAlign("left").run()} className={styleButtonClass(editor?.view && editor.isActive({ textAlign: "left" }))}>←</button>
+            <button onClick={() => editor?.view && editor.chain().focus().setTextAlign("center").run()} className={styleButtonClass(editor?.view && editor.isActive({ textAlign: "center" }))}>C</button>
+            <button onClick={() => editor?.view && editor.chain().focus().setTextAlign("right").run()} className={styleButtonClass(editor?.view && editor.isActive({ textAlign: "right" }))}>→</button>
           </div>
 
           {/* Editor */}
