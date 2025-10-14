@@ -44,6 +44,7 @@ const upload = multer({
 // 🔹 Créer un shout (texte + audio)
 router.post("/", protect, upload.single("audio"), async (req, res) => {
   try {
+    console.log("✅ req.body:", req.body);
     console.log("✅ req.file:", req.file); // 🔹 Pour debug
 
     const { content, emotion, category } = req.body;
