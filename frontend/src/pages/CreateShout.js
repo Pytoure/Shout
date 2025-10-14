@@ -78,20 +78,16 @@ const CreateShout = () => {
   const mediaRecorderRef = useRef(null);
   const timerRef = useRef(null);
 
-  // --- Editor setup ---
   const editor = useEditor({
-    extensions: [StarterKit, TextAlign.configure({ types: ["heading", "paragraph"] }), TextStyle, FontSize.configure({ sizes: fontSizes })],
+    extensions: [
+      StarterKit,
+      TextAlign.configure({ types: ["heading", "paragraph"] }),
+      TextStyle,
+      FontSize.configure({ types: ["textStyle"], sizes: fontSizes }),
+    ],
     content: "",
-    autofocus: false, // safe autofocus via useEffect
+    autofocus: "end",
   });
-
-  // --- Focus différé pour éviter erreur TipTap ---
-  useEffect(() => {
-    const timeout = setTimeout(() => {
-      if (editor?.view) editor.chain().focus().run();
-    }, 50);
-    return () => clearTimeout(timeout);
-  }, [editor]);
 
   useEffect(() => {
     setBgGradient(emotionColors[emotion].gradient);
@@ -99,10 +95,13 @@ const CreateShout = () => {
   }, [emotion]);
 
   useEffect(() => {
-    if (editor?.view) editor.chain().focus().setFontSize(fontSize).run();
+    if (editor) {
+      try {
+        editor.chain().focus().setFontSize(fontSize).run();
+      } catch {}
+    }
   }, [fontSize, editor]);
 
-  // --- Audio logic ---
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -152,17 +151,19 @@ const CreateShout = () => {
     setTimer(0);
   };
 
-  // --- Submit logic ---
   const handleSubmit = async () => {
     setError("");
     setSuccess("");
 
-    if (!editor?.view) return setError("Éditeur non disponible");
+    if (!editor) return setError("Éditeur non disponible");
 
     const contentHTML = editor.getHTML().replace(/<p><br><\/p>/g, "").trim(); 
     const contentText = editor.getText().trim();
 
-    if (!contentText && !audioBlob) return setError("Veuillez écrire ou enregistrer quelque chose avant de publier !");
+    if (!contentText && !audioBlob) {
+      setError("Veuillez écrire ou enregistrer quelque chose avant de publier !");
+      return;
+    }
 
     try {
       const formData = new FormData();
@@ -180,7 +181,7 @@ const CreateShout = () => {
       setFontSize("16px");
       deleteAudio();
     } catch (err) {
-      setError(err?.message || "Erreur serveur lors de la création du shout");
+      setError(err.message || "Erreur serveur lors de la création du shout");
     }
   };
 
@@ -188,8 +189,6 @@ const CreateShout = () => {
     `px-2 py-1 border rounded text-sm font-semibold transition-colors ${
       isActive ? "bg-gray-800 text-white" : "hover:bg-gray-200"
     }`;
-
-  if (!editor) return <div className="flex items-center justify-center h-screen text-gray-500">Chargement de l'éditeur...</div>;
 
   return (
     <div className={`flex flex-col min-h-screen bg-gradient-to-br ${bgGradient}`}>
