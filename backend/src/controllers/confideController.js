@@ -33,6 +33,8 @@ exports.connectToPair = async (req, res) => {
     }
 
     pair.pendingRequest = userId;
+    pair.pendingRequestAccepted = false;
+    pair.pendingRequestRefused = false;
     await pair.save();
 
     // Socket.IO notification
@@ -74,13 +76,19 @@ exports.respondToRequest = async (req, res) => {
     }
 
     const sender = await User.findById(senderId);
-    currentUser.pendingRequest = null;
-    await currentUser.save();
-
     if (!sender) {
+      currentUser.pendingRequest = null;
+      await currentUser.save();
       return res.status(404).json({ success: false, message: "L’expéditeur n’existe plus." });
     }
 
+    // Mise à jour du statut de la demande
+    currentUser.pendingRequestAccepted = accept;
+    currentUser.pendingRequestRefused = !accept;
+    currentUser.pendingRequest = null; // suppression de la demande active
+    await currentUser.save();
+
+    // Notification au sender
     const senderSocket = onlineUsers.get(senderId.toString());
     if (senderSocket) io.to(senderSocket).emit("pairRequestResponded", { accepted: !!accept });
 
@@ -179,7 +187,12 @@ exports.getMessages = async (req, res) => {
 // -------------------- Demandes en attente --------------------
 exports.getPendingRequests = async (req, res) => {
   try {
-    const pendingUsers = await User.find({ pendingRequest: req.user.id }).select("username avatar");
+    // On ne récupère que les users dont la demande est toujours active
+    const pendingUsers = await User.find({
+      pendingRequest: req.user.id,
+      pendingRequestAccepted: false,
+      pendingRequestRefused: false,
+    }).select("username avatar");
     res.json(pendingUsers);
   } catch (error) {
     console.error("Erreur getPendingRequests:", error);

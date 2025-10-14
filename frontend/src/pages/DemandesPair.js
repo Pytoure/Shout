@@ -1,4 +1,3 @@
-// frontend/src/pages/DemandesPair.js
 import React, { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { getPendingRequests, respondToRequest } from "../services/api";
@@ -21,61 +20,67 @@ const DemandesPair = () => {
     try {
       const res = await getPendingRequests(token);
       const list = Array.isArray(res)
-        ? res.map((u) => ({
-            senderId: u._id || u.id,
-          }))
+        ? res
+            .map((u) => ({ senderId: u._id || u.id }))
+            .filter((u) => !requests.some((r) => r.senderId === u.senderId))
         : [];
-      setRequests(list);
+      if (list.length > 0) setRequests((prev) => [...prev, ...list]);
     } catch (err) {
       console.error("fetchRequests error:", err);
       setStatus("Erreur de connexion au serveur.");
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, requests]);
 
   useEffect(() => {
-    if (userId) connectUser(userId, "Anonyme");
+    if (!userId) return;
+    connectUser(userId, "Anonyme");
 
-    // Socket listener pour nouvelles demandes entrantes
-    socket.on("newPairRequest", ({ senderId }) => {
-      const newReq = { senderId };
+    const handleNewPairRequest = ({ senderId }) => {
       setRequests((prev) => {
-        if (prev.some((r) => r.senderId === newReq.senderId)) return prev;
-        return [newReq, ...prev];
+        if (prev.some((r) => r.senderId === senderId)) return prev;
+        return [{ senderId }, ...prev];
       });
       toast.info("Nouvelle demande de pair !");
-    });
+    };
 
-    // Socket listener pour confirmation de pair
-    socket.on("pairConfirmed", (payload) => {
+    const handlePairConfirmed = (payload) => {
       if (payload && payload.pair) {
+        setRequests((prev) =>
+          prev.filter((r) => r.senderId !== payload.pair.id)
+        );
         navigate("/ChatConfie", { state: { pair: payload.pair } });
       }
-    });
+    };
+
+    socket.on("newPairRequest", handleNewPairRequest);
+    socket.on("pairConfirmed", handlePairConfirmed);
 
     fetchRequests();
     const interval = setInterval(fetchRequests, 5000);
 
     return () => {
       clearInterval(interval);
-      socket.off("newPairRequest");
-      socket.off("pairConfirmed");
+      socket.off("newPairRequest", handleNewPairRequest);
+      socket.off("pairConfirmed", handlePairConfirmed);
       disconnectUser(userId);
     };
   }, [fetchRequests, userId, navigate]);
 
   const handleResponse = async (senderId, accept) => {
     try {
+      // Suppression immédiate
+      setRequests((prev) => prev.filter((r) => r.senderId !== senderId));
+
       const res = await respondToRequest(token, { senderId, accept });
+
       socket.emit("respondPair", {
         responderId: userId,
         senderId,
         accept,
         responderName: "Anonyme",
       });
-
-      setRequests((prev) => prev.filter((r) => r.senderId !== senderId));
 
       if (accept) {
         toast.success("Demande acceptée !");
@@ -92,7 +97,10 @@ const DemandesPair = () => {
   return (
     <div className="min-h-screen bg-gradient-to-b from-blue-50 to-white flex flex-col pt-6 px-4">
       <ToastContainer position="top-right" autoClose={3000} />
-      <button onClick={() => navigate(-1)} className="mb-4 text-blue-600 underline flex items-center gap-1">
+      <button
+        onClick={() => navigate(-1)}
+        className="mb-4 text-blue-600 underline flex items-center gap-1"
+      >
         ← Retour
       </button>
 
@@ -107,7 +115,10 @@ const DemandesPair = () => {
       ) : (
         <ul className="space-y-4">
           {requests.map((req) => (
-            <li key={req.senderId} className="bg-white p-4 rounded-2xl shadow-md flex justify-between items-center">
+            <li
+              key={req.senderId}
+              className="bg-white p-4 rounded-2xl shadow-md flex justify-between items-center"
+            >
               <div className="flex items-center gap-3">
                 <CgProfile className="w-10 h-10 text-gray-400" />
                 <span>Anonyme</span>
