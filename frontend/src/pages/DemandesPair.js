@@ -15,15 +15,18 @@ const DemandesPair = () => {
   const token = localStorage.getItem("token");
   const userId = localStorage.getItem("userId");
 
+  // -------------------- Fetch des demandes --------------------
   const fetchRequests = useCallback(async () => {
     if (!token) return;
     try {
       const res = await getPendingRequests(token);
       if (Array.isArray(res)) {
-        const list = res
-          .filter(u => u._id !== userId && !requests.some(r => r.senderId === u._id))
-          .map(u => ({ senderId: u._id }));
-        if (list.length > 0) setRequests(prev => [...prev, ...list]);
+        setRequests(prev => {
+          const newRequests = res
+            .filter(u => u._id !== userId && !prev.some(r => r.senderId === u._id))
+            .map(u => ({ senderId: u._id }));
+          return [...newRequests, ...prev];
+        });
       }
     } catch (err) {
       console.error("fetchRequests error:", err);
@@ -31,8 +34,9 @@ const DemandesPair = () => {
     } finally {
       setLoading(false);
     }
-  }, [token, requests, userId]);
+  }, [token, userId]);
 
+  // -------------------- Socket & Effets --------------------
   useEffect(() => {
     if (!userId) return;
     connectUser(userId, "Anonyme");
@@ -67,12 +71,14 @@ const DemandesPair = () => {
     };
   }, [fetchRequests, userId, navigate]);
 
+  // -------------------- Réponse aux demandes --------------------
   const handleResponse = async (senderId, accept) => {
     try {
       setRequests(prev => prev.filter(r => r.senderId !== senderId));
 
       const res = await respondToRequest(token, { senderId, accept });
 
+      // Notification socket optionnelle
       socket.emit("respondPair", {
         responderId: userId,
         senderId,
@@ -92,6 +98,7 @@ const DemandesPair = () => {
     }
   };
 
+  // -------------------- UI --------------------
   return (
     <div className="min-h-screen bg-gradient-to-b from-blue-50 to-white flex flex-col pt-6 px-4">
       <ToastContainer position="top-right" autoClose={3000} />
