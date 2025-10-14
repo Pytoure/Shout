@@ -1,16 +1,24 @@
 const Shout = require("../models/Shout");
 const { getIo } = require("../socket");
+const path = require("path");
+const fs = require("fs");
 
 // -------------------- CRÉATION D’UN SHOUT --------------------
 const createShout = async (req, res) => {
   try {
-    const { content, emotion, category } = req.body;
+    const { content = "", emotion, category } = req.body;
 
-    console.log("REQ FILE:", req.file); // 🔍 Debug : vérifier si Multer a bien récupéré le fichier
+    console.log("📩 REQ BODY:", req.body);
+    console.log("🎧 REQ FILE:", req.file);
 
-    // Vérifie qu'il y a au moins du texte ou un fichier audio
-    if ((!content || content.trim() === "") && !req.file) {
-      return res.status(400).json({ message: "Le contenu texte ou audio est requis" });
+    // 🧠 Vérifie s'il y a un contenu texte non vide ou un fichier audio
+    const hasText = content && content.trim() !== "";
+    const hasAudio = req.file && req.file.buffer; // Multer memoryStorage
+
+    if (!hasText && !hasAudio) {
+      return res.status(400).json({
+        message: "Le contenu texte ou audio est requis",
+      });
     }
 
     if (!req.user || !req.user.id) {
@@ -18,40 +26,57 @@ const createShout = async (req, res) => {
     }
 
     let audioPath = null;
-    if (req.file) {
-      // Chemin accessible depuis le frontend
-      audioPath = `/uploads/audio/${req.file.filename}`;
+
+    // 🪶 Sauvegarde du fichier audio si présent
+    if (req.file && req.file.buffer) {
+      // Crée le dossier /uploads/audio s’il n’existe pas
+      const uploadDir = path.join(__dirname, "../uploads/audio");
+      if (!fs.existsSync(uploadDir)) {
+        fs.mkdirSync(uploadDir, { recursive: true });
+      }
+
+      // Génère un nom unique pour le fichier audio
+      const fileExt = path.extname(req.file.originalname) || ".mp3";
+      const fileName = `${Date.now()}-${Math.round(Math.random() * 1e9)}${fileExt}`;
+      const fullPath = path.join(uploadDir, fileName);
+
+      // Sauvegarde du fichier depuis le buffer mémoire
+      fs.writeFileSync(fullPath, req.file.buffer);
+      audioPath = `/uploads/audio/${fileName}`;
+      console.log("✅ Audio sauvegardé :", audioPath);
     }
 
+    // 🧱 Création du shout
     const newShout = await Shout.create({
-      content: content?.trim() || "",
-      emotion: emotion || null,
-      category: category || null,
+      content: hasText ? content.trim() : "",
+      emotion: emotion || "amour",
+      category: category || "confession",
       audio: audioPath,
       user: req.user.id,
     });
 
+    // 🧑‍🤝‍🧑 Récupération complète de l’utilisateur
     const populatedShout = await Shout.findById(newShout._id).populate(
       "user",
       "username avatar"
     );
 
-    // Émission Socket.IO pour mise à jour temps réel
+    // 🚀 Émission Socket.IO
     const io = getIo();
     io.emit("newShout", populatedShout);
 
-    res.status(201).json(populatedShout);
+    return res.status(201).json(populatedShout);
   } catch (error) {
-    console.error("Erreur lors de la création du shout:", error);
+    console.error("❌ Erreur lors de la création du shout:", error);
 
-    // Gestion Multer pour fichiers trop volumineux
+    // Gestion fichier trop volumineux
     if (error.code === "LIMIT_FILE_SIZE") {
       return res.status(413).json({
-        message: "Le fichier audio dépasse la taille maximale autorisée (50 Mo)",
+        message: "Le fichier audio dépasse la taille maximale autorisée (200 Mo)",
       });
     }
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Erreur serveur lors de la création du shout",
       error: error.message,
     });
@@ -78,7 +103,8 @@ const getShouts = async (req, res) => {
 const getUserShouts = async (req, res) => {
   try {
     const userId = req.params.id;
-    if (!userId) return res.status(400).json({ message: "ID utilisateur manquant" });
+    if (!userId)
+      return res.status(400).json({ message: "ID utilisateur manquant" });
 
     const shouts = await Shout.find({ user: userId })
       .populate("user", "username avatar")
@@ -127,7 +153,6 @@ const reactToShout = async (req, res) => {
       "username avatar"
     );
 
-    // Émission Socket.IO pour mise à jour temps réel
     const io = getIo();
     io.emit("updateReaction", { shoutId, reactions: updatedShout.reactions });
 

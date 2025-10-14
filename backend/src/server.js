@@ -33,23 +33,33 @@ app.use(express.urlencoded({ extended: true }));
 app.use(morgan("dev"));
 
 // -------------------- CORS --------------------
+// ⚠️ Ajout d’un middleware complet pour accepter les preflight requests
 const allowedOrigins = [
   process.env.FRONTEND_URL || "https://shout-frontend-3xlt.onrender.com",
   "http://localhost:3000",
 ];
 
-app.use(
-  cors({
-    origin: function (origin, callback) {
-      if (!origin) return callback(null, true); // postman ou navigateur direct
-      if (allowedOrigins.includes(origin)) return callback(null, true);
-      return callback(new Error("Le CORS n'accepte pas cet origin."), false);
-    },
-    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-    credentials: false,
-  })
-);
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (allowedOrigins.includes(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+  }
+  res.setHeader(
+    "Access-Control-Allow-Methods",
+    "GET, POST, PUT, DELETE, OPTIONS"
+  );
+  res.setHeader(
+    "Access-Control-Allow-Headers",
+    "Content-Type, Authorization"
+  );
+  res.setHeader("Access-Control-Allow-Credentials", "true");
+
+  if (req.method === "OPTIONS") {
+    // Répond immédiatement aux requêtes preflight
+    return res.sendStatus(200);
+  }
+  next();
+});
 
 // -------------------- DOSSIER AUDIO PUBLIC --------------------
 app.use("/uploads/audio", express.static(path.join(__dirname, "uploads/audio")));
