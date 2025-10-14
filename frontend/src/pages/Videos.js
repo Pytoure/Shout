@@ -268,7 +268,7 @@ const Videos = () => {
                   {post.user?._id && (
                     <button onClick={e => { e.stopPropagation(); toggleFollow(post.user._id); }}
                             className="w-12 h-12 flex justify-center items-center rounded-full bg-blue-500 text-white text-xl mb-2">
-                      {isFollowing ? "➖" : "➕"}
+                      {isFollowing ? "✓ Follow" : "+ Follow"}
                     </button>
                   )}
                   {reactionsList.map(r => (
