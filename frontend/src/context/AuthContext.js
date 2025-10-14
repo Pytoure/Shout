@@ -47,13 +47,14 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider value={{ user, token, login, logout, loading }}>
-      {/* Affiche l'overlay seulement si loading */}
+      {children}
+
+      {/* Overlay loader transparent */}
       {loading && (
-        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-40 z-50">
+        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-40 z-50 pointer-events-none">
           <div className="w-12 h-12 border-4 border-white border-t-transparent rounded-full animate-spin"></div>
         </div>
       )}
-      {children}
     </AuthContext.Provider>
   );
 };
