@@ -86,7 +86,7 @@ export const createShout = async (token, data) => {
     const res = await axiosInstance.post("/shouts", data, {
       headers: {
         Authorization: `Bearer ${token}`,
-        // ⚠ Axios gère automatiquement Content-Type pour FormData
+        "Content-Type": "multipart/form-data", // ⚠ obligatoire ici
       },
     });
     return res.data;
