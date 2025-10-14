@@ -10,21 +10,21 @@ import socket from "../services/socket";
 
 /* 🎨 Couleurs des émotions */
 const emotionColors = {
-  amour: "bg-pink-100 border-pink-300",
-  coeur_brise: "bg-red-100 border-red-300",
-  joie: "bg-yellow-100 border-yellow-300",
-  tristesse: "bg-blue-100 border-blue-300",
-  depression: "bg-indigo-100 border-indigo-300",
-  colere: "bg-orange-100 border-orange-300",
-  jalousie: "bg-fuchsia-100 border-fuchsia-300",
-  stress: "bg-purple-100 border-purple-300",
-  nostalgie: "bg-teal-100 border-teal-300",
-  solitude: "bg-gray-100 border-gray-300",
-  surprise: "bg-purple-100 border-purple-300",
-  humour: "bg-yellow-100 border-yellow-300",
-  peur: "bg-indigo-100 border-indigo-300",
-  degout: "bg-green-100 border-green-300",
-  autre: "bg-gray-100 border-gray-300",
+  amour: "bg-pink-300 border-pink-400",
+  coeur_brise: "bg-red-300 border-red-400",
+  joie: "bg-yellow-300 border-yellow-400",
+  tristesse: "bg-blue-300 border-blue-400",
+  depression: "bg-indigo-300 border-indigo-400",
+  colere: "bg-orange-300 border-orange-400",
+  jalousie: "bg-fuchsia-300 border-fuchsia-400",
+  stress: "bg-purple-300 border-purple-400",
+  nostalgie: "bg-teal-300 border-teal-400",
+  solitude: "bg-gray-300 border-gray-400",
+  surprise: "bg-purple-300 border-purple-400",
+  humour: "bg-yellow-300 border-yellow-400",
+  peur: "bg-indigo-300 border-indigo-400",
+  degout: "bg-green-300 border-green-400",
+  autre: "bg-gray-300 border-gray-400",
 };
 
 /* 🏷 Labels des émotions */
@@ -207,16 +207,13 @@ const Landing = () => {
   const pulseStyle = `
     @keyframes pulse-pop {
       0% { transform: scale(1); }
-      30% { transform: scale(1.03); }
-      50% { transform: scale(1.06); }
-      70% { transform: scale(1.03); }
+      30% { transform: scale(1.3); }
+      50% { transform: scale(1.45); }
+      70% { transform: scale(1.3); }
       100% { transform: scale(1); }
     }
     .pulse-pop {
       animation: pulse-pop 0.35s cubic-bezier(0.68, -0.55, 0.27, 1.55);
-    }
-    .long-shout {
-      animation: pulse-pop 1.5s infinite alternate;
     }
   `;
 
@@ -251,23 +248,19 @@ const Landing = () => {
       </div>
 
       {/* Liste des shouts */}
-      <main className="flex-1 px-2 sm:px-4 max-w-md mx-auto h-screen overflow-y-scroll snap-y snap-mandatory pt-[160px] pb-[120px]">
+          <main className="flex-1 px-2 sm:px-4 max-w-md mx-auto h-screen overflow-y-scroll snap-y snap-mandatory pt-[160px] pb-[120px]">
         {loading && <p className="text-center text-gray-400 py-6">Chargement des shouts...</p>}
         {error && <p className="text-center text-red-500 py-6">{error}</p>}
         {!loading && filteredShouts.length === 0 && !error && <p className="text-center text-gray-400 py-6">Aucun shout pour le moment.</p>}
 
         {filteredShouts.map((shout) => {
           const currentReaction = userReaction(shout);
-          const isLong = (shout.content?.length || 0) > 200;
           return (
             <div
               key={shout._id}
-              className={`relative rounded-2xl border shadow-md flex flex-col justify-between p-4 snap-start ${emotionColors[shout.emotion] || "bg-white border-gray-200"} ${isLong ? "long-shout" : ""}`}
+              className={`relative rounded-2xl border shadow-md flex flex-col justify-between p-4 snap-start ${emotionColors[shout.emotion] || "bg-white border-gray-200"}`}
               style={{ minHeight: window.innerWidth < 768 ? "calc(100vh - 180px)" : "50vh" }}
             >
-              {/* Indicateur émotion */}
-              <div className={`absolute top-2 left-2 w-3 h-3 rounded-full ${emotionColors[shout.emotion]?.split(" ")[0] || "bg-gray-300"}`}></div>
-
               {/* Contenu texte / audio */}
               <div className="flex-1 overflow-y-auto mb-12">
                 <div className="flex items-center gap-3 mb-2">
