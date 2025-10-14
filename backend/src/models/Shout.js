@@ -9,12 +9,6 @@ const shoutSchema = new mongoose.Schema(
       default: "", // Peut être vide si le shout contient seulement de l’audio
     },
 
-    // 🖼️ Média visuel (image, vidéo, etc.) — optionnel
-    media: {
-      type: String,
-      default: null,
-    },
-
     // 🎙️ Fichier audio associé (stocké localement ou sur le cloud)
     audio: {
       type: String,
@@ -58,12 +52,11 @@ const shoutSchema = new mongoose.Schema(
       required: true,
     },
 
-    // 💬 Réactions au shout (plusieurs types d’émotions)
+    // 💬 Réactions au shout (plusieurs types d’émotions dynamiques)
     reactions: {
-      empathie: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
-      compassion: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
-      soutien: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
-      like: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+      type: Map,
+      of: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+      default: {},
     },
   },
   {

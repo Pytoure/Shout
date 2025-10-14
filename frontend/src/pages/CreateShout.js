@@ -7,10 +7,6 @@ import BottomNav from "../components/BottomNav";
 
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import Bold from "@tiptap/extension-bold";
-import Italic from "@tiptap/extension-italic";
-import Underline from "@tiptap/extension-underline";
-import Strike from "@tiptap/extension-strike";
 import TextAlign from "@tiptap/extension-text-align";
 import { FontSize, TextStyle } from "@tiptap/extension-text-style";
 
@@ -86,10 +82,6 @@ const CreateShout = () => {
   const editor = useEditor({
     extensions: [
       StarterKit,
-      Bold,
-      Italic,
-      Underline,
-      Strike,
       TextAlign.configure({ types: ["heading", "paragraph"] }),
       TextStyle,
       FontSize.configure({ types: ["textStyle"], sizes: fontSizes }),
@@ -166,7 +158,9 @@ const CreateShout = () => {
 
     if (!editor) return setError("Éditeur non disponible");
 
+    const contentHTML = editor.getHTML().replace(/<p><br><\/p>/g, "").trim(); // Nettoyage du vide
     const contentText = editor.getText().trim();
+
     if (!contentText && !audioBlob) {
       setError("Veuillez écrire ou enregistrer quelque chose avant de publier !");
       return;
@@ -174,7 +168,7 @@ const CreateShout = () => {
 
     try {
       const formData = new FormData();
-      formData.append("content", contentText ? editor.getHTML() : "");
+      formData.append("content", contentHTML || ""); // Texte vide si aucun vrai contenu
       formData.append("emotion", emotion);
       formData.append("category", category);
       if (audioBlob) formData.append("audio", audioBlob);
@@ -225,7 +219,6 @@ const CreateShout = () => {
           <div className="flex gap-1 mb-2 sticky top-0 bg-white p-1 z-10 rounded-md shadow-sm flex-wrap overflow-x-auto">
             <button onClick={() => editor?.chain().focus().toggleBold().run()} className={styleButtonClass(editor?.isActive("bold"))}><b>B</b></button>
             <button onClick={() => editor?.chain().focus().toggleItalic().run()} className={styleButtonClass(editor?.isActive("italic"))}><em>I</em></button>
-            <button onClick={() => editor?.chain().focus().toggleUnderline().run()} className={styleButtonClass(editor?.isActive("underline"))}><u>U</u></button>
             <button onClick={() => editor?.chain().focus().toggleStrike().run()} className={styleButtonClass(editor?.isActive("strike"))}>S</button>
             <button onClick={() => editor?.chain().focus().setTextAlign("left").run()} className={styleButtonClass(editor?.isActive({ textAlign: "left" }))}>←</button>
             <button onClick={() => editor?.chain().focus().setTextAlign("center").run()} className={styleButtonClass(editor?.isActive({ textAlign: "center" }))}>C</button>

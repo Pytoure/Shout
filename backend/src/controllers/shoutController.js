@@ -3,6 +3,8 @@ const { getIo } = require("../socket");
 const path = require("path");
 const fs = require("fs");
 
+const MAX_AUDIO_SIZE_MB = 50;
+
 // -------------------- CRÉATION D’UN SHOUT --------------------
 const createShout = async (req, res) => {
   try {
@@ -11,44 +13,43 @@ const createShout = async (req, res) => {
     console.log("📩 REQ BODY:", req.body);
     console.log("🎧 REQ FILE:", req.file);
 
-    // 🧠 Vérifie s'il y a un contenu texte non vide ou un fichier audio
-    const hasText = content && content.trim() !== "";
-    const hasAudio = req.file; // <-- correction ici
-
-    if (!hasText && !hasAudio) {
-      return res.status(400).json({
-        message: "Le contenu texte ou audio est requis",
-      });
-    }
-
     if (!req.user || !req.user.id) {
       return res.status(401).json({ message: "Utilisateur non authentifié" });
     }
 
-    let audioPath = null;
+    const hasText = content && content.replace(/<p><br><\/p>/g, "").trim() !== "";
+    const hasAudio = req.file;
 
-    // 🪶 Sauvegarde du fichier audio si présent
-    if (req.file) {
-      audioPath = `/uploads/audio/${req.file.filename}`; // diskStorage déjà configuré dans routes
+    if (!hasText && !hasAudio) {
+      return res.status(400).json({ message: "Le contenu texte ou audio est requis" });
+    }
+
+    let audioPath = null;
+    if (hasAudio) {
+      // Vérification taille fichier
+      const fileSizeMB = req.file.size / 1024 / 1024;
+      if (fileSizeMB > MAX_AUDIO_SIZE_MB) {
+        return res.status(413).json({
+          message: `Le fichier audio dépasse la taille maximale autorisée (${MAX_AUDIO_SIZE_MB} Mo)`,
+        });
+      }
+      audioPath = `/uploads/audio/${req.file.filename}`;
       console.log("✅ Audio sauvegardé :", audioPath);
     }
 
-    // 🧱 Création du shout
     const newShout = await Shout.create({
-      content: hasText ? content.trim() : "",
+      content: hasText ? content.replace(/<p><br><\/p>/g, "").trim() : "",
       emotion: emotion || "amour",
       category: category || "confession",
       audio: audioPath,
       user: req.user.id,
     });
 
-    // 🧑‍🤝‍🧑 Récupération complète de l’utilisateur
     const populatedShout = await Shout.findById(newShout._id).populate(
       "user",
       "username avatar"
     );
 
-    // 🚀 Émission Socket.IO
     const io = getIo();
     io.emit("newShout", populatedShout);
 
@@ -56,10 +57,9 @@ const createShout = async (req, res) => {
   } catch (error) {
     console.error("❌ Erreur lors de la création du shout:", error);
 
-    // Gestion fichier trop volumineux
     if (error.code === "LIMIT_FILE_SIZE") {
       return res.status(413).json({
-        message: "Le fichier audio dépasse la taille maximale autorisée (50 Mo)",
+        message: `Le fichier audio dépasse la taille maximale autorisée (${MAX_AUDIO_SIZE_MB} Mo)`,
       });
     }
 
@@ -90,8 +90,7 @@ const getShouts = async (req, res) => {
 const getUserShouts = async (req, res) => {
   try {
     const userId = req.params.id;
-    if (!userId)
-      return res.status(400).json({ message: "ID utilisateur manquant" });
+    if (!userId) return res.status(400).json({ message: "ID utilisateur manquant" });
 
     const shouts = await Shout.find({ user: userId })
       .populate("user", "username avatar")
@@ -113,10 +112,8 @@ const reactToShout = async (req, res) => {
     const shoutId = req.params.id;
     const { reactionType } = req.body;
 
-    if (!reactionType)
-      return res.status(400).json({ message: "Type de réaction manquant" });
-    if (!req.user || !req.user.id)
-      return res.status(401).json({ message: "Utilisateur non authentifié" });
+    if (!reactionType) return res.status(400).json({ message: "Type de réaction manquant" });
+    if (!req.user || !req.user.id) return res.status(401).json({ message: "Utilisateur non authentifié" });
 
     const shout = await Shout.findById(shoutId);
     if (!shout) return res.status(404).json({ message: "Shout non trouvé" });
@@ -135,10 +132,7 @@ const reactToShout = async (req, res) => {
 
     await shout.save();
 
-    const updatedShout = await Shout.findById(shoutId).populate(
-      "user",
-      "username avatar"
-    );
+    const updatedShout = await Shout.findById(shoutId).populate("user", "username avatar");
 
     const io = getIo();
     io.emit("updateReaction", { shoutId, reactions: updatedShout.reactions });
