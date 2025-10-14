@@ -2,6 +2,7 @@
 const Shout = require("../models/Shout");
 const { getIo } = require("../socket");
 const cloudinary = require("cloudinary").v2;
+const streamifier = require("streamifier");
 
 // -------------------- CONFIG CLOUDINARY --------------------
 cloudinary.config({
@@ -11,57 +12,34 @@ cloudinary.config({
 });
 
 // -------------------- CRÉATION D’UN SHOUT --------------------
-const createShout = async (req, res) => {
+const createShout = async (data) => {
   try {
-    const { content = "", emotion = "amour", category = "confession" } = req.body;
+    const {
+      content = "",
+      emotion = "amour",
+      category = "confession",
+      audio = null,
+      media = null,
+      user,
+    } = data;
 
-    if (!req.user || !req.user.id) {
-      return res.status(401).json({ message: "Utilisateur non authentifié" });
+    if (!user) {
+      throw new Error("Utilisateur non fourni");
     }
 
     const hasText = content.replace(/<p><br><\/p>/g, "").trim() !== "";
-    const hasFile = req.file;
-
-    if (!hasText && !hasFile) {
-      return res.status(400).json({
-        message: "Le contenu texte, audio, image ou vidéo est requis",
-      });
+    if (!hasText && !audio && !media) {
+      throw new Error("Le contenu texte, audio, image ou vidéo est requis");
     }
 
-    let mediaUrl = null;
-    let audioUrl = null;
-
-    if (hasFile) {
-      mediaUrl = await new Promise((resolve, reject) => {
-        const stream = cloudinary.uploader.upload_stream(
-          {
-            resource_type:
-              req.file.mimetype.startsWith("audio/") ||
-              req.file.mimetype.startsWith("video/")
-                ? "video"
-                : "image",
-            folder: "shouts_media",
-          },
-          (error, result) => {
-            if (error) reject(error);
-            else resolve(result.secure_url);
-          }
-        );
-        require("streamifier")
-          .createReadStream(req.file.buffer)
-          .pipe(stream);
-      });
-
-      if (req.file.mimetype.startsWith("audio/")) audioUrl = mediaUrl;
-    }
-
+    // Création du shout
     const newShout = await Shout.create({
       content: hasText ? content.replace(/<p><br><\/p>/g, "").trim() : "",
       emotion,
       category,
-      audio: audioUrl,
-      media: !req.file?.mimetype.startsWith("audio/") ? mediaUrl : null,
-      user: req.user.id,
+      audio,
+      media,
+      user,
     });
 
     const populatedShout = await Shout.findById(newShout._id).populate(
@@ -69,15 +47,13 @@ const createShout = async (req, res) => {
       "username avatar"
     );
 
+    // Émission via socket
     getIo().emit("newShout", populatedShout);
 
-    return res.status(201).json(populatedShout);
+    return populatedShout;
   } catch (error) {
-    console.error("❌ Erreur lors de la création du shout:", error);
-    return res.status(500).json({
-      message: "Erreur serveur lors de la création du shout",
-      error: error.message,
-    });
+    console.error("❌ Erreur createShout:", error);
+    throw error;
   }
 };
 

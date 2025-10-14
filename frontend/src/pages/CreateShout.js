@@ -170,7 +170,7 @@ const CreateShout = () => {
       formData.append("content", contentHTML || "");
       formData.append("emotion", emotion);
       formData.append("category", category);
-      if (audioBlob) formData.append("audio", audioBlob);
+      if (audioBlob) formData.append("file", audioBlob); // ✅ nom de champ "file" compatible backend
 
       await createShout(token, formData);
 
