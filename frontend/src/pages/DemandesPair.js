@@ -20,7 +20,6 @@ const DemandesPair = () => {
     try {
       const res = await getPendingRequests(token);
       if (Array.isArray(res)) {
-        // Ne garder que les demandes encore actives et pas déjà dans la liste
         const list = res
           .filter(u => u._id !== userId && !requests.some(r => r.senderId === u._id))
           .map(u => ({ senderId: u._id }));
@@ -39,7 +38,7 @@ const DemandesPair = () => {
     connectUser(userId, "Anonyme");
 
     const handleNewPairRequest = ({ senderId }) => {
-      if (senderId === userId) return; // Ne pas ajouter sa propre demande
+      if (senderId === userId) return; // ne pas ajouter sa propre demande
       setRequests(prev => {
         if (prev.some(r => r.senderId === senderId)) return prev;
         return [{ senderId }, ...prev];
@@ -47,12 +46,10 @@ const DemandesPair = () => {
       toast.info("Nouvelle demande de pair !");
     };
 
-    const handlePairConfirmed = (payload) => {
-      if (payload && payload.pair) {
-        setRequests(prev =>
-          prev.filter(r => r.senderId !== payload.pair.id)
-        );
-        navigate("/ChatConfie", { state: { pair: payload.pair } });
+    const handlePairConfirmed = ({ pair }) => {
+      if (pair) {
+        setRequests(prev => prev.filter(r => r.senderId !== pair.id));
+        navigate("/ChatConfie", { state: { pair } });
       }
     };
 
@@ -73,6 +70,7 @@ const DemandesPair = () => {
   const handleResponse = async (senderId, accept) => {
     try {
       setRequests(prev => prev.filter(r => r.senderId !== senderId));
+
       const res = await respondToRequest(token, { senderId, accept });
 
       socket.emit("respondPair", {
@@ -84,7 +82,7 @@ const DemandesPair = () => {
 
       if (accept) {
         toast.success("Demande acceptée !");
-        navigate("/ChatConfie", { state: { pair: res.pair || { id: senderId, name: "Anonyme" } } });
+        navigate("/ChatConfie", { state: { pair: res.pair } });
       } else {
         toast.info("Demande refusée.");
       }
