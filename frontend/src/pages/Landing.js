@@ -87,6 +87,7 @@ const Landing = () => {
   const [followingUsers, setFollowingUsers] = useState({});
   const [currentTime, setCurrentTime] = useState({});
   const [durations, setDurations] = useState({});
+  const [expandedShouts, setExpandedShouts] = useState({});
 
   const token = localStorage.getItem("token");
   const userId = localStorage.getItem("userId");
@@ -248,13 +249,14 @@ const Landing = () => {
       </div>
 
       {/* Liste des shouts */}
-          <main className="flex-1 px-2 sm:px-4 max-w-md mx-auto h-screen overflow-y-scroll snap-y snap-mandatory pt-[160px] pb-[120px]">
+      <main className="flex-1 px-2 sm:px-4 max-w-md mx-auto h-screen overflow-y-scroll snap-y snap-mandatory pt-[160px] pb-[120px]">
         {loading && <p className="text-center text-gray-400 py-6">Chargement des shouts...</p>}
         {error && <p className="text-center text-red-500 py-6">{error}</p>}
         {!loading && filteredShouts.length === 0 && !error && <p className="text-center text-gray-400 py-6">Aucun shout pour le moment.</p>}
 
         {filteredShouts.map((shout) => {
           const currentReaction = userReaction(shout);
+          const isExpanded = expandedShouts[shout._id] || false;
           return (
             <div
               key={shout._id}
@@ -275,6 +277,9 @@ const Landing = () => {
 
                 {shout.audio ? (
                   <div className="mt-2 p-2 border rounded-lg bg-white shadow flex flex-col gap-2 w-full">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs">🎵 Audio</span>
+                    </div>
                     <audio
                       ref={(el) => (audioRefs.current[shout._id] = el)}
                       src={shout.audio}
@@ -297,7 +302,14 @@ const Landing = () => {
                     />
                   </div>
                 ) : (
-                  <div className="text-gray-800 font-medium text-base sm:text-lg" dangerouslySetInnerHTML={{ __html: shout.content }} />
+                  <div className="text-gray-800 font-medium text-base sm:text-lg">
+                    <div className={`${isExpanded ? "" : "line-clamp-5"} overflow-hidden`} dangerouslySetInnerHTML={{ __html: shout.content }} />
+                    {shout.content?.length > 300 && (
+                      <button onClick={() => setExpandedShouts(prev => ({ ...prev, [shout._id]: !isExpanded }))} className="text-blue-600 text-sm mt-1">
+                        {isExpanded ? "Voir moins" : "Voir plus"}
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -320,8 +332,8 @@ const Landing = () => {
                   {emotionLabels[shout.emotion] || "Autre ✨"}
                 </div>
                 {shout.user?._id && (
-                  <button onClick={() => toggleFollow(shout.user._id)} className="w-10 h-10 flex justify-center items-center rounded-full bg-blue-500 text-white text-sm">
-                    {followingUsers[shout.user._id] ? "➖" : "➕"}
+                  <button onClick={() => toggleFollow(shout.user._id)} className="w-12 h-6 flex justify-center items-center rounded-full bg-blue-500 text-white text-xs">
+                    {followingUsers[shout.user._id] ? "Tu suis" : "Suivre"}
                   </button>
                 )}
               </div>
@@ -329,7 +341,6 @@ const Landing = () => {
           );
         })}
       </main>
-
     </Layout>
   );
 };
