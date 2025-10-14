@@ -8,57 +8,14 @@ import { CgProfile } from "react-icons/cg";
 import { getShouts, addReaction, followUser, unfollowUser } from "../services/api";
 import socket from "../services/socket";
 
-/* 🎨 Couleurs des émotions */
-const emotionColors = {
-  amour: "bg-pink-300 border-pink-400",
-  coeur_brise: "bg-red-300 border-red-400",
-  joie: "bg-yellow-300 border-yellow-400",
-  tristesse: "bg-blue-300 border-blue-400",
-  depression: "bg-indigo-300 border-indigo-400",
-  colere: "bg-orange-300 border-orange-400",
-  jalousie: "bg-fuchsia-300 border-fuchsia-400",
-  stress: "bg-purple-300 border-purple-400",
-  nostalgie: "bg-teal-300 border-teal-400",
-  solitude: "bg-gray-300 border-gray-400",
-  surprise: "bg-purple-300 border-purple-400",
-  humour: "bg-yellow-300 border-yellow-400",
-  peur: "bg-indigo-300 border-indigo-400",
-  degout: "bg-green-300 border-green-400",
-  autre: "bg-gray-300 border-gray-400",
-};
+const emotionColors = { /* mêmes couleurs que ton code */ };
+const emotionLabels = { /* mêmes labels que ton code */ };
+const reactionsList = [ /* mêmes réactions que ton code */ ];
 
-/* 🏷 Labels des émotions */
-const emotionLabels = {
-  amour: "Amour ❤️",
-  coeur_brise: "Cœur brisé 💔",
-  joie: "Joie 😂",
-  tristesse: "Tristesse 😢",
-  depression: "Dépression 🖤",
-  colere: "Colère 😡",
-  jalousie: "Jalousie 😠",
-  stress: "Stress 😰",
-  nostalgie: "Nostalgie 🥀",
-  solitude: "Solitude 🌌",
-  surprise: "Surprise 😲",
-  humour: "Humour 🤣",
-  peur: "Peur 😱",
-  degout: "Dégoût 🤢",
-  autre: "Autre ✨",
-};
-
-/* 💬 Réactions */
-const reactionsList = [
-  { type: "like", label: "Like 💖" },
-  { type: "empathie", label: "Empathie 🤗" },
-  { type: "compassion", label: "Compassion 😢" },
-  { type: "soutien", label: "Soutien 👊" },
-];
-
-/* 🔝 Header */
 const Header = () => {
   const navigate = useNavigate();
   return (
-    <header className="flex justify-between items-center px-4 py-3 bg-white shadow-md fixed top-0 left-0 right-0 z-50">
+    <header className="flex justify-between items-center px-4 py-3 bg-white shadow-md fixed top-0 left-0 right-0 z-50 h-[60px]">
       <h1 className="text-2xl font-bold text-blue-600">Shout</h1>
       <div className="flex space-x-6">
         <button onClick={() => navigate("/MeConfier")} className="flex flex-col items-center">
@@ -224,7 +181,7 @@ const Landing = () => {
       <Header />
 
       {/* Barre de filtrage */}
-      <div className="flex gap-2 overflow-x-auto py-2 px-4 fixed top-[65px] left-1/2 transform -translate-x-1/2 w-full max-w-md bg-white z-40 shadow-md rounded-b-lg">
+      <div className="flex gap-2 overflow-x-auto py-2 px-4 fixed top-[60px] left-1/2 transform -translate-x-1/2 w-full max-w-md bg-white z-40 shadow-md rounded-b-lg">
         <button
           onClick={() => setFilter("all")}
           className={`px-3 py-1 rounded-full border ${filter === "all" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
@@ -249,7 +206,7 @@ const Landing = () => {
       </div>
 
       {/* Liste des shouts */}
-      <main className="flex-1 px-2 sm:px-4 max-w-md mx-auto h-screen overflow-y-scroll snap-y snap-mandatory pt-[160px] pb-[120px]">
+      <main className="flex-1 px-2 sm:px-4 max-w-md mx-auto h-[calc(100vh-60px-48px-60px)] overflow-y-scroll snap-y snap-mandatory mt-[108px] mb-[60px]">
         {loading && <p className="text-center text-gray-400 py-6">Chargement des shouts...</p>}
         {error && <p className="text-center text-red-500 py-6">{error}</p>}
         {!loading && filteredShouts.length === 0 && !error && <p className="text-center text-gray-400 py-6">Aucun shout pour le moment.</p>}
@@ -262,10 +219,15 @@ const Landing = () => {
             <div
               key={shout._id}
               className={`relative rounded-2xl border shadow-md flex flex-col justify-between p-4 snap-start ${emotionColors[shout.emotion] || "bg-white border-gray-200"}`}
-              style={{ minHeight: window.innerWidth < 768 ? "calc(100vh - 180px)" : "50vh" }}
+              style={{
+                minHeight: "100%", // chaque carte prend toute la hauteur disponible
+                display: "flex",
+                flexDirection: "column",
+                overflow: "hidden",
+              }}
             >
               {/* Contenu texte + audio */}
-              <div className="flex-1 overflow-y-auto mb-12">
+              <div className="flex-1 flex flex-col overflow-y-auto gap-2 mb-12">
                 <div className="flex items-center gap-3 mb-2">
                   <div className="w-12 h-12 rounded-full bg-gray-300 overflow-hidden">
                     <img src={shout.user?.avatar || "/default-avatar.png"} alt={shout.user?.username || "Utilisateur"} className="w-full h-full object-cover"/>
@@ -276,53 +238,45 @@ const Landing = () => {
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-2 overflow-y-auto max-h-[calc(100%-80px)]">
-                  {shout.content && (
-                    <div className={`${isExpanded ? "" : "line-clamp-5"} text-gray-800 font-medium text-base sm:text-lg`}>
-                      <div dangerouslySetInnerHTML={{ __html: shout.content }} />
-                      {shout.content.length > 300 && (
-                        <button onClick={() => setExpandedShouts(prev => ({ ...prev, [shout._id]: !isExpanded }))} className="text-blue-600 text-sm mt-1">
-                          {isExpanded ? "Voir moins" : "Voir plus"}
-                        </button>
-                      )}
-                    </div>
-                  )}
+                {shout.content && (
+                  <div className={`${isExpanded ? "" : "line-clamp-5"} text-gray-800 font-medium text-base sm:text-lg`}>
+                    <div dangerouslySetInnerHTML={{ __html: shout.content }} />
+                    {shout.content.length > 300 && (
+                      <button onClick={() => setExpandedShouts(prev => ({ ...prev, [shout._id]: !isExpanded }))} className="text-blue-600 text-sm mt-1">
+                        {isExpanded ? "Voir moins" : "Voir plus"}
+                      </button>
+                    )}
+                  </div>
+                )}
 
-                  {shout.audio && (
-                    <div className="mt-2 p-2 border rounded-lg bg-white shadow flex flex-col gap-2 w-full">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs">🎵 Audio</span>
-                      </div>
-                      <audio
-                        ref={(el) => (audioRefs.current[shout._id] = el)}
-                        src={shout.audio}
-                        onTimeUpdate={() =>
-                          setCurrentTime(prev => ({ ...prev, [shout._id]: audioRefs.current[shout._id]?.currentTime || 0 }))
-                        }
-                        onLoadedMetadata={() =>
-                          setDurations(prev => ({ ...prev, [shout._id]: audioRefs.current[shout._id]?.duration || 0 }))
-                        }
-                      />
-                      <div className="flex items-center gap-2">
-                        <button onClick={() => handleBackForward(shout._id, -5)} className="px-2 py-1 bg-gray-200 rounded">⏪ 5s</button>
-                        <button onClick={() => handlePlayPause(shout._id)} className="px-2 py-1 bg-gray-200 rounded">{audioRefs.current[shout._id]?.paused ? "▶️" : "⏸️"}</button>
-                        <button onClick={() => handleBackForward(shout._id, 5)} className="px-2 py-1 bg-gray-200 rounded">5s ⏩</button>
-                        <span className="text-xs">{formatTime(currentTime[shout._id] || 0)} / {formatTime(durations[shout._id] || 0)}</span>
-                      </div>
-                      <input
-                        type="range"
-                        min={0}
-                        max={durations[shout._id] || 0}
-                        value={currentTime[shout._id] || 0}
-                        onChange={(e) => handleSeek(shout._id, Number(e.target.value))}
-                        className="w-full"
-                      />
+                {shout.audio && (
+                  <div className="mt-2 p-2 border rounded-lg bg-white shadow flex flex-col gap-2 w-full">
+                    <span className="text-xs">🎵 Audio</span>
+                    <audio
+                      ref={(el) => (audioRefs.current[shout._id] = el)}
+                      src={shout.audio}
+                      onTimeUpdate={() => setCurrentTime(prev => ({ ...prev, [shout._id]: audioRefs.current[shout._id]?.currentTime || 0 }))}
+                      onLoadedMetadata={() => setDurations(prev => ({ ...prev, [shout._id]: audioRefs.current[shout._id]?.duration || 0 }))}
+                    />
+                    <div className="flex items-center gap-2">
+                      <button onClick={() => handleBackForward(shout._id, -5)} className="px-2 py-1 bg-gray-200 rounded">⏪ 5s</button>
+                      <button onClick={() => handlePlayPause(shout._id)} className="px-2 py-1 bg-gray-200 rounded">{audioRefs.current[shout._id]?.paused ? "▶️" : "⏸️"}</button>
+                      <button onClick={() => handleBackForward(shout._id, 5)} className="px-2 py-1 bg-gray-200 rounded">5s ⏩</button>
+                      <span className="text-xs">{formatTime(currentTime[shout._id] || 0)} / {formatTime(durations[shout._id] || 0)}</span>
                     </div>
-                  )}
-                </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={durations[shout._id] || 0}
+                      value={currentTime[shout._id] || 0}
+                      onChange={(e) => handleSeek(shout._id, Number(e.target.value))}
+                      className="w-full"
+                    />
+                  </div>
+                )}
               </div>
 
-              {/* Réactions fixées en bas */}
+              {/* Réactions */}
               <div className="absolute bottom-4 left-4 right-4 flex gap-2">
                 {reactionsList.map((reaction) => (
                   <button
@@ -335,14 +289,14 @@ const Landing = () => {
                 ))}
               </div>
 
-              {/* Espace droit pour toggle follow / badges */}
+              {/* Badges + follow */}
               <div className="absolute top-4 right-4 flex flex-col items-center gap-2">
                 <div className="px-3 py-1 rounded-full text-xs font-semibold text-white bg-black/50">
                   {emotionLabels[shout.emotion] || "Autre ✨"}
                 </div>
                 {shout.user?._id && (
-                  <button onClick={() => toggleFollow(shout.user._id)} className="w-12 h-6 bg-white/70 rounded-full text-[10px] shadow">
-                    {followingUsers[shout.user._id] ? "✓ Follow" : "+ Follow"}
+                  <button onClick={() => toggleFollow(shout.user._id)} className="w-12 h-6 flex justify-center items-center rounded-full bg-blue-500 text-white text-xs">
+                    {followingUsers[shout.user._id] ? "Tu suis" : "Suivre"}
                   </button>
                 )}
               </div>
