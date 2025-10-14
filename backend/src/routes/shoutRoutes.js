@@ -16,13 +16,6 @@ const storage = multer.memoryStorage();
 const MAX_FILE_SIZE_MB = 200;
 
 const allowedTypes = [
-  "image/jpeg",
-  "image/png",
-  "image/gif",
-  "video/mp4",
-  "video/quicktime",
-  "video/mov",
-  "video/avi",
   "audio/mpeg",
   "audio/mp3",
   "audio/wav",
@@ -38,11 +31,7 @@ const upload = multer({
   storage,
   limits: { fileSize: MAX_FILE_SIZE_MB * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
-    if (
-      allowedTypes.includes(file.mimetype) ||
-      file.mimetype.startsWith("audio/") ||
-      file.mimetype.startsWith("video/")
-    ) {
+    if (allowedTypes.includes(file.mimetype) || file.mimetype.startsWith("audio/")) {
       cb(null, true);
     } else {
       cb(new Error(`Type de fichier non supporté: ${file.mimetype}`), false);
@@ -52,9 +41,9 @@ const upload = multer({
 
 // -------------------- ROUTES --------------------
 
-// 🔹 Créer un shout (texte + média)
+// 🔹 Créer un shout (texte + audio)
 router.post("/", protect, (req, res, next) => {
-  upload.single("file")(req, res, async (err) => {
+  upload.single("audio")(req, res, async (err) => {
     if (err) {
       console.error("❌ Erreur Multer:", err);
       if (err.code === "LIMIT_FILE_SIZE") {
@@ -66,16 +55,13 @@ router.post("/", protect, (req, res, next) => {
     try {
       const { content, emotion, category } = req.body;
       const userId = req.user.id;
+      let audioUrl = null;
 
-      let mediaUrl = null;
-
-      // Si fichier uploadé, envoie vers Cloudinary
+      // Si audio uploadé, envoie vers Cloudinary
       if (req.file) {
-        const resourceType = req.file.mimetype.startsWith("audio/") || req.file.mimetype.startsWith("video/") ? "video" : "image";
-
-        mediaUrl = await new Promise((resolve, reject) => {
+        audioUrl = await new Promise((resolve, reject) => {
           const uploadStream = cloudinary.uploader.upload_stream(
-            { resource_type: resourceType, folder: "shouts_media" },
+            { resource_type: "video", folder: "shouts_audio" },
             (error, result) => {
               if (error) {
                 console.error("❌ Cloudinary error:", error);
@@ -89,13 +75,12 @@ router.post("/", protect, (req, res, next) => {
         });
       }
 
-      // Appel du controller createShout en passant le lien media
+      // Appel du controller createShout
       const newShout = await createShout({
         content: content || "",
         emotion: emotion || "autre",
         category: category || "general",
-        audio: req.file && req.file.mimetype.startsWith("audio/") ? mediaUrl : null,
-        media: req.file && !req.file.mimetype.startsWith("audio/") ? mediaUrl : null,
+        audio: audioUrl,
         user: userId,
       });
 

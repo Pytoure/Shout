@@ -52,11 +52,12 @@ const shoutSchema = new mongoose.Schema(
       required: true,
     },
 
-    // 💬 Réactions au shout (plusieurs types d’émotions dynamiques)
+    // 💬 Réactions au shout (4 types principaux : empathie, compassion, soutien, like)
     reactions: {
-      type: Map,
-      of: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
-      default: {},
+      empathie: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+      compassion: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+      soutien: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+      like: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     },
   },
   {

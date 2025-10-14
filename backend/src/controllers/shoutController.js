@@ -1,15 +1,6 @@
 // -------------------- IMPORTS --------------------
 const Shout = require("../models/Shout");
 const { getIo } = require("../socket");
-const cloudinary = require("cloudinary").v2;
-const streamifier = require("streamifier");
-
-// -------------------- CONFIG CLOUDINARY --------------------
-cloudinary.config({
-  cloud_name: process.env.CLOUD_NAME,
-  api_key: process.env.CLOUD_API_KEY,
-  api_secret: process.env.CLOUD_API_SECRET,
-});
 
 // -------------------- CRÉATION D’UN SHOUT --------------------
 const createShout = async (data) => {
@@ -19,17 +10,14 @@ const createShout = async (data) => {
       emotion = "amour",
       category = "confession",
       audio = null,
-      media = null,
       user,
     } = data;
 
-    if (!user) {
-      throw new Error("Utilisateur non fourni");
-    }
+    if (!user) throw new Error("Utilisateur non fourni");
 
     const hasText = content.replace(/<p><br><\/p>/g, "").trim() !== "";
-    if (!hasText && !audio && !media) {
-      throw new Error("Le contenu texte, audio, image ou vidéo est requis");
+    if (!hasText && !audio) {
+      throw new Error("Le contenu texte ou audio est requis");
     }
 
     // Création du shout
@@ -38,7 +26,6 @@ const createShout = async (data) => {
       emotion,
       category,
       audio,
-      media,
       user,
     });
 
