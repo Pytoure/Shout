@@ -3,8 +3,6 @@ const Shout = require("../models/Shout");
 const { getIo } = require("../socket");
 const cloudinary = require("cloudinary").v2;
 
-const MAX_FILE_SIZE_MB = 200;
-
 // -------------------- CONFIG CLOUDINARY --------------------
 cloudinary.config({
   cloud_name: process.env.CLOUD_NAME,
@@ -17,9 +15,6 @@ const createShout = async (req, res) => {
   try {
     const { content = "", emotion = "amour", category = "confession" } = req.body;
 
-    console.log("📩 REQ BODY:", req.body);
-    console.log("🎧 REQ FILE:", req.file);
-
     if (!req.user || !req.user.id) {
       return res.status(401).json({ message: "Utilisateur non authentifié" });
     }
@@ -29,49 +24,43 @@ const createShout = async (req, res) => {
 
     if (!hasText && !hasFile) {
       return res.status(400).json({
-        message: "Le contenu texte ou audio est requis",
+        message: "Le contenu texte, audio, image ou vidéo est requis",
       });
     }
 
     let mediaUrl = null;
+    let audioUrl = null;
 
     if (hasFile) {
-      const fileSizeMB = req.file.size / 1024 / 1024;
-      if (fileSizeMB > MAX_FILE_SIZE_MB) {
-        return res.status(413).json({
-          message: `Le fichier dépasse la taille maximale autorisée (${MAX_FILE_SIZE_MB} Mo)`,
-        });
-      }
-
-      // Upload vers Cloudinary
       mediaUrl = await new Promise((resolve, reject) => {
-        const uploadStream = cloudinary.uploader.upload_stream(
-          { resource_type: "auto", folder: "shouts_media" },
+        const stream = cloudinary.uploader.upload_stream(
+          {
+            resource_type:
+              req.file.mimetype.startsWith("audio/") ||
+              req.file.mimetype.startsWith("video/")
+                ? "video"
+                : "image",
+            folder: "shouts_media",
+          },
           (error, result) => {
-            if (error) {
-              console.error("❌ Erreur Cloudinary:", error);
-              reject(new Error("Échec de l'upload Cloudinary"));
-            } else {
-              resolve(result.secure_url);
-            }
+            if (error) reject(error);
+            else resolve(result.secure_url);
           }
         );
-
-        // Assure que multer utilise memoryStorage pour avoir req.file.buffer
-        if (req.file && req.file.buffer) {
-          uploadStream.end(req.file.buffer);
-        } else {
-          reject(new Error("Fichier manquant ou buffer vide"));
-        }
+        require("streamifier")
+          .createReadStream(req.file.buffer)
+          .pipe(stream);
       });
+
+      if (req.file.mimetype.startsWith("audio/")) audioUrl = mediaUrl;
     }
 
-    // Création du shout
     const newShout = await Shout.create({
       content: hasText ? content.replace(/<p><br><\/p>/g, "").trim() : "",
       emotion,
       category,
-      audio: mediaUrl,
+      audio: audioUrl,
+      media: !req.file?.mimetype.startsWith("audio/") ? mediaUrl : null,
       user: req.user.id,
     });
 
@@ -80,13 +69,11 @@ const createShout = async (req, res) => {
       "username avatar"
     );
 
-    // Émission via socket
-    const io = getIo();
-    io.emit("newShout", populatedShout);
+    getIo().emit("newShout", populatedShout);
 
     return res.status(201).json(populatedShout);
   } catch (error) {
-    console.error("❌ Erreur lors de la création du shout:", error.message);
+    console.error("❌ Erreur lors de la création du shout:", error);
     return res.status(500).json({
       message: "Erreur serveur lors de la création du shout",
       error: error.message,
@@ -102,11 +89,8 @@ const getShouts = async (req, res) => {
       .sort({ createdAt: -1 });
     res.json(shouts);
   } catch (error) {
-    console.error("Erreur lors de la récupération des shouts:", error);
-    res.status(500).json({
-      message: "Erreur serveur lors de la récupération des shouts",
-      error: error.message,
-    });
+    console.error("❌ Erreur récupération shouts:", error);
+    res.status(500).json({ message: "Erreur serveur", error: error.message });
   }
 };
 
@@ -123,11 +107,8 @@ const getUserShouts = async (req, res) => {
 
     res.json(shouts);
   } catch (error) {
-    console.error("Erreur lors de la récupération des shouts utilisateur:", error);
-    res.status(500).json({
-      message: "Erreur serveur lors de la récupération des shouts utilisateur",
-      error: error.message,
-    });
+    console.error("❌ Erreur récupération shouts utilisateur:", error);
+    res.status(500).json({ message: "Erreur serveur", error: error.message });
   }
 };
 
@@ -165,16 +146,15 @@ const reactToShout = async (req, res) => {
       "username avatar"
     );
 
-    const io = getIo();
-    io.emit("updateReaction", { shoutId, reactions: updatedShout.reactions });
+    getIo().emit("updateReaction", {
+      shoutId,
+      reactions: updatedShout.reactions,
+    });
 
     res.json(updatedShout);
   } catch (error) {
-    console.error("Erreur lors de la réaction au shout:", error);
-    res.status(500).json({
-      message: "Erreur serveur lors de la réaction au shout",
-      error: error.message,
-    });
+    console.error("❌ Erreur réaction shout:", error);
+    res.status(500).json({ message: "Erreur serveur", error: error.message });
   }
 };
 
