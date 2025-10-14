@@ -16,20 +16,14 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(() => localStorage.getItem("token") || null);
   const [loading, setLoading] = useState(true);
 
-  // 🔁 Vérifie le token et recharge le profil au démarrage
   useEffect(() => {
     const initAuth = async () => {
       if (token) {
         try {
           const data = await getProfile(token);
-          console.log("[DEBUG] getProfile response :", data); // <-- LOG ajouté
-          if (data) {
-            setUser(data);
-          } else {
-            console.warn("⚠️ Token expiré ou profil introuvable");
-          }
+          if (data) setUser(data);
         } catch (err) {
-          console.warn("⚠️ Impossible de récupérer le profil :", err.message);
+          console.warn("Impossible de récupérer le profil :", err.message);
         }
       }
       setLoading(false);
@@ -51,23 +45,14 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem("token");
   };
 
-  if (loading)
-  return (
-    <div className="flex flex-col items-center justify-center h-screen bg-gradient-to-b from-indigo-900 to-purple-800">
-      <div className="flex space-x-2">
-        <div className="w-4 h-4 bg-white rounded-full animate-bounce" style={{ animationDelay: "0s" }}></div>
-        <div className="w-4 h-4 bg-white rounded-full animate-bounce" style={{ animationDelay: "0.2s" }}></div>
-        <div className="w-4 h-4 bg-white rounded-full animate-bounce" style={{ animationDelay: "0.4s" }}></div>
-      </div>
-      <p className="text-white mt-6 text-xl font-semibold animate-pulse">
-        Chargement de ton espace...
-      </p>
-    </div>
-  );
-
-
   return (
     <AuthContext.Provider value={{ user, token, login, logout, loading }}>
+      {/* Affiche l'overlay seulement si loading */}
+      {loading && (
+        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-40 z-50">
+          <div className="w-12 h-12 border-4 border-white border-t-transparent rounded-full animate-spin"></div>
+        </div>
+      )}
       {children}
     </AuthContext.Provider>
   );
