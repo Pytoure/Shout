@@ -1,3 +1,4 @@
+// -------------------- IMPORTS --------------------
 const Shout = require("../models/Shout");
 const { getIo } = require("../socket");
 const cloudinary = require("cloudinary").v2;
@@ -33,7 +34,6 @@ const createShout = async (req, res) => {
 
     let mediaUrl = null;
 
-    // --- Upload sur Cloudinary si un fichier existe ---
     if (hasFile) {
       const fileSizeMB = req.file.size / 1024 / 1024;
       if (fileSizeMB > MAX_FILE_SIZE_MB) {
@@ -71,7 +71,7 @@ const createShout = async (req, res) => {
       content: hasText ? content.replace(/<p><br><\/p>/g, "").trim() : "",
       emotion: emotion || "amour",
       category: category || "confession",
-      audio: mediaUrl, // peut être null si texte seul
+      audio: mediaUrl,
       user: req.user.id,
     });
 
@@ -88,4 +88,91 @@ const createShout = async (req, res) => {
       error: error.message,
     });
   }
+};
+
+// -------------------- RÉCUPÉRER TOUS LES SHOUTS --------------------
+const getShouts = async (req, res) => {
+  try {
+    const shouts = await Shout.find()
+      .populate("user", "username avatar")
+      .sort({ createdAt: -1 });
+    res.json(shouts);
+  } catch (error) {
+    console.error("Erreur lors de la récupération des shouts:", error);
+    res.status(500).json({
+      message: "Erreur serveur lors de la récupération des shouts",
+      error: error.message,
+    });
+  }
+};
+
+// -------------------- RÉCUPÉRER LES SHOUTS D’UN UTILISATEUR --------------------
+const getUserShouts = async (req, res) => {
+  try {
+    const userId = req.params.id;
+    if (!userId) return res.status(400).json({ message: "ID utilisateur manquant" });
+
+    const shouts = await Shout.find({ user: userId })
+      .populate("user", "username avatar")
+      .sort({ createdAt: -1 });
+
+    res.json(shouts);
+  } catch (error) {
+    console.error("Erreur lors de la récupération des shouts utilisateur:", error);
+    res.status(500).json({
+      message: "Erreur serveur lors de la récupération des shouts utilisateur",
+      error: error.message,
+    });
+  }
+};
+
+// -------------------- AJOUT OU MODIFICATION D’UNE RÉACTION --------------------
+const reactToShout = async (req, res) => {
+  try {
+    const shoutId = req.params.id;
+    const { reactionType } = req.body;
+
+    if (!reactionType)
+      return res.status(400).json({ message: "Type de réaction manquant" });
+    if (!req.user || !req.user.id)
+      return res.status(401).json({ message: "Utilisateur non authentifié" });
+
+    const shout = await Shout.findById(shoutId);
+    if (!shout) return res.status(404).json({ message: "Shout non trouvé" });
+
+    if (!shout.reactions) shout.reactions = {};
+
+    // Supprime la réaction précédente de cet utilisateur
+    Object.keys(shout.reactions).forEach((key) => {
+      shout.reactions[key] = shout.reactions[key].filter(
+        (id) => id.toString() !== req.user.id.toString()
+      );
+    });
+
+    if (!shout.reactions[reactionType]) shout.reactions[reactionType] = [];
+    shout.reactions[reactionType].push(req.user.id.toString());
+
+    await shout.save();
+
+    const updatedShout = await Shout.findById(shoutId).populate("user", "username avatar");
+
+    const io = getIo();
+    io.emit("updateReaction", { shoutId, reactions: updatedShout.reactions });
+
+    res.json(updatedShout);
+  } catch (error) {
+    console.error("Erreur lors de la réaction au shout:", error);
+    res.status(500).json({
+      message: "Erreur serveur lors de la réaction au shout",
+      error: error.message,
+    });
+  }
+};
+
+// -------------------- EXPORT --------------------
+module.exports = {
+  createShout,
+  getShouts,
+  getUserShouts,
+  reactToShout,
 };
