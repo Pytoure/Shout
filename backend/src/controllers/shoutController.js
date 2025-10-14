@@ -15,7 +15,8 @@ cloudinary.config({
 // -------------------- CRÉATION D’UN SHOUT --------------------
 const createShout = async (req, res) => {
   try {
-    const { content = "", emotion, category } = req.body;
+    const { content = "", emotion = "amour", category = "confession" } = req.body;
+
     console.log("📩 REQ BODY:", req.body);
     console.log("🎧 REQ FILE:", req.file);
 
@@ -23,12 +24,12 @@ const createShout = async (req, res) => {
       return res.status(401).json({ message: "Utilisateur non authentifié" });
     }
 
-    const hasText = content && content.replace(/<p><br><\/p>/g, "").trim() !== "";
+    const hasText = content.replace(/<p><br><\/p>/g, "").trim() !== "";
     const hasFile = req.file;
 
     if (!hasText && !hasFile) {
       return res.status(400).json({
-        message: "Le contenu texte, image, vidéo ou audio est requis",
+        message: "Le contenu texte ou audio est requis",
       });
     }
 
@@ -42,35 +43,34 @@ const createShout = async (req, res) => {
         });
       }
 
-      console.log("🚀 Début upload vers Cloudinary...");
-
+      // Upload vers Cloudinary
       mediaUrl = await new Promise((resolve, reject) => {
-        const stream = cloudinary.uploader.upload_stream(
+        const uploadStream = cloudinary.uploader.upload_stream(
           { resource_type: "auto", folder: "shouts_media" },
           (error, result) => {
             if (error) {
               console.error("❌ Erreur Cloudinary:", error);
               reject(new Error("Échec de l'upload Cloudinary"));
             } else {
-              console.log("✅ Upload Cloudinary réussi :", result.secure_url);
               resolve(result.secure_url);
             }
           }
         );
 
+        // Assure que multer utilise memoryStorage pour avoir req.file.buffer
         if (req.file && req.file.buffer) {
-          stream.end(req.file.buffer);
+          uploadStream.end(req.file.buffer);
         } else {
-          reject(new Error("Fichier manquant dans la requête"));
+          reject(new Error("Fichier manquant ou buffer vide"));
         }
       });
     }
 
-    // --- Création du shout ---
+    // Création du shout
     const newShout = await Shout.create({
       content: hasText ? content.replace(/<p><br><\/p>/g, "").trim() : "",
-      emotion: emotion || "amour",
-      category: category || "confession",
+      emotion,
+      category,
       audio: mediaUrl,
       user: req.user.id,
     });
@@ -80,6 +80,7 @@ const createShout = async (req, res) => {
       "username avatar"
     );
 
+    // Émission via socket
     const io = getIo();
     io.emit("newShout", populatedShout);
 
@@ -122,10 +123,7 @@ const getUserShouts = async (req, res) => {
 
     res.json(shouts);
   } catch (error) {
-    console.error(
-      "Erreur lors de la récupération des shouts utilisateur:",
-      error
-    );
+    console.error("Erreur lors de la récupération des shouts utilisateur:", error);
     res.status(500).json({
       message: "Erreur serveur lors de la récupération des shouts utilisateur",
       error: error.message,
