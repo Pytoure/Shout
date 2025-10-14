@@ -257,13 +257,14 @@ const Landing = () => {
         {filteredShouts.map((shout) => {
           const currentReaction = userReaction(shout);
           const isExpanded = expandedShouts[shout._id] || false;
+
           return (
             <div
               key={shout._id}
               className={`relative rounded-2xl border shadow-md flex flex-col justify-between p-4 snap-start ${emotionColors[shout.emotion] || "bg-white border-gray-200"}`}
               style={{ minHeight: window.innerWidth < 768 ? "calc(100vh - 180px)" : "50vh" }}
             >
-              {/* Contenu texte / audio */}
+              {/* Contenu texte + audio */}
               <div className="flex-1 overflow-y-auto mb-12">
                 <div className="flex items-center gap-3 mb-2">
                   <div className="w-12 h-12 rounded-full bg-gray-300 overflow-hidden">
@@ -275,42 +276,50 @@ const Landing = () => {
                   </div>
                 </div>
 
-                {shout.audio ? (
-                  <div className="mt-2 p-2 border rounded-lg bg-white shadow flex flex-col gap-2 w-full">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs">🎵 Audio</span>
+                <div className="flex flex-col gap-2 overflow-y-auto max-h-[calc(100%-80px)]">
+                  {shout.content && (
+                    <div className={`${isExpanded ? "" : "line-clamp-5"} text-gray-800 font-medium text-base sm:text-lg`}>
+                      <div dangerouslySetInnerHTML={{ __html: shout.content }} />
+                      {shout.content.length > 300 && (
+                        <button onClick={() => setExpandedShouts(prev => ({ ...prev, [shout._id]: !isExpanded }))} className="text-blue-600 text-sm mt-1">
+                          {isExpanded ? "Voir moins" : "Voir plus"}
+                        </button>
+                      )}
                     </div>
-                    <audio
-                      ref={(el) => (audioRefs.current[shout._id] = el)}
-                      src={shout.audio}
-                      onTimeUpdate={() => setCurrentTime(prev => ({ ...prev, [shout._id]: audioRefs.current[shout._id]?.currentTime || 0 }))}
-                      onLoadedMetadata={() => setDurations(prev => ({ ...prev, [shout._id]: audioRefs.current[shout._id]?.duration || 0 }))}
-                    />
-                    <div className="flex items-center gap-2">
-                      <button onClick={() => handleBackForward(shout._id, -5)} className="px-2 py-1 bg-gray-200 rounded">⏪ 5s</button>
-                      <button onClick={() => handlePlayPause(shout._id)} className="px-2 py-1 bg-gray-200 rounded">{audioRefs.current[shout._id]?.paused ? "▶️" : "⏸️"}</button>
-                      <button onClick={() => handleBackForward(shout._id, 5)} className="px-2 py-1 bg-gray-200 rounded">5s ⏩</button>
-                      <span className="text-xs">{formatTime(currentTime[shout._id] || 0)} / {formatTime(durations[shout._id] || 0)}</span>
+                  )}
+
+                  {shout.audio && (
+                    <div className="mt-2 p-2 border rounded-lg bg-white shadow flex flex-col gap-2 w-full">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs">🎵 Audio</span>
+                      </div>
+                      <audio
+                        ref={(el) => (audioRefs.current[shout._id] = el)}
+                        src={shout.audio}
+                        onTimeUpdate={() =>
+                          setCurrentTime(prev => ({ ...prev, [shout._id]: audioRefs.current[shout._id]?.currentTime || 0 }))
+                        }
+                        onLoadedMetadata={() =>
+                          setDurations(prev => ({ ...prev, [shout._id]: audioRefs.current[shout._id]?.duration || 0 }))
+                        }
+                      />
+                      <div className="flex items-center gap-2">
+                        <button onClick={() => handleBackForward(shout._id, -5)} className="px-2 py-1 bg-gray-200 rounded">⏪ 5s</button>
+                        <button onClick={() => handlePlayPause(shout._id)} className="px-2 py-1 bg-gray-200 rounded">{audioRefs.current[shout._id]?.paused ? "▶️" : "⏸️"}</button>
+                        <button onClick={() => handleBackForward(shout._id, 5)} className="px-2 py-1 bg-gray-200 rounded">5s ⏩</button>
+                        <span className="text-xs">{formatTime(currentTime[shout._id] || 0)} / {formatTime(durations[shout._id] || 0)}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={durations[shout._id] || 0}
+                        value={currentTime[shout._id] || 0}
+                        onChange={(e) => handleSeek(shout._id, Number(e.target.value))}
+                        className="w-full"
+                      />
                     </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={durations[shout._id] || 0}
-                      value={currentTime[shout._id] || 0}
-                      onChange={(e) => handleSeek(shout._id, Number(e.target.value))}
-                      className="w-full"
-                    />
-                  </div>
-                ) : (
-                  <div className="text-gray-800 font-medium text-base sm:text-lg">
-                    <div className={`${isExpanded ? "" : "line-clamp-5"} overflow-hidden`} dangerouslySetInnerHTML={{ __html: shout.content }} />
-                    {shout.content?.length > 300 && (
-                      <button onClick={() => setExpandedShouts(prev => ({ ...prev, [shout._id]: !isExpanded }))} className="text-blue-600 text-sm mt-1">
-                        {isExpanded ? "Voir moins" : "Voir plus"}
-                      </button>
-                    )}
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
 
               {/* Réactions fixées en bas */}
@@ -332,8 +341,8 @@ const Landing = () => {
                   {emotionLabels[shout.emotion] || "Autre ✨"}
                 </div>
                 {shout.user?._id && (
-                  <button onClick={() => toggleFollow(shout.user._id)} className="w-12 h-6 flex justify-center items-center rounded-full bg-blue-500 text-white text-xs">
-                    {followingUsers[shout.user._id] ? "Tu suis" : "Suivre"}
+                  <button onClick={() => toggleFollow(shout.user._id)} className="w-12 h-6 bg-white/70 rounded-full text-[10px] shadow">
+                    {followingUsers[shout.user._id] ? "✓ Follow" : "+ Follow"}
                   </button>
                 )}
               </div>
