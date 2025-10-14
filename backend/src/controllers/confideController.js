@@ -21,9 +21,10 @@ exports.connectToPair = async (req, res) => {
 
     const genderFilter = preferredGender !== "any" ? { gender: preferredGender } : {};
 
+    // Cherche un pair disponible
     const pair = await User.findOne({
       _id: { $ne: userId },
-      pendingRequest: null,
+      pendingRequest: null, // assure qu'il n'a pas déjà une demande
       isOnline: true,
       ...genderFilter,
     });
@@ -32,12 +33,13 @@ exports.connectToPair = async (req, res) => {
       return res.status(200).json({ success: false, message: "Aucun pair disponible pour le moment." });
     }
 
+    // Marque la demande comme active
     pair.pendingRequest = userId;
     pair.pendingRequestAccepted = false;
     pair.pendingRequestRefused = false;
     await pair.save();
 
-    // Socket.IO notification
+    // Notification uniquement au pair, pas au demandeur
     const pairSocket = onlineUsers.get(pair._id.toString());
     if (pairSocket) {
       io.to(pairSocket).emit("newPairRequest", {
@@ -82,13 +84,13 @@ exports.respondToRequest = async (req, res) => {
       return res.status(404).json({ success: false, message: "L’expéditeur n’existe plus." });
     }
 
-    // Mise à jour du statut de la demande
+    // Mise à jour du statut et suppression de la demande active
     currentUser.pendingRequestAccepted = accept;
     currentUser.pendingRequestRefused = !accept;
-    currentUser.pendingRequest = null; // suppression de la demande active
+    currentUser.pendingRequest = null;
     await currentUser.save();
 
-    // Notification au sender
+    // Notification au sender uniquement
     const senderSocket = onlineUsers.get(senderId.toString());
     if (senderSocket) io.to(senderSocket).emit("pairRequestResponded", { accepted: !!accept });
 
@@ -187,7 +189,7 @@ exports.getMessages = async (req, res) => {
 // -------------------- Demandes en attente --------------------
 exports.getPendingRequests = async (req, res) => {
   try {
-    // On ne récupère que les users dont la demande est toujours active
+    // Récupère uniquement les demandes toujours actives
     const pendingUsers = await User.find({
       pendingRequest: req.user.id,
       pendingRequestAccepted: false,

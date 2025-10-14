@@ -19,27 +19,29 @@ const DemandesPair = () => {
     if (!token) return;
     try {
       const res = await getPendingRequests(token);
-      const list = Array.isArray(res)
-        ? res
-            .map((u) => ({ senderId: u._id || u.id }))
-            .filter((u) => !requests.some((r) => r.senderId === u.senderId))
-        : [];
-      if (list.length > 0) setRequests((prev) => [...prev, ...list]);
+      if (Array.isArray(res)) {
+        // Ne garder que les demandes encore actives et pas déjà dans la liste
+        const list = res
+          .filter(u => u._id !== userId && !requests.some(r => r.senderId === u._id))
+          .map(u => ({ senderId: u._id }));
+        if (list.length > 0) setRequests(prev => [...prev, ...list]);
+      }
     } catch (err) {
       console.error("fetchRequests error:", err);
       setStatus("Erreur de connexion au serveur.");
     } finally {
       setLoading(false);
     }
-  }, [token, requests]);
+  }, [token, requests, userId]);
 
   useEffect(() => {
     if (!userId) return;
     connectUser(userId, "Anonyme");
 
     const handleNewPairRequest = ({ senderId }) => {
-      setRequests((prev) => {
-        if (prev.some((r) => r.senderId === senderId)) return prev;
+      if (senderId === userId) return; // Ne pas ajouter sa propre demande
+      setRequests(prev => {
+        if (prev.some(r => r.senderId === senderId)) return prev;
         return [{ senderId }, ...prev];
       });
       toast.info("Nouvelle demande de pair !");
@@ -47,8 +49,8 @@ const DemandesPair = () => {
 
     const handlePairConfirmed = (payload) => {
       if (payload && payload.pair) {
-        setRequests((prev) =>
-          prev.filter((r) => r.senderId !== payload.pair.id)
+        setRequests(prev =>
+          prev.filter(r => r.senderId !== payload.pair.id)
         );
         navigate("/ChatConfie", { state: { pair: payload.pair } });
       }
@@ -70,9 +72,7 @@ const DemandesPair = () => {
 
   const handleResponse = async (senderId, accept) => {
     try {
-      // Suppression immédiate
-      setRequests((prev) => prev.filter((r) => r.senderId !== senderId));
-
+      setRequests(prev => prev.filter(r => r.senderId !== senderId));
       const res = await respondToRequest(token, { senderId, accept });
 
       socket.emit("respondPair", {
@@ -114,7 +114,7 @@ const DemandesPair = () => {
         <p>Aucune demande en attente.</p>
       ) : (
         <ul className="space-y-4">
-          {requests.map((req) => (
+          {requests.map(req => (
             <li
               key={req.senderId}
               className="bg-white p-4 rounded-2xl shadow-md flex justify-between items-center"
