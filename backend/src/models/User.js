@@ -6,7 +6,7 @@ const userSchema = mongoose.Schema(
     username: { type: String, required: true },
     emailOrPhone: { type: String, required: true, unique: true },
     password: { type: String, required: true },
-    gender: { type: String },
+    gender: { type: String, enum: ["male", "female", "other"], default: "other" },
     birthDate: { type: Date },
     avatar: { type: String, default: "/default-avatar.png" },
 
@@ -16,18 +16,22 @@ const userSchema = mongoose.Schema(
       ref: "User",
       default: null,
     },
-    pendingRequestAccepted: { type: Boolean, default: false },
-    pendingRequestRefused: { type: Boolean, default: false },
+    isAnonymous: { type: Boolean, default: false }, // <-- ajouté pour cohérence avec ton controller
     isOnline: { type: Boolean, default: false },
 
-    // -------------------- FOLLOW --------------------
-    followers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }], // utilisateurs qui suivent ce user
-    following: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }], // utilisateurs que ce user suit
+    // -------------------- FOLLOW SYSTEM --------------------
+    followers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    following: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+
+    // -------------------- NOTIFICATIONS --------------------
+    fcmToken: { type: String, default: null }, // utile si tu veux activer les notifications Firebase
   },
   { timestamps: true }
 );
 
-// Hash du mot de passe avant sauvegarde
+//
+// 🔐 Hash du mot de passe avant sauvegarde
+//
 userSchema.pre("save", async function (next) {
   if (!this.isModified("password")) return next();
   try {
@@ -39,32 +43,39 @@ userSchema.pre("save", async function (next) {
   }
 });
 
-// Vérification du mot de passe
+//
+// 🔑 Vérification du mot de passe
+//
 userSchema.methods.matchPassword = async function (enteredPassword) {
   return bcrypt.compare(enteredPassword, this.password);
 };
 
-// Méthodes utilitaires pour follow/unfollow
+//
+// ➕ Follow
+//
 userSchema.methods.follow = async function (targetUser) {
   if (!this.following.includes(targetUser._id)) {
     this.following.push(targetUser._id);
     targetUser.followers.push(this._id);
     await this.save();
     await targetUser.save();
-    return true; // suivi réussi
+    return true;
   }
-  return false; // déjà suivi
+  return false;
 };
 
+//
+// ➖ Unfollow
+//
 userSchema.methods.unfollow = async function (targetUser) {
   if (this.following.includes(targetUser._id)) {
     this.following.pull(targetUser._id);
     targetUser.followers.pull(this._id);
     await this.save();
     await targetUser.save();
-    return true; // unfollow réussi
+    return true;
   }
-  return false; // pas suivi avant
+  return false;
 };
 
 module.exports = mongoose.model("User", userSchema);

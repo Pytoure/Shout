@@ -5,16 +5,16 @@ import { getPendingRequests, respondToRequest } from "../services/api";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import socket, { connectUser, disconnectUser } from "../services/socket";
+import { CgProfile } from "react-icons/cg";
 
 const DemandesPair = () => {
   const navigate = useNavigate();
-  const [requests, setRequests] = useState([]); 
+  const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState("");
 
   const token = localStorage.getItem("token");
   const userId = localStorage.getItem("userId");
-  const username = JSON.parse(localStorage.getItem("user") || "{}")?.username || "Anonyme";
 
   const fetchRequests = useCallback(async () => {
     if (!token) return;
@@ -23,8 +23,6 @@ const DemandesPair = () => {
       const list = Array.isArray(res)
         ? res.map((u) => ({
             senderId: u._id || u.id,
-            senderName: u.username || "Anonyme",
-            senderAvatar: u.avatar || `https://i.pravatar.cc/40?u=${u._id || u.id}`,
           }))
         : [];
       setRequests(list);
@@ -37,15 +35,11 @@ const DemandesPair = () => {
   }, [token]);
 
   useEffect(() => {
-    if (userId) connectUser(userId, username);
+    if (userId) connectUser(userId, "Anonyme");
 
     // Socket listener pour nouvelles demandes entrantes
-    socket.on("newPairRequest", ({ senderId, senderName, senderAvatar }) => {
-      const newReq = {
-        senderId,
-        senderName: senderName || "Anonyme",
-        senderAvatar: senderAvatar || `https://i.pravatar.cc/40?u=${senderId}`,
-      };
+    socket.on("newPairRequest", ({ senderId }) => {
+      const newReq = { senderId };
       setRequests((prev) => {
         if (prev.some((r) => r.senderId === newReq.senderId)) return prev;
         return [newReq, ...prev];
@@ -69,7 +63,7 @@ const DemandesPair = () => {
       socket.off("pairConfirmed");
       disconnectUser(userId);
     };
-  }, [fetchRequests, userId, username, navigate]);
+  }, [fetchRequests, userId, navigate]);
 
   const handleResponse = async (senderId, accept) => {
     try {
@@ -78,7 +72,7 @@ const DemandesPair = () => {
         responderId: userId,
         senderId,
         accept,
-        responderName: username,
+        responderName: "Anonyme",
       });
 
       setRequests((prev) => prev.filter((r) => r.senderId !== senderId));
@@ -115,14 +109,20 @@ const DemandesPair = () => {
           {requests.map((req) => (
             <li key={req.senderId} className="bg-white p-4 rounded-2xl shadow-md flex justify-between items-center">
               <div className="flex items-center gap-3">
-                <img src={req.senderAvatar} alt={req.senderName} className="w-10 h-10 rounded-full object-cover" />
-                <span>{req.senderName}</span>
+                <CgProfile className="w-10 h-10 text-gray-400" />
+                <span>Anonyme</span>
               </div>
               <div className="flex gap-2">
-                <button onClick={() => handleResponse(req.senderId, true)} className="px-3 py-1 bg-green-500 text-white rounded-xl">
+                <button
+                  onClick={() => handleResponse(req.senderId, true)}
+                  className="px-3 py-1 bg-green-500 text-white rounded-xl"
+                >
                   Accepter
                 </button>
-                <button onClick={() => handleResponse(req.senderId, false)} className="px-3 py-1 bg-red-500 text-white rounded-xl">
+                <button
+                  onClick={() => handleResponse(req.senderId, false)}
+                  className="px-3 py-1 bg-red-500 text-white rounded-xl"
+                >
                   Refuser
                 </button>
               </div>

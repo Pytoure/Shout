@@ -28,20 +28,34 @@ const confideMessageSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    roomId: {
+      type: String,
+      required: false, // utile pour distinguer les sessions temporaires (Socket)
+    },
   },
   {
-    timestamps: true, // createdAt et updatedAt automatiques
+    timestamps: true,
   }
 );
 
-// TTL index pour supprimer automatiquement les messages après 24 heures
+// 🕒 TTL index — suppression automatique après 24h
 confideMessageSchema.index({ createdAt: 1 }, { expireAfterSeconds: 86400 });
 
-// Middleware pour peupler automatiquement sender et receiver
+// 🔁 Population automatique des utilisateurs liés
 confideMessageSchema.pre(/^find/, function (next) {
   this.populate("senderId", "username avatar")
       .populate("receiverId", "username avatar");
   next();
 });
+
+// ✅ Statique pratique pour récupérer l’historique entre deux utilisateurs
+confideMessageSchema.statics.getConversation = async function (userA, userB) {
+  return this.find({
+    $or: [
+      { senderId: userA, receiverId: userB },
+      { senderId: userB, receiverId: userA },
+    ],
+  }).sort({ createdAt: 1 });
+};
 
 module.exports = mongoose.model("ConfideMessage", confideMessageSchema);
