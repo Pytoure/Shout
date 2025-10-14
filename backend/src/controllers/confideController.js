@@ -35,17 +35,17 @@ exports.connectToPair = async (req, res) => {
     pair.pendingRequest = userId;
     await pair.save();
 
-    // 🔔 Notification FCM
-   // if (pair.fcmToken) {
-      //const message = {
-     //   token: pair.fcmToken,
-      //  notification: {
-      //    title: "Nouvelle demande de confidences",
-      //    body: `${req.user.username} souhaite se confier à vous.`,
-       // },
-     // };
-     // admin.messaging().send(message).catch((err) => console.error("Erreur FCM:", err));
-   // }
+    // 🔔 Notification FCM (optionnel)
+    // if (pair.fcmToken) {
+    //   const message = {
+    //     token: pair.fcmToken,
+    //     notification: {
+    //       title: "Nouvelle demande de confidences",
+    //       body: `${req.user.username} souhaite se confier à vous.`,
+    //     },
+    //   };
+    //   admin.messaging().send(message).catch((err) => console.error("Erreur FCM:", err));
+    // }
 
     // 🔌 Émission Socket.IO
     const pairSocket = onlineUsers.get(pair._id.toString());
@@ -176,6 +176,29 @@ exports.getPendingRequests = async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Erreur serveur lors de la récupération des demandes en attente." });
+  }
+};
+
+// -------------------- Vérifier l'état d'une demande en attente --------------------
+exports.checkPendingStatus = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id);
+
+    if (!user.pendingRequest) {
+      return res.json({ pending: false });
+    }
+
+    const senderId = user.pendingRequest.toString();
+    const sender = await User.findById(senderId).select("username avatar");
+
+    res.json({
+      pending: true,
+      accepted: false, // la réponse sera envoyée via socket si acceptée
+      pair: { id: sender._id, name: sender.username, avatar: sender.avatar },
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Erreur serveur lors de la vérification de la demande." });
   }
 };
 

@@ -11,7 +11,7 @@ import {
 } from "../services/api";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import socket, { connectUser } from "../services/socket";
+import socket, { connectUser, disconnectUser } from "../services/socket";
 
 const ChatConfie = () => {
   const navigate = useNavigate();
@@ -34,54 +34,57 @@ const ChatConfie = () => {
 
   const messagesEndRef = useRef(null);
 
-  // connect socket and register user
+  // Connect socket and register user
   useEffect(() => {
-    if (userId) connectUser(userId, username);
+    if (!userId) return;
+    connectUser(userId, username);
 
-    // listen for incoming realtime messages
-    socket.on("newMessage", (msg) => {
-      // msg expected: { senderId, receiverId, text, createdAt, ... }
+    const handleNewMessage = (msg) => {
       if (!msg) return;
-      // only append if message concerns this chat
-      const otherId = pair?.id;
-      if (!otherId) return;
-      if (msg.senderId === otherId || msg.receiverId === otherId) {
-        // Normalize message shape to match UI
-        const normalized = {
-          _id: msg._id || msg.id || Date.now(),
-          text: msg.text,
-          sender: msg.senderId === userId ? "me" : "peer",
-          createdAt: msg.createdAt || new Date().toISOString(),
-        };
-        setMessages((prev) => [...prev, normalized]);
-      }
-    });
 
-    // listen for pairConfirmed if navigated here without payload
-    socket.on("pairConfirmed", (payload) => {
+      // check if this message belongs to the current pair
+      const otherId = pair?.id || msg.senderId === userId ? msg.receiverId : msg.senderId;
+      if (!otherId) return;
+
+      // set pair info if not defined
+      if (!pair) {
+        setPair({ id: otherId, name: "Anonyme", avatar: null });
+      }
+
+      const normalized = {
+        _id: msg._id || msg.id || Date.now(),
+        text: msg.text,
+        sender: msg.senderId === userId ? "me" : "peer",
+        createdAt: msg.createdAt || new Date().toISOString(),
+      };
+      setMessages((prev) => [...prev, normalized]);
+    };
+
+    const handlePairConfirmed = (payload) => {
       if (payload && payload.pair) {
         setPair(payload.pair);
         setPairName(payload.pair.name || "Anonyme");
         setPairAvatar(payload.pair.avatar || null);
       }
-    });
+    };
+
+    socket.on("newMessage", handleNewMessage);
+    socket.on("pairConfirmed", handlePairConfirmed);
 
     return () => {
-      socket.off("newMessage");
-      socket.off("pairConfirmed");
-      // don't disconnect here if you want the socket alive across pages;
-      // if you want to disconnect when leaving chat, call disconnectUser(userId) on unmount
+      socket.off("newMessage", handleNewMessage);
+      socket.off("pairConfirmed", handlePairConfirmed);
+      disconnectUser(userId);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pair, userId]);
 
-  // initial fetch messages via API (polling fallback)
+  // Initial fetch messages via API
   useEffect(() => {
     const loadMessages = async () => {
       if (!pair || !pair.id) return;
       try {
         const data = await fetchMessages(token, pair.id);
-        // API shape may be array or { messages: [...] }, normalize:
         const list = Array.isArray(data) ? data : data.messages || [];
         const normalized = list.map((m) => ({
           _id: m._id || m.id,
@@ -90,8 +93,6 @@ const ChatConfie = () => {
           createdAt: m.createdAt,
         }));
         setMessages(normalized);
-        // scroll to bottom after load
-        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
       } catch (err) {
         console.error("fetchMessages error:", err);
       }
@@ -100,6 +101,7 @@ const ChatConfie = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pair]);
 
+  // Auto scroll
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
@@ -108,7 +110,6 @@ const ChatConfie = () => {
     if (!input.trim() || !pair || !pair.id) return;
     const textToSend = input.trim();
 
-    // optimistic UI
     const tempId = `tmp-${Date.now()}`;
     setMessages((prev) => [
       ...prev,
@@ -117,11 +118,10 @@ const ChatConfie = () => {
     setInput("");
 
     try {
-      // save on backend
       const saved = await sendMessageToPeer(token, { receiverId: pair.id, text: textToSend });
-      // replace tmp message id with saved._id
-      setMessages((prev) => prev.map((m) => (m._id === tempId ? { ...m, _id: saved._id || saved.id } : m)));
-      // emit socket for real-time delivery
+      setMessages((prev) =>
+        prev.map((m) => (m._id === tempId ? { ...m, _id: saved._id || saved.id } : m))
+      );
       socket.emit("sendMessage", {
         senderId: userId,
         receiverId: pair.id,
@@ -132,16 +132,13 @@ const ChatConfie = () => {
     } catch (err) {
       console.error("sendMessageToPeer error:", err);
       toast.error("Erreur lors de l'envoi du message.");
-      // rollback optimistic if you want
     }
   };
 
   const requestAnonymity = async () => {
     if (!pair || !pair.id) return;
     try {
-      const lastMessage = [...messages].reverse().find((m) => m.sender === "peer");
-      if (!lastMessage) return toast.info("Aucun message du pair pour demander anonymat.");
-      await requestAnonymityAPI(token, lastMessage._id);
+      await requestAnonymityAPI(token, pair.id);
       setAnonymityRequestSent(true);
       toast.success("Demande d'anonymat envoyée.");
     } catch (err) {
@@ -153,9 +150,7 @@ const ChatConfie = () => {
   const revealAnonymity = async () => {
     if (!pair || !pair.id) return;
     try {
-      const lastMessage = [...messages].reverse().find((m) => m.sender === "peer");
-      if (!lastMessage) return toast.info("Aucun message du pair pour lever l'anonymat.");
-      const data = await revealAnonymityAPI(token, lastMessage._id);
+      const data = await revealAnonymityAPI(token, pair.id);
       setAnonymityRevealed(true);
       setPairName(data.senderName || "Anonyme");
       setPairAvatar(data.senderAvatar || null);
@@ -180,19 +175,27 @@ const ChatConfie = () => {
 
       <div className="fixed top-0 left-0 right-0 z-50 bg-white shadow-md flex items-center justify-between px-4 py-3">
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate(-1)} className="text-gray-700 hover:text-blue-600 flex items-center gap-2">
+          <button
+            onClick={() => navigate(-1)}
+            className="text-gray-700 hover:text-blue-600 flex items-center gap-2"
+          >
             <AiOutlineArrowLeft className="text-2xl" />
           </button>
           <div>
             <div className="font-semibold text-gray-800">{anonymityRevealed ? pairName : "Anonyme"}</div>
-            <div className="text-xs text-gray-500">{emotion ? emotion : ""}</div>
+            <div className="text-xs text-gray-500">{emotion || ""}</div>
           </div>
         </div>
 
         <div className="flex items-center gap-4">
           {!anonymityRevealed && (
             <>
-              <button onClick={requestAnonymity} className={`p-2 rounded-full ${anonymityRequestSent ? "bg-gray-200 text-gray-400" : "bg-blue-600 text-white"}`}>
+              <button
+                onClick={requestAnonymity}
+                className={`p-2 rounded-full ${
+                  anonymityRequestSent ? "bg-gray-200 text-gray-400" : "bg-blue-600 text-white"
+                }`}
+              >
                 <FaUserSecret />
               </button>
               <button onClick={revealAnonymity} className="p-2 rounded-full bg-green-600 text-white">
@@ -205,9 +208,14 @@ const ChatConfie = () => {
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 mt-20 space-y-3">
-        {messages.length === 0 && <p className="text-gray-400 text-center mt-10">Commencez la conversation en toute confiance ! 🌟</p>}
+        {messages.length === 0 && (
+          <p className="text-gray-400 text-center mt-10">Commencez la conversation en toute confiance ! 🌟</p>
+        )}
         {messages.map((msg) => (
-          <div key={msg._id} className={`max-w-[70%] p-3 rounded-xl ${msg.sender === "me" ? "bg-blue-100 self-end" : "bg-gray-200 self-start"}`}>
+          <div
+            key={msg._id}
+            className={`max-w-[70%] p-3 rounded-xl ${msg.sender === "me" ? "bg-blue-100 self-end" : "bg-gray-200 self-start"}`}
+          >
             {msg.sender === "peer" && <strong>{anonymityRevealed ? `${pairName}: ` : "Anonyme: "}</strong>}
             {msg.text}
           </div>
@@ -224,7 +232,10 @@ const ChatConfie = () => {
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleSend()}
         />
-        <button onClick={handleSend} className="bg-blue-600 text-white p-3 rounded-xl hover:bg-blue-700 transition">
+        <button
+          onClick={handleSend}
+          className="bg-blue-600 text-white p-3 rounded-xl hover:bg-blue-700 transition"
+        >
           <AiOutlineSend className="text-xl" />
         </button>
       </div>

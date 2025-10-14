@@ -49,38 +49,32 @@ function initializeSocket(server) {
           return;
         }
 
-        // Cherche un utilisateur en attente compatible (premier trouvé, respect du preferredGender simplifié)
+        // Cherche un utilisateur en attente compatible
         let matched = null;
         for (let [id, w] of waitingUsers.entries()) {
-          // ignore self
-          if (id === myId) continue;
-          // simple gender filtering skipped here (if you want, add user gender info)
-          // We will accept the first waiting user for simplicity and to avoid multi-sends.
+          if (id === myId) continue; // ignore self
           matched = w;
           break;
         }
 
         if (matched) {
-          // matched is the waiting user's record
           const otherSocketId = matched.socketId;
           const otherUserId = matched.userId;
 
-          // notify the chosen user (the one who was waiting) that a specific sender wants to pair
+          // notify le pair que quelqu’un veut se confier à lui
           ioInstance.to(otherSocketId).emit("incomingPairRequest", {
             sender: { id: myId, username: username || "Anonyme", emotion },
           });
 
-          // Also notify the requester that the request has been delivered to that specific user (optional)
+          // notify le demandeur que sa demande a été livrée
           socket.emit("pairRequestDelivered", {
             target: { id: otherUserId, name: matched.username || "Anonyme" },
           });
 
-          // Keep both entries but mark that other user has a pending request from myId
-          // We'll wait for the other user to accept/refuse; the other side should call API respondToRequest and/or emit 'respondPair'
-          // Remove matched from waitingUsers to prevent multiple offers
+          // retire le matched pour éviter multiples demandes
           waitingUsers.delete(otherUserId);
         } else {
-          // No available pair right now -> put this user in the waiting queue
+          // pas de pair dispo -> mettre en attente
           waitingUsers.set(myId, {
             socketId: socket.id,
             userId: myId,
@@ -95,19 +89,15 @@ function initializeSocket(server) {
       }
     });
 
-    // Respond pair directly via socket (used in DemandesPair)
+    // Répondre à une demande
     // payload: { responderId, senderId, accept, responderName, responderAvatar }
     socket.on("respondPair", (payload) => {
       try {
         if (!payload || !payload.senderId) return;
         const { responderId, senderId, accept, responderName, responderAvatar } = payload;
         const senderSocketId = onlineUsers.get(senderId.toString());
-        if (!senderSocketId) {
-          // sender offline
-          return;
-        }
+        if (!senderSocketId) return;
 
-        // notify the original sender about the response
         ioInstance.to(senderSocketId).emit("pairResponse", {
           accepted: !!accept,
           pair: accept
@@ -116,40 +106,37 @@ function initializeSocket(server) {
         });
 
         if (accept) {
-          // also notify both parties that pairing is confirmed and provide pair info (so they can navigate)
           const responderSocketId = onlineUsers.get(responderId.toString());
+          const roomId = `${senderId}_${responderId}_${Date.now()}`;
           if (responderSocketId) {
             ioInstance.to(responderSocketId).emit("pairConfirmed", {
               pair: { id: senderId, name: "Anonyme", avatar: null },
-              roomId: `${senderId}_${responderId}_${Date.now()}`,
+              roomId,
             });
           }
           ioInstance.to(senderSocketId).emit("pairConfirmed", {
             pair: { id: responderId, name: responderName || "Anonyme", avatar: responderAvatar || null },
-            roomId: `${senderId}_${responderId}_${Date.now()}`,
+            roomId,
           });
-        } else {
-          // if refused, nothing more to do
         }
       } catch (err) {
         console.error("socket.respondPair error:", err);
       }
     });
 
-    // Forward messages: payload { senderId, receiverId, text, createdAt? }
+    // Transfert messages
+    // payload: { senderId, receiverId, text, createdAt? }
     socket.on("sendMessage", (payload) => {
       try {
         if (!payload || !payload.receiverId) return;
         const toSocketId = onlineUsers.get(payload.receiverId.toString());
-        if (toSocketId) {
-          ioInstance.to(toSocketId).emit("newMessage", payload);
-        }
+        if (toSocketId) ioInstance.to(toSocketId).emit("newMessage", payload);
       } catch (err) {
         console.error("socket.sendMessage error:", err);
       }
     });
 
-    // Manual disconnect event
+    // Déconnexion manuelle
     socket.on("userDisconnected", (userId) => {
       if (!userId) return;
       onlineUsers.delete(userId.toString());
@@ -157,9 +144,8 @@ function initializeSocket(server) {
       console.log("🔴 Utilisateur déconnecté (manual):", userId);
     });
 
-    // Cleanup on socket disconnect
+    // Cleanup automatique
     socket.on("disconnect", () => {
-      // remove from onlineUsers & waitingUsers if present
       for (const [uid, sid] of onlineUsers.entries()) {
         if (sid === socket.id) {
           onlineUsers.delete(uid);
@@ -175,9 +161,7 @@ function initializeSocket(server) {
 }
 
 function getIo() {
-  if (!ioInstance) {
-    throw new Error("Socket.IO not initialized. Call initializeSocket(server) first.");
-  }
+  if (!ioInstance) throw new Error("Socket.IO not initialized. Call initializeSocket(server) first.");
   return ioInstance;
 }
 

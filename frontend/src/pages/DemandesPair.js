@@ -8,9 +8,10 @@ import socket, { connectUser, disconnectUser } from "../services/socket";
 
 const DemandesPair = () => {
   const navigate = useNavigate();
-  const [requests, setRequests] = useState([]); // array of { senderId, senderName, senderAvatar }
+  const [requests, setRequests] = useState([]); 
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState("");
+
   const token = localStorage.getItem("token");
   const userId = localStorage.getItem("userId");
   const username = JSON.parse(localStorage.getItem("user") || "{}")?.username || "Anonyme";
@@ -19,12 +20,10 @@ const DemandesPair = () => {
     if (!token) return;
     try {
       const res = await getPendingRequests(token);
-      // API returns an array of users who sent pending requests (as earlier controller returned users)
-      // Normalize to our format
       const list = Array.isArray(res)
         ? res.map((u) => ({
             senderId: u._id || u.id,
-            senderName: "Anonyme",
+            senderName: u.username || "Anonyme",
             senderAvatar: u.avatar || `https://i.pravatar.cc/40?u=${u._id || u.id}`,
           }))
         : [];
@@ -38,63 +37,54 @@ const DemandesPair = () => {
   }, [token]);
 
   useEffect(() => {
-    // connect socket for real-time incomingPairRequest
     if (userId) connectUser(userId, username);
 
-    // listen socket incoming requests
-    socket.on("incomingPairRequest", ({ sender }) => {
-      if (!sender || !sender.id) return;
+    // Socket listener pour nouvelles demandes entrantes
+    socket.on("newPairRequest", ({ senderId, senderName, senderAvatar }) => {
       const newReq = {
-        senderId: sender.id,
-        senderName: sender.username || "Anonyme",
-        senderAvatar: `https://i.pravatar.cc/40?u=${sender.id}`,
+        senderId,
+        senderName: senderName || "Anonyme",
+        senderAvatar: senderAvatar || `https://i.pravatar.cc/40?u=${senderId}`,
       };
       setRequests((prev) => {
-        // avoid duplicates
         if (prev.some((r) => r.senderId === newReq.senderId)) return prev;
         return [newReq, ...prev];
       });
       toast.info("Nouvelle demande de pair !");
     });
 
-    // also listen for pairConfirmed (if this user accepted and sender was notified)
+    // Socket listener pour confirmation de pair
     socket.on("pairConfirmed", (payload) => {
       if (payload && payload.pair) {
-        // If pairConfirmed received here, navigate to chat as responder
         navigate("/ChatConfie", { state: { pair: payload.pair } });
       }
     });
 
     fetchRequests();
     const interval = setInterval(fetchRequests, 5000);
+
     return () => {
       clearInterval(interval);
-      socket.off("incomingPairRequest");
+      socket.off("newPairRequest");
       socket.off("pairConfirmed");
       disconnectUser(userId);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchRequests, userId]);
+  }, [fetchRequests, userId, username, navigate]);
 
   const handleResponse = async (senderId, accept) => {
     try {
-      // Call API to mark response server-side (DB + FCM)
       const res = await respondToRequest(token, { senderId, accept });
-      // Emit socket response so sender gets realtime notification
       socket.emit("respondPair", {
         responderId: userId,
         senderId,
         accept,
         responderName: username,
-        responderAvatar: null,
       });
 
-      // Remove from UI
       setRequests((prev) => prev.filter((r) => r.senderId !== senderId));
 
       if (accept) {
         toast.success("Demande acceptée !");
-        // we will be navigated by pairConfirmed socket event (server emits to both), but also navigate here as fallback
         navigate("/ChatConfie", { state: { pair: res.pair || { id: senderId, name: "Anonyme" } } });
       } else {
         toast.info("Demande refusée.");

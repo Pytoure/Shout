@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import BottomNav from "../components/BottomNav";
 import { AiOutlineArrowLeft } from "react-icons/ai";
 import { FiBell } from "react-icons/fi";
-import { connectToPeer, checkPendingRequest, getPendingRequests } from "../services/api";
+import { connectToPeer, getPendingRequests } from "../services/api";
 import socket, { connectUser, disconnectUser } from "../services/socket";
 
 const MeConfier = () => {
@@ -42,45 +42,35 @@ const MeConfier = () => {
     { value: "female", label: "👩 Femme" },
   ];
 
-  // init socket connection for this user
+  // --- Init Socket.IO ---
   useEffect(() => {
     if (userId) {
       connectUser(userId, username);
     }
-    // listen for responses (socket)
-    socket.on("pairResponse", (payload) => {
-      // payload: { accepted, pair }
-      if (payload && payload.accepted && payload.pair) {
-        // Pair accepted by chosen user -> navigation handled in pairConfirmed too
+
+    // Listen for backend events
+    socket.on("pairRequestResponded", (payload) => {
+      if (payload.accepted && payload.pair) {
+        setLoading(false);
         navigate("/ChatConfie", { state: { pair: payload.pair, emotion } });
-      } else if (payload && !payload.accepted) {
+      } else if (!payload.accepted) {
         setStatus("Votre demande a été refusée.");
         setLoading(false);
       }
     });
 
-    socket.on("pairConfirmed", (payload) => {
-      // payload: { pair, roomId }
-      if (payload && payload.pair) {
-        navigate("/ChatConfie", { state: { pair: payload.pair, emotion } });
-      }
-    });
-
     return () => {
-      socket.off("pairResponse");
-      socket.off("pairConfirmed");
+      socket.off("pairRequestResponded");
       disconnectUser(userId);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, username, emotion]);
+  }, [userId, username, navigate, emotion]);
 
-  // Poll to update pending request count (for header bell)
+  // --- Pending requests polling ---
   useEffect(() => {
     const fetchPending = async () => {
       try {
         const res = await getPendingRequests(token);
-        // your API returns an array of users (pending requests)
-        setPendingRequestCount(Array.isArray(res) ? res.length : (res?.length || 0));
+        setPendingRequestCount(Array.isArray(res) ? res.length : 0);
       } catch (err) {
         console.error("fetchPending error:", err);
       }
@@ -90,43 +80,19 @@ const MeConfier = () => {
     return () => clearInterval(interval);
   }, [token]);
 
-  // Poll to check if accepted (fallback)
-  useEffect(() => {
-    if (!loading) return;
-    const interval = setInterval(async () => {
-      try {
-        const res = await checkPendingRequest(token);
-        if (res.pending && res.accepted && res.pair) {
-          setLoading(false);
-          navigate("/ChatConfie", { state: { pair: res.pair, emotion } });
-        }
-      } catch (err) {
-        console.error("checkPendingRequest:", err);
-      }
-    }, 2000);
-    return () => clearInterval(interval);
-  }, [loading, token, navigate, emotion]);
-
+  // --- Handle Connect ---
   const handleConnect = async () => {
     setLoading(true);
     setError("");
     setStatus("🔎 Recherche d'un pair...");
     try {
-      // 1) call API for server-side bookkeeping and FCM
       const response = await connectToPeer(token, { emotion, preferredGender });
-      // 2) emit socket request to speed up pairing in realtime
-      if (userId) {
-        socket.emit("requestPair", { userId, username, emotion, preferredGender });
-      }
-
       if (!response || !response.success) {
         setStatus("Aucun pair disponible. Réessayez plus tard.");
         setLoading(false);
         return;
       }
-
       setStatus("En attente de confirmation du pair...");
-      // keep polling / waiting for socket events
     } catch (err) {
       console.error(err);
       setError("Une erreur est survenue. Veuillez réessayer.");

@@ -282,9 +282,11 @@ export const connectToPeer = async (token, data) => {
 export const respondToRequest = async (token, { senderId, accept }) => {
   if (!token || !senderId || accept === undefined) throw new Error("Données manquantes pour respondToRequest");
   try {
-    const res = await axiosInstance.post("/confide/respond", { senderId, accept }, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const res = await axiosInstance.post(
+      "/confide/respond",
+      { senderId, accept },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
     return res.data;
   } catch (err) {
     handleError(err, "respondToRequest");
