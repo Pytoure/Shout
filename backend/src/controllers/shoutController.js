@@ -61,7 +61,7 @@ const createShout = async (req, res) => {
         if (req.file && req.file.buffer) {
           stream.end(req.file.buffer);
         } else {
-          reject(new Error("Fichier audio manquant dans la requête"));
+          reject(new Error("Fichier manquant dans la requête"));
         }
       });
     }
@@ -75,7 +75,10 @@ const createShout = async (req, res) => {
       user: req.user.id,
     });
 
-    const populatedShout = await Shout.findById(newShout._id).populate("user", "username avatar");
+    const populatedShout = await Shout.findById(newShout._id).populate(
+      "user",
+      "username avatar"
+    );
 
     const io = getIo();
     io.emit("newShout", populatedShout);
@@ -110,7 +113,8 @@ const getShouts = async (req, res) => {
 const getUserShouts = async (req, res) => {
   try {
     const userId = req.params.id;
-    if (!userId) return res.status(400).json({ message: "ID utilisateur manquant" });
+    if (!userId)
+      return res.status(400).json({ message: "ID utilisateur manquant" });
 
     const shouts = await Shout.find({ user: userId })
       .populate("user", "username avatar")
@@ -118,7 +122,10 @@ const getUserShouts = async (req, res) => {
 
     res.json(shouts);
   } catch (error) {
-    console.error("Erreur lors de la récupération des shouts utilisateur:", error);
+    console.error(
+      "Erreur lors de la récupération des shouts utilisateur:",
+      error
+    );
     res.status(500).json({
       message: "Erreur serveur lors de la récupération des shouts utilisateur",
       error: error.message,
@@ -149,12 +156,16 @@ const reactToShout = async (req, res) => {
       );
     });
 
+    // Ajoute la nouvelle réaction
     if (!shout.reactions[reactionType]) shout.reactions[reactionType] = [];
     shout.reactions[reactionType].push(req.user.id.toString());
 
     await shout.save();
 
-    const updatedShout = await Shout.findById(shoutId).populate("user", "username avatar");
+    const updatedShout = await Shout.findById(shoutId).populate(
+      "user",
+      "username avatar"
+    );
 
     const io = getIo();
     io.emit("updateReaction", { shoutId, reactions: updatedShout.reactions });
