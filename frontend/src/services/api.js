@@ -72,6 +72,13 @@ export const updateProfile = async (token, updates) => {
 };
 
 // --- SHOUTS ---
+
+/**
+ * Crée un shout (texte + audio possible)
+ * @param {string} token - JWT de l'utilisateur
+ * @param {FormData} data - FormData contenant content, emotion, category et audio
+ * @returns {Promise<Object>}
+ */
 export const createShout = async (token, data) => {
   if (!token || !data) throw new Error("Données ou token manquants pour créer un shout");
 
@@ -79,7 +86,7 @@ export const createShout = async (token, data) => {
     const res = await axiosInstance.post("/shouts", data, {
       headers: {
         Authorization: `Bearer ${token}`,
-        // ⚠ PAS Content-Type ici, Axios le définit automatiquement pour FormData
+        // ⚠ Axios gère automatiquement Content-Type pour FormData
       },
     });
     return res.data;
@@ -88,6 +95,11 @@ export const createShout = async (token, data) => {
   }
 };
 
+/**
+ * Récupère tous les shouts
+ * @param {string} token - JWT (optionnel)
+ * @returns {Promise<Array>}
+ */
 export const getShouts = async (token) => {
   try {
     const config = token ? { headers: { Authorization: `Bearer ${token}` } } : {};
@@ -98,6 +110,12 @@ export const getShouts = async (token) => {
   }
 };
 
+/**
+ * Récupère les shouts d'un utilisateur
+ * @param {string} token - JWT
+ * @param {string} userId - ID de l'utilisateur
+ * @returns {Promise<Array>}
+ */
 export const getUserShouts = async (token, userId) => {
   if (!token) throw new Error("Token manquant");
   if (!userId) throw new Error("ID utilisateur manquant");

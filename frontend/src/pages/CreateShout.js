@@ -10,7 +10,6 @@ import StarterKit from "@tiptap/starter-kit";
 import TextAlign from "@tiptap/extension-text-align";
 import { FontSize, TextStyle } from "@tiptap/extension-text-style";
 
-// Couleurs et fonts par émotion
 const emotionColors = {
   amour: { gradient: "from-pink-300 to-red-400", font: "font-serif" },
   coeur_brise: { gradient: "from-gray-300 to-gray-500", font: "font-sans" },
@@ -158,7 +157,7 @@ const CreateShout = () => {
 
     if (!editor) return setError("Éditeur non disponible");
 
-    const contentHTML = editor.getHTML().replace(/<p><br><\/p>/g, "").trim(); // Nettoyage du vide
+    const contentHTML = editor.getHTML().replace(/<p><br><\/p>/g, "").trim(); 
     const contentText = editor.getText().trim();
 
     if (!contentText && !audioBlob) {
@@ -168,7 +167,7 @@ const CreateShout = () => {
 
     try {
       const formData = new FormData();
-      formData.append("content", contentHTML || ""); // Texte vide si aucun vrai contenu
+      formData.append("content", contentHTML || "");
       formData.append("emotion", emotion);
       formData.append("category", category);
       if (audioBlob) formData.append("audio", audioBlob);

@@ -1,15 +1,20 @@
 const Shout = require("../models/Shout");
 const { getIo } = require("../socket");
-const path = require("path");
-const fs = require("fs");
+const cloudinary = require("cloudinary").v2;
 
-const MAX_AUDIO_SIZE_MB = 50;
+const MAX_FILE_SIZE_MB = 200;
+
+// -------------------- CONFIG CLOUDINARY --------------------
+cloudinary.config({
+  cloud_name: process.env.CLOUD_NAME,
+  api_key: process.env.CLOUD_API_KEY,
+  api_secret: process.env.CLOUD_API_SECRET,
+});
 
 // -------------------- CRÉATION D’UN SHOUT --------------------
 const createShout = async (req, res) => {
   try {
     const { content = "", emotion, category } = req.body;
-
     console.log("📩 REQ BODY:", req.body);
     console.log("🎧 REQ FILE:", req.file);
 
@@ -18,37 +23,68 @@ const createShout = async (req, res) => {
     }
 
     const hasText = content && content.replace(/<p><br><\/p>/g, "").trim() !== "";
-    const hasAudio = req.file;
+    const hasFile = req.file;
 
-    if (!hasText && !hasAudio) {
-      return res.status(400).json({ message: "Le contenu texte ou audio est requis" });
+    if (!hasText && !hasFile) {
+      return res.status(400).json({ message: "Le contenu texte, image, vidéo ou audio est requis" });
     }
 
-    let audioPath = null;
-    if (hasAudio) {
-      // Vérification taille fichier
+    let mediaUrl = null;
+
+    if (hasFile) {
       const fileSizeMB = req.file.size / 1024 / 1024;
-      if (fileSizeMB > MAX_AUDIO_SIZE_MB) {
+      if (fileSizeMB > MAX_FILE_SIZE_MB) {
         return res.status(413).json({
-          message: `Le fichier audio dépasse la taille maximale autorisée (${MAX_AUDIO_SIZE_MB} Mo)`,
+          message: `Le fichier dépasse la taille maximale autorisée (${MAX_FILE_SIZE_MB} Mo)`,
         });
       }
-      audioPath = `/uploads/audio/${req.file.filename}`;
-      console.log("✅ Audio sauvegardé :", audioPath);
+
+      // --- Upload sur Cloudinary ---
+      await new Promise((resolve, reject) => {
+        const uploadStream = cloudinary.uploader.upload_stream(
+          { resource_type: "auto", folder: "shouts_media" },
+          async (error, result) => {
+            if (error) {
+              console.error("❌ Erreur upload Cloudinary:", error);
+              reject(error);
+            } else {
+              mediaUrl = result.secure_url;
+
+              const newShout = await Shout.create({
+                content: hasText ? content.replace(/<p><br><\/p>/g, "").trim() : "",
+                emotion: emotion || "amour",
+                category: category || "confession",
+                audio: mediaUrl,
+                user: req.user.id,
+              });
+
+              const populatedShout = await Shout.findById(newShout._id).populate("user", "username avatar");
+
+              const io = getIo();
+              io.emit("newShout", populatedShout);
+
+              res.status(201).json(populatedShout);
+              resolve();
+            }
+          }
+        );
+
+        uploadStream.end(req.file.buffer);
+      });
+
+      return; // stop après l’upload
     }
 
+    // --- Si aucun fichier, shout texte uniquement ---
     const newShout = await Shout.create({
       content: hasText ? content.replace(/<p><br><\/p>/g, "").trim() : "",
       emotion: emotion || "amour",
       category: category || "confession",
-      audio: audioPath,
+      audio: null,
       user: req.user.id,
     });
 
-    const populatedShout = await Shout.findById(newShout._id).populate(
-      "user",
-      "username avatar"
-    );
+    const populatedShout = await Shout.findById(newShout._id).populate("user", "username avatar");
 
     const io = getIo();
     io.emit("newShout", populatedShout);
@@ -59,7 +95,7 @@ const createShout = async (req, res) => {
 
     if (error.code === "LIMIT_FILE_SIZE") {
       return res.status(413).json({
-        message: `Le fichier audio dépasse la taille maximale autorisée (${MAX_AUDIO_SIZE_MB} Mo)`,
+        message: `Le fichier dépasse la taille maximale autorisée (${MAX_FILE_SIZE_MB} Mo)`,
       });
     }
 
