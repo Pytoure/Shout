@@ -264,21 +264,27 @@ const Videos = () => {
                   </div>
                 </div>
 
-                <div className={`absolute ${isMobile ? 'right-4 bottom-24' : 'right-4 bottom-4'} flex flex-col items-center gap-4`}>
-                  {post.user?._id && (
-                    <button onClick={e => { e.stopPropagation(); toggleFollow(post.user._id); }}
-                            className="w-12 h-12 flex justify-center items-center rounded-full bg-blue-500 text-white text-xl mb-2">
-                      {isFollowing ? "✓ Follow" : "+ Follow"}
-                    </button>
-                  )}
-                  {reactionsList.map(r => (
-                    <button key={r.type} onClick={e => { e.stopPropagation(); handleReaction(post._id, r.type); }}
-                            className={`relative flex flex-col items-center justify-center w-12 h-12 bg-white/20 hover:bg-white/40 rounded-full text-xl text-white transition-transform transform hover:scale-125 ${userReactions[post._id]?.[r.type] ? "scale-125 bg-white/60" : ""}`}>
-                      <span>{r.label}</span>
-                      <span className="absolute bottom-[-10px] text-xs text-white">{reactionsCount[post._id]?.[r.type] || 0}</span>
-                    </button>
-                  ))}
-                </div>
+               <div className={`absolute ${isMobile ? 'right-4 bottom-24' : 'right-4 bottom-4'} flex flex-col items-center gap-4`}>
+                    {post.user?._id && (
+                      <button
+                        onClick={e => { e.stopPropagation(); toggleFollow(post.user._id); }}
+                        className="w-12 h-6 bg-white/70 rounded-full text-[10px] shadow flex justify-center items-center mb-2"
+                      >
+                        {isFollowing ? "✓ Follow" : "+ Follow"}
+                      </button>
+                    )}
+                    {reactionsList.map(r => (
+                      <button
+                        key={r.type}
+                        onClick={e => { e.stopPropagation(); handleReaction(post._id, r.type); }}
+                        className={`relative flex flex-col items-center justify-center w-12 h-12 bg-white/20 hover:bg-white/40 rounded-full text-xl text-white transition-transform transform hover:scale-125 ${userReactions[post._id]?.[r.type] ? "scale-125 bg-white/60" : ""}`}
+                      >
+                        <span>{r.label}</span>
+                        <span className="absolute bottom-[-10px] text-xs text-white">{reactionsCount[post._id]?.[r.type] || 0}</span>
+                      </button>
+                    ))}
+                  </div>
+
 
                 {post.mediaType === "video" && !isMobile && (
                   <div className="absolute bottom-2 left-0 w-full px-4">
