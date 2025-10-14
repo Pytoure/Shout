@@ -13,7 +13,7 @@ const createShout = async (req, res) => {
 
     // 🧠 Vérifie s'il y a un contenu texte non vide ou un fichier audio
     const hasText = content && content.trim() !== "";
-    const hasAudio = req.file && req.file.buffer; // Multer memoryStorage
+    const hasAudio = req.file; // <-- correction ici
 
     if (!hasText && !hasAudio) {
       return res.status(400).json({
@@ -28,21 +28,8 @@ const createShout = async (req, res) => {
     let audioPath = null;
 
     // 🪶 Sauvegarde du fichier audio si présent
-    if (req.file && req.file.buffer) {
-      // Crée le dossier /uploads/audio s’il n’existe pas
-      const uploadDir = path.join(__dirname, "../uploads/audio");
-      if (!fs.existsSync(uploadDir)) {
-        fs.mkdirSync(uploadDir, { recursive: true });
-      }
-
-      // Génère un nom unique pour le fichier audio
-      const fileExt = path.extname(req.file.originalname) || ".mp3";
-      const fileName = `${Date.now()}-${Math.round(Math.random() * 1e9)}${fileExt}`;
-      const fullPath = path.join(uploadDir, fileName);
-
-      // Sauvegarde du fichier depuis le buffer mémoire
-      fs.writeFileSync(fullPath, req.file.buffer);
-      audioPath = `/uploads/audio/${fileName}`;
+    if (req.file) {
+      audioPath = `/uploads/audio/${req.file.filename}`; // diskStorage déjà configuré dans routes
       console.log("✅ Audio sauvegardé :", audioPath);
     }
 
@@ -72,7 +59,7 @@ const createShout = async (req, res) => {
     // Gestion fichier trop volumineux
     if (error.code === "LIMIT_FILE_SIZE") {
       return res.status(413).json({
-        message: "Le fichier audio dépasse la taille maximale autorisée (200 Mo)",
+        message: "Le fichier audio dépasse la taille maximale autorisée (50 Mo)",
       });
     }
 
