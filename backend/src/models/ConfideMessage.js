@@ -1,4 +1,3 @@
-// backend/models/ConfideMessage.js
 const mongoose = require("mongoose");
 
 const confideMessageSchema = new mongoose.Schema(
@@ -30,7 +29,7 @@ const confideMessageSchema = new mongoose.Schema(
     },
     roomId: {
       type: String,
-      required: false, // utile pour distinguer les sessions temporaires (Socket)
+      default: null, // pour sessions temporaires (Socket)
     },
   },
   {
@@ -48,7 +47,7 @@ confideMessageSchema.pre(/^find/, function (next) {
   next();
 });
 
-// ✅ Statique pratique pour récupérer l’historique entre deux utilisateurs
+// ✅ Méthode statique pour récupérer l’historique entre deux utilisateurs
 confideMessageSchema.statics.getConversation = async function (userA, userB) {
   return this.find({
     $or: [

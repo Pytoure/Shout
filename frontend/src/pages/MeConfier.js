@@ -1,14 +1,10 @@
-// frontend/src/pages/MeConfier.js
+// src/pages/MeConfier.js
 import React, { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import BottomNav from "../components/BottomNav";
 import { AiOutlineArrowLeft } from "react-icons/ai";
 import { FiBell } from "react-icons/fi";
-import {
-  connectToPeer,
-  getPendingRequests,
-  checkPendingRequest,
-} from "../services/api";
+import { connectToPeer, getPendingRequests, checkPendingRequest } from "../services/api";
 import socket, { connectUser, disconnectUser } from "../services/socket";
 
 const MeConfier = () => {
@@ -22,8 +18,7 @@ const MeConfier = () => {
 
   const token = localStorage.getItem("token");
   const userId = localStorage.getItem("userId");
-  const username =
-    JSON.parse(localStorage.getItem("user") || "{}")?.username || "Anonyme";
+  const username = JSON.parse(localStorage.getItem("user") || "{}")?.username || "Anonyme";
 
   const emotionsList = [
     { value: "heureux", label: "😊 Heureux" },
@@ -47,16 +42,11 @@ const MeConfier = () => {
     { value: "female", label: "👩 Femme" },
   ];
 
-  // --- Fonction fetch pending requests avec useCallback ---
+  // --- Fetch pending requests pour badge notification ---
   const fetchPendingRequests = useCallback(async () => {
     try {
       const statusRes = await checkPendingRequest(token);
-      if (statusRes?.pending) {
-        setStatus("🔔 Vous avez une demande en attente.");
-        setLoading(false);
-      } else {
-        setStatus("");
-      }
+      setStatus(statusRes?.pending ? "🔔 Vous avez une demande en attente." : "");
 
       const requests = await getPendingRequests(token);
       setPendingRequestCount(Array.isArray(requests) ? requests.length : 0);
@@ -71,32 +61,35 @@ const MeConfier = () => {
   useEffect(() => {
     if (userId) connectUser(userId, username);
 
-    socket.on("pairConfirmed", (payload) => {
+    const handlePairConfirmed = (payload) => {
       if (payload?.pair) {
         setLoading(false);
         navigate("/ChatConfie", { state: { pair: payload.pair, emotion } });
       }
-    });
+    };
 
-    socket.on("newPairRequest", () => {
+    const handleNewPairRequest = () => {
       setPendingRequestCount((prev) => prev + 1);
-    });
+    };
+
+    socket.on("pairConfirmed", handlePairConfirmed);
+    socket.on("newPairRequest", handleNewPairRequest);
 
     return () => {
-      socket.off("pairConfirmed");
-      socket.off("newPairRequest");
+      socket.off("pairConfirmed", handlePairConfirmed);
+      socket.off("newPairRequest", handleNewPairRequest);
       disconnectUser(userId);
     };
   }, [userId, username, navigate, emotion]);
 
-  // --- Pending requests polling ---
+  // --- Polling notifications ---
   useEffect(() => {
     fetchPendingRequests();
     const interval = setInterval(fetchPendingRequests, 5000);
     return () => clearInterval(interval);
   }, [fetchPendingRequests]);
 
-  // --- Handle Connect ---
+  // --- Handle connect ---
   const handleConnect = async () => {
     setLoading(true);
     setError("");
@@ -125,21 +118,14 @@ const MeConfier = () => {
     <div className="min-h-screen bg-gradient-to-b from-blue-50 to-white flex flex-col pt-0">
       {/* Header */}
       <header className="bg-white shadow-sm px-4 py-3 flex items-center justify-between fixed top-0 w-full z-40">
-        <button
-          onClick={() => navigate(-1)}
-          className="text-gray-700 hover:text-blue-600 transition flex items-center gap-1"
-        >
+        <button onClick={() => navigate(-1)} className="text-gray-700 hover:text-blue-600 transition flex items-center gap-1">
           <AiOutlineArrowLeft className="text-2xl" />
           <span className="hidden sm:block text-sm">Retour</span>
         </button>
         <h1 className="text-2xl font-extrabold text-blue-600">Me confier</h1>
 
         <div className="relative">
-          <button
-            onClick={() => navigate("/DemandesPair")}
-            className="text-gray-700 hover:text-blue-600 transition"
-            title="Voir les demandes"
-          >
+          <button onClick={() => navigate("/Notifications")} className="text-gray-700 hover:text-blue-600 transition" title="Voir les notifications">
             <FiBell className="text-2xl" />
             {pendingRequestCount > 0 && (
               <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs w-5 h-5 flex items-center justify-center rounded-full">
@@ -157,51 +143,24 @@ const MeConfier = () => {
             Comment te sens-tu aujourd'hui ? ✨
           </h2>
 
-          <select
-            value={emotion}
-            onChange={(e) => setEmotion(e.target.value)}
-            className="w-full p-4 rounded-2xl border-2 border-gray-300 focus:ring-2 focus:ring-blue-400 text-gray-700 font-semibold text-lg mb-4 transition"
-            disabled={loading}
-          >
+          <select value={emotion} onChange={(e) => setEmotion(e.target.value)} className="w-full p-4 rounded-2xl border-2 border-gray-300 focus:ring-2 focus:ring-blue-400 text-gray-700 font-semibold text-lg mb-4 transition" disabled={loading}>
             {emotionsList.map((emo) => (
-              <option key={emo.value} value={emo.value}>
-                {emo.label}
-              </option>
+              <option key={emo.value} value={emo.value}>{emo.label}</option>
             ))}
           </select>
 
-          <select
-            value={preferredGender}
-            onChange={(e) => setPreferredGender(e.target.value)}
-            className="w-full p-4 rounded-2xl border-2 border-gray-300 focus:ring-2 focus:ring-pink-400 text-gray-700 font-semibold text-lg mb-6 transition"
-            disabled={loading}
-          >
+          <select value={preferredGender} onChange={(e) => setPreferredGender(e.target.value)} className="w-full p-4 rounded-2xl border-2 border-gray-300 focus:ring-2 focus:ring-pink-400 text-gray-700 font-semibold text-lg mb-6 transition" disabled={loading}>
             {gendersList.map((gender) => (
-              <option key={gender.value} value={gender.value}>
-                {gender.label}
-              </option>
+              <option key={gender.value} value={gender.value}>{gender.label}</option>
             ))}
           </select>
 
-          <button
-            onClick={handleConnect}
-            disabled={loading}
-            className={`w-full py-3 rounded-2xl font-semibold text-white transition transform hover:scale-105 shadow-lg ${
-              loading
-                ? "bg-gray-400 cursor-not-allowed"
-                : "bg-gradient-to-r from-pink-500 to-yellow-400 hover:opacity-90"
-            }`}
-          >
+          <button onClick={handleConnect} disabled={loading} className={`w-full py-3 rounded-2xl font-semibold text-white transition transform hover:scale-105 shadow-lg ${loading ? "bg-gray-400 cursor-not-allowed" : "bg-gradient-to-r from-pink-500 to-yellow-400 hover:opacity-90"}`}>
             {loading ? status : "💬 Se connecter à un pair"}
           </button>
 
           {status && !loading && (
-            <button
-              onClick={handleRetry}
-              className="mt-3 text-sm text-blue-600 underline"
-            >
-              Réessayer
-            </button>
+            <button onClick={handleRetry} className="mt-3 text-sm text-blue-600 underline">Réessayer</button>
           )}
 
           {error && <p className="mt-3 text-red-500 text-sm">{error}</p>}

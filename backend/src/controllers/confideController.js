@@ -22,7 +22,6 @@ exports.connectToPair = async (req, res) => {
 
     const genderFilter = preferredGender !== "any" ? { gender: preferredGender } : {};
 
-    // Cherche un pair disponible
     const pair = await User.findOne({
       _id: { $ne: userId },
       pendingRequest: null,
@@ -45,8 +44,8 @@ exports.connectToPair = async (req, res) => {
     if (pairSocket) {
       io.to(pairSocket).emit("newPairRequest", {
         senderId: userId,
-        senderName: req.user.username,
-        senderAvatar: req.user.avatar,
+        senderName: user.username,
+        senderAvatar: user.avatar,
         emotion,
       });
     }
@@ -85,25 +84,26 @@ exports.respondToRequest = async (req, res) => {
       return res.status(404).json({ success: false, message: "L’expéditeur n’existe plus." });
     }
 
-    // Mise à jour du statut et suppression de la demande active
     currentUser.pendingRequestAccepted = accept;
     currentUser.pendingRequestRefused = !accept;
     currentUser.pendingRequest = null;
     await currentUser.save();
 
     const senderSocket = onlineUsers.get(senderId.toString());
-    const notifySender = (event, payload) => senderSocket && io.to(senderSocket).emit(event, payload);
-
-    notifySender("pairRequestResponded", { accepted: !!accept });
+    if (senderSocket) {
+      io.to(senderSocket).emit("pairRequestResponded", { accepted: !!accept });
+    }
 
     if (!accept) return res.json({ success: true, message: "Demande refusée." });
 
-    // Acceptation : création d’un roomId unique
     const roomId = `${senderId}_${currentUser._id}_${Date.now()}`;
-    notifySender("pairConfirmed", {
-      pair: { id: currentUser._id, name: currentUser.username, avatar: currentUser.avatar },
-      roomId,
-    });
+
+    if (senderSocket) {
+      io.to(senderSocket).emit("pairConfirmed", {
+        pair: { id: currentUser._id, name: currentUser.username, avatar: currentUser.avatar },
+        roomId,
+      });
+    }
 
     const currentSocket = onlineUsers.get(currentUser._id.toString());
     if (currentSocket) {

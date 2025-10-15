@@ -1,6 +1,7 @@
 import React from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
+import { NotificationProvider } from "./context/NotificationContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 
 // Pages
@@ -18,46 +19,46 @@ import ChatConfie from "./pages/ChatConfie";
 import Upload from "./pages/Upload";
 import GEM from "./pages/GEM";
 import EditProfile from "./pages/EditProfile";
-import DemandesPair from "./pages/DemandesPair";
 
 function App() {
   return (
     <AuthProvider>
-      <Router>
-        <Routes>
-          {/* Pages publiques */}
-          <Route path="/" element={<Welcome />} />
-          <Route path="/welcome" element={<Welcome />} />
-          <Route path="/login" element={<LoginForm />} />
-          <Route path="/register" element={<RegisterForm />} />
-          <Route path="/post/:id" element={<PostDetail />} />
-          <Route path="/shout/:id" element={<ShoutDetail />} />
+      <NotificationProvider>
+        <Router>
+          <Routes>
+            {/* Pages publiques */}
+            <Route path="/" element={<Welcome />} />
+            <Route path="/welcome" element={<Welcome />} />
+            <Route path="/login" element={<LoginForm />} />
+            <Route path="/register" element={<RegisterForm />} />
+            <Route path="/post/:id" element={<PostDetail />} />
+            <Route path="/shout/:id" element={<ShoutDetail />} />
 
-          {/* Pages protégées */}
-          {[
-            { path: "/landing", Component: Landing },
-            { path: "/profile", Component: Profile },
-            { path: "/createshout", Component: CreateShout },
-            { path: "/videos", Component: Videos },
-            { path: "/meconfier", Component: MeConfier },
-            { path: "/chatconfie", Component: ChatConfie },
-            { path: "/upload", Component: Upload },
-            { path: "/gem", Component: GEM },
-            { path: "/edit-profile", Component: EditProfile },
-            { path: "/demandespair", Component: DemandesPair },
-          ].map(({ path, Component }) => (
-            <Route
-              key={path}
-              path={path}
-              element={
-                <ProtectedRoute>
-                  <Component />
-                </ProtectedRoute>
-              }
-            />
-          ))}
-        </Routes>
-      </Router>
+            {/* Pages protégées */}
+            {[
+              { path: "/landing", Component: Landing },
+              { path: "/profile", Component: Profile },
+              { path: "/createshout", Component: CreateShout },
+              { path: "/videos", Component: Videos },
+              { path: "/meconfier", Component: MeConfier },
+              { path: "/chatconfie", Component: ChatConfie },
+              { path: "/upload", Component: Upload },
+              { path: "/gem", Component: GEM },
+              { path: "/edit-profile", Component: EditProfile },
+            ].map(({ path, Component }) => (
+              <Route
+                key={path}
+                path={path}
+                element={
+                  <ProtectedRoute>
+                    <Component />
+                  </ProtectedRoute>
+                }
+              />
+            ))}
+          </Routes>
+        </Router>
+      </NotificationProvider>
     </AuthProvider>
   );
 }

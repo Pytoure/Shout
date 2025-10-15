@@ -1,4 +1,4 @@
-// server.js
+// backend/src/server.js
 const express = require("express");
 const dotenv = require("dotenv");
 const cors = require("cors");
@@ -14,6 +14,7 @@ const userRoutes = require("./routes/userRoutes");
 const shoutRoutes = require("./routes/shoutRoutes");
 const postRoutes = require("./routes/postRoutes");
 const confideRoutes = require("./routes/confideRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
 
 // Socket helper
 const { initializeSocket } = require("./socket");
@@ -33,7 +34,6 @@ app.use(express.urlencoded({ extended: true }));
 app.use(morgan("dev"));
 
 // -------------------- CORS --------------------
-// ⚠️ Ajout d’un middleware complet pour accepter les preflight requests
 const allowedOrigins = [
   process.env.FRONTEND_URL || "https://shout-frontend-3xlt.onrender.com",
   "http://localhost:3000",
@@ -54,10 +54,7 @@ app.use((req, res, next) => {
   );
   res.setHeader("Access-Control-Allow-Credentials", "true");
 
-  if (req.method === "OPTIONS") {
-    // Répond immédiatement aux requêtes preflight
-    return res.sendStatus(200);
-  }
+  if (req.method === "OPTIONS") return res.sendStatus(200);
   next();
 });
 
@@ -70,6 +67,7 @@ app.use("/api/users", userRoutes);
 app.use("/api/shouts", shoutRoutes);
 app.use("/api/posts", postRoutes);
 app.use("/api/confide", confideRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 // -------------------- FRONTEND BUILD (Render) --------------------
 if (process.env.NODE_ENV === "production") {
@@ -84,7 +82,7 @@ if (process.env.NODE_ENV === "production") {
 // -------------------- TEST ROUTE --------------------
 app.get("/", (req, res) => res.send("🚀 API Shout fonctionne avec Socket.IO !"));
 
-// -------------------- ERREURS --------------------
+// -------------------- GESTION DES ERREURS --------------------
 app.use((req, res) => res.status(404).json({ message: "Route introuvable" }));
 app.use((err, req, res, next) => {
   console.error("Erreur serveur:", err);
@@ -99,3 +97,5 @@ const PORT = process.env.PORT || 5000;
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`🚀 Server + Socket.IO running on http://0.0.0.0:${PORT}`);
 });
+
+module.exports = { app, server, io };
