@@ -19,15 +19,16 @@ const userSchema = mongoose.Schema(
     pendingRequestAccepted: { type: Boolean, default: false },
     pendingRequestRefused: { type: Boolean, default: false },
     isOnline: { type: Boolean, default: false },
+    isAnonymous: { type: Boolean, default: false }, // pour Confide
 
     // -------------------- FOLLOW --------------------
-    followers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }], // utilisateurs qui suivent ce user
-    following: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }], // utilisateurs que ce user suit
+    followers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    following: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
   },
   { timestamps: true }
 );
 
-// Hash du mot de passe avant sauvegarde
+// -------------------- HASH DU MOT DE PASSE --------------------
 userSchema.pre("save", async function (next) {
   if (!this.isModified("password")) return next();
   try {
@@ -39,21 +40,21 @@ userSchema.pre("save", async function (next) {
   }
 });
 
-// Vérification du mot de passe
+// -------------------- VÉRIFICATION DU MOT DE PASSE --------------------
 userSchema.methods.matchPassword = async function (enteredPassword) {
   return bcrypt.compare(enteredPassword, this.password);
 };
 
-// Méthodes utilitaires pour follow/unfollow
+// -------------------- MÉTHODES FOLLOW / UNFOLLOW --------------------
 userSchema.methods.follow = async function (targetUser) {
   if (!this.following.includes(targetUser._id)) {
     this.following.push(targetUser._id);
     targetUser.followers.push(this._id);
     await this.save();
     await targetUser.save();
-    return true; // suivi réussi
+    return true;
   }
-  return false; // déjà suivi
+  return false;
 };
 
 userSchema.methods.unfollow = async function (targetUser) {
@@ -62,9 +63,9 @@ userSchema.methods.unfollow = async function (targetUser) {
     targetUser.followers.pull(this._id);
     await this.save();
     await targetUser.save();
-    return true; // unfollow réussi
+    return true;
   }
-  return false; // pas suivi avant
+  return false;
 };
 
 module.exports = mongoose.model("User", userSchema);

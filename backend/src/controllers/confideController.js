@@ -15,6 +15,7 @@ exports.connectToPair = async (req, res) => {
     }
 
     const user = await User.findById(userId);
+    if (!user) return res.status(404).json({ success: false, message: "Utilisateur introuvable." });
     if (user.pendingRequest) {
       return res.status(400).json({ success: false, message: "Vous avez déjà une demande en attente." });
     }
@@ -24,7 +25,7 @@ exports.connectToPair = async (req, res) => {
     // Cherche un pair disponible
     const pair = await User.findOne({
       _id: { $ne: userId },
-      pendingRequest: null, // assure qu'il n'a pas déjà une demande
+      pendingRequest: null,
       isOnline: true,
       ...genderFilter,
     });
@@ -39,7 +40,7 @@ exports.connectToPair = async (req, res) => {
     pair.pendingRequestRefused = false;
     await pair.save();
 
-    // Notification uniquement au pair, pas au demandeur
+    // Notification au pair
     const pairSocket = onlineUsers.get(pair._id.toString());
     if (pairSocket) {
       io.to(pairSocket).emit("newPairRequest", {
@@ -50,7 +51,7 @@ exports.connectToPair = async (req, res) => {
       });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Demande envoyée au pair.",
       pair: {
@@ -61,7 +62,7 @@ exports.connectToPair = async (req, res) => {
     });
   } catch (error) {
     console.error("Erreur connectToPair:", error);
-    res.status(500).json({ success: false, message: "Erreur lors de la recherche du pair." });
+    return res.status(500).json({ success: false, message: "Erreur lors de la recherche du pair." });
   }
 };
 
@@ -73,7 +74,7 @@ exports.respondToRequest = async (req, res) => {
     const { senderId, accept } = req.body;
     const currentUser = await User.findById(req.user.id);
 
-    if (!currentUser.pendingRequest || currentUser.pendingRequest.toString() !== senderId) {
+    if (!currentUser || !currentUser.pendingRequest || currentUser.pendingRequest.toString() !== senderId) {
       return res.status(400).json({ success: false, message: "Aucune demande correspondante." });
     }
 
@@ -90,22 +91,19 @@ exports.respondToRequest = async (req, res) => {
     currentUser.pendingRequest = null;
     await currentUser.save();
 
-    // Notification au sender uniquement
     const senderSocket = onlineUsers.get(senderId.toString());
-    if (senderSocket) io.to(senderSocket).emit("pairRequestResponded", { accepted: !!accept });
+    const notifySender = (event, payload) => senderSocket && io.to(senderSocket).emit(event, payload);
 
-    if (!accept) {
-      return res.json({ success: true, message: "Demande refusée." });
-    }
+    notifySender("pairRequestResponded", { accepted: !!accept });
+
+    if (!accept) return res.json({ success: true, message: "Demande refusée." });
 
     // Acceptation : création d’un roomId unique
     const roomId = `${senderId}_${currentUser._id}_${Date.now()}`;
-    if (senderSocket) {
-      io.to(senderSocket).emit("pairConfirmed", {
-        pair: { id: currentUser._id, name: currentUser.username, avatar: currentUser.avatar },
-        roomId,
-      });
-    }
+    notifySender("pairConfirmed", {
+      pair: { id: currentUser._id, name: currentUser.username, avatar: currentUser.avatar },
+      roomId,
+    });
 
     const currentSocket = onlineUsers.get(currentUser._id.toString());
     if (currentSocket) {
@@ -115,7 +113,7 @@ exports.respondToRequest = async (req, res) => {
       });
     }
 
-    res.json({
+    return res.json({
       success: true,
       message: "Demande acceptée.",
       pair: { id: sender._id, name: sender.username, avatar: sender.avatar },
@@ -123,7 +121,7 @@ exports.respondToRequest = async (req, res) => {
     });
   } catch (error) {
     console.error("Erreur respondToRequest:", error);
-    res.status(500).json({ success: false, message: "Erreur lors de la réponse à la demande." });
+    return res.status(500).json({ success: false, message: "Erreur lors de la réponse à la demande." });
   }
 };
 
@@ -157,10 +155,10 @@ exports.sendMessage = async (req, res) => {
       });
     }
 
-    res.status(201).json({ success: true, message });
+    return res.status(201).json({ success: true, message });
   } catch (error) {
     console.error("Erreur sendMessage:", error);
-    res.status(500).json({ success: false, message: "Erreur lors de l'envoi du message." });
+    return res.status(500).json({ success: false, message: "Erreur lors de l'envoi du message." });
   }
 };
 
@@ -169,7 +167,6 @@ exports.getMessages = async (req, res) => {
   try {
     const userId = req.user.id;
     const pairId = req.params.pairId;
-
     if (!pairId) return res.status(400).json({ message: "ID du pair manquant" });
 
     const messages = await ConfideMessage.find({
@@ -179,26 +176,25 @@ exports.getMessages = async (req, res) => {
       ],
     }).sort({ createdAt: 1 });
 
-    res.json(messages);
+    return res.json(messages);
   } catch (error) {
     console.error("Erreur getMessages:", error);
-    res.status(500).json({ message: "Erreur serveur lors de la récupération des messages" });
+    return res.status(500).json({ message: "Erreur serveur lors de la récupération des messages" });
   }
 };
 
 // -------------------- Demandes en attente --------------------
 exports.getPendingRequests = async (req, res) => {
   try {
-    // Récupère uniquement les demandes toujours actives
     const pendingUsers = await User.find({
       pendingRequest: req.user.id,
       pendingRequestAccepted: false,
       pendingRequestRefused: false,
     }).select("username avatar");
-    res.json(pendingUsers);
+    return res.json(pendingUsers);
   } catch (error) {
     console.error("Erreur getPendingRequests:", error);
-    res.status(500).json({ message: "Erreur serveur lors de la récupération des demandes en attente." });
+    return res.status(500).json({ message: "Erreur serveur lors de la récupération des demandes en attente." });
   }
 };
 
@@ -206,8 +202,7 @@ exports.getPendingRequests = async (req, res) => {
 exports.checkPendingStatus = async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
-
-    if (!user.pendingRequest) return res.json({ pending: false });
+    if (!user?.pendingRequest) return res.json({ pending: false });
 
     const senderId = user.pendingRequest.toString();
     const sender = await User.findById(senderId).select("username avatar");
@@ -218,14 +213,14 @@ exports.checkPendingStatus = async (req, res) => {
       return res.json({ pending: false });
     }
 
-    res.json({
+    return res.json({
       pending: true,
       accepted: false,
       pair: { id: sender._id, name: sender.username, avatar: sender.avatar },
     });
   } catch (error) {
     console.error("Erreur checkPendingStatus:", error);
-    res.status(500).json({ message: "Erreur serveur lors de la vérification de la demande." });
+    return res.status(500).json({ message: "Erreur serveur lors de la vérification de la demande." });
   }
 };
 
@@ -237,10 +232,10 @@ exports.requestAnonymity = async (req, res) => {
 
     user.isAnonymous = true;
     await user.save();
-    res.json({ success: true, message: "Anonymat activé." });
+    return res.json({ success: true, message: "Anonymat activé." });
   } catch (error) {
     console.error("Erreur requestAnonymity:", error);
-    res.status(500).json({ message: "Erreur lors de la demande d’anonymat." });
+    return res.status(500).json({ message: "Erreur lors de la demande d’anonymat." });
   }
 };
 
@@ -252,9 +247,9 @@ exports.revealAnonymity = async (req, res) => {
 
     user.isAnonymous = false;
     await user.save();
-    res.json({ success: true, message: "Anonymat levé." });
+    return res.json({ success: true, message: "Anonymat levé." });
   } catch (error) {
     console.error("Erreur revealAnonymity:", error);
-    res.status(500).json({ message: "Erreur lors de la levée de l’anonymat." });
+    return res.status(500).json({ message: "Erreur lors de la levée de l’anonymat." });
   }
 };

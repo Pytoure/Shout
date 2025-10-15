@@ -1,3 +1,4 @@
+// frontend/src/pages/DemandesPair.js
 import React, { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { getPendingRequests, respondToRequest } from "../services/api";
@@ -14,8 +15,9 @@ const DemandesPair = () => {
 
   const token = localStorage.getItem("token");
   const userId = localStorage.getItem("userId");
+  const username =
+    JSON.parse(localStorage.getItem("user") || "{}")?.username || "Anonyme";
 
-  // -------------------- Fetch des demandes --------------------
   const fetchRequests = useCallback(async () => {
     if (!token) return;
     try {
@@ -24,7 +26,7 @@ const DemandesPair = () => {
         setRequests(prev => {
           const newRequests = res
             .filter(u => u._id !== userId && !prev.some(r => r.senderId === u._id))
-            .map(u => ({ senderId: u._id }));
+            .map(u => ({ senderId: u._id, senderName: u.username || "Anonyme" }));
           return [...newRequests, ...prev];
         });
       }
@@ -36,29 +38,31 @@ const DemandesPair = () => {
     }
   }, [token, userId]);
 
-  // -------------------- Socket & Effets --------------------
   useEffect(() => {
     if (!userId) return;
-    connectUser(userId, "Anonyme");
+    connectUser(userId, username);
 
-    const handleNewPairRequest = ({ senderId }) => {
-      if (senderId === userId) return; // ne pas ajouter sa propre demande
+    const handleNewPairRequest = ({ sender }) => {
+      if (sender._id === userId) return;
       setRequests(prev => {
-        if (prev.some(r => r.senderId === senderId)) return prev;
-        return [{ senderId }, ...prev];
+        if (prev.some(r => r.senderId === sender._id)) return prev;
+        return [{ senderId: sender._id, senderName: sender.username || "Anonyme" }, ...prev];
       });
       toast.info("Nouvelle demande de pair !");
     };
 
-    const handlePairConfirmed = ({ pair }) => {
-      if (pair) {
-        setRequests(prev => prev.filter(r => r.senderId !== pair.id));
+    const handlePairResponded = ({ pair, accepted }) => {
+      if (!pair) return;
+      setRequests(prev => prev.filter(r => r.senderId !== pair._id));
+      if (accepted) {
         navigate("/ChatConfie", { state: { pair } });
+      } else {
+        toast.info("La demande a été refusée par le pair.");
       }
     };
 
     socket.on("newPairRequest", handleNewPairRequest);
-    socket.on("pairConfirmed", handlePairConfirmed);
+    socket.on("pairConfirmed", handlePairResponded);
 
     fetchRequests();
     const interval = setInterval(fetchRequests, 5000);
@@ -66,29 +70,27 @@ const DemandesPair = () => {
     return () => {
       clearInterval(interval);
       socket.off("newPairRequest", handleNewPairRequest);
-      socket.off("pairConfirmed", handlePairConfirmed);
+      socket.off("pairConfirmed", handlePairResponded);
       disconnectUser(userId);
     };
-  }, [fetchRequests, userId, navigate]);
+  }, [fetchRequests, userId, navigate, username]);
 
-  // -------------------- Réponse aux demandes --------------------
   const handleResponse = async (senderId, accept) => {
     try {
       setRequests(prev => prev.filter(r => r.senderId !== senderId));
 
       const res = await respondToRequest(token, { senderId, accept });
 
-      // Notification socket optionnelle
       socket.emit("respondPair", {
         responderId: userId,
         senderId,
         accept,
-        responderName: "Anonyme",
+        responderName: username,
       });
 
       if (accept) {
         toast.success("Demande acceptée !");
-        navigate("/ChatConfie", { state: { pair: res.pair } });
+        if (res?.pair) navigate("/ChatConfie", { state: { pair: res.pair } });
       } else {
         toast.info("Demande refusée.");
       }
@@ -98,7 +100,6 @@ const DemandesPair = () => {
     }
   };
 
-  // -------------------- UI --------------------
   return (
     <div className="min-h-screen bg-gradient-to-b from-blue-50 to-white flex flex-col pt-6 px-4">
       <ToastContainer position="top-right" autoClose={3000} />
@@ -126,7 +127,7 @@ const DemandesPair = () => {
             >
               <div className="flex items-center gap-3">
                 <CgProfile className="w-10 h-10 text-gray-400" />
-                <span>Anonyme</span>
+                <span>{req.senderName}</span>
               </div>
               <div className="flex gap-2">
                 <button

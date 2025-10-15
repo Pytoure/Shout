@@ -29,27 +29,19 @@ const ChatConfie = () => {
   const [input, setInput] = useState("");
   const [anonymityRequestSent, setAnonymityRequestSent] = useState(false);
   const [anonymityRevealed, setAnonymityRevealed] = useState(false);
-  const [pairName, setPairName] = useState(pair?.name || "Anonyme");
+  const [pairName, setPairName] = useState(pair?.username || "Anonyme");
   const [pairAvatar, setPairAvatar] = useState(pair?.avatar || null);
 
   const messagesEndRef = useRef(null);
 
-  // Connect socket and register user
+  // --- Socket connection & listeners ---
   useEffect(() => {
     if (!userId) return;
     connectUser(userId, username);
 
     const handleNewMessage = (msg) => {
       if (!msg) return;
-
-      // check if this message belongs to the current pair
-      const otherId = pair?.id || msg.senderId === userId ? msg.receiverId : msg.senderId;
-      if (!otherId) return;
-
-      // set pair info if not defined
-      if (!pair) {
-        setPair({ id: otherId, name: "Anonyme", avatar: null });
-      }
+      if (!pair) setPair({ id: msg.senderId === userId ? msg.receiverId : msg.senderId, username: "Anonyme" });
 
       const normalized = {
         _id: msg._id || msg.id || Date.now(),
@@ -57,15 +49,15 @@ const ChatConfie = () => {
         sender: msg.senderId === userId ? "me" : "peer",
         createdAt: msg.createdAt || new Date().toISOString(),
       };
+
       setMessages((prev) => [...prev, normalized]);
     };
 
-    const handlePairConfirmed = (payload) => {
-      if (payload && payload.pair) {
-        setPair(payload.pair);
-        setPairName(payload.pair.name || "Anonyme");
-        setPairAvatar(payload.pair.avatar || null);
-      }
+    const handlePairConfirmed = ({ pair }) => {
+      if (!pair) return;
+      setPair(pair);
+      setPairName(pair.username || "Anonyme");
+      setPairAvatar(pair.avatar || null);
     };
 
     socket.on("newMessage", handleNewMessage);
@@ -76,10 +68,9 @@ const ChatConfie = () => {
       socket.off("pairConfirmed", handlePairConfirmed);
       disconnectUser(userId);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pair, userId]);
+  }, [pair, userId, username]);
 
-  // Initial fetch messages via API
+  // --- Fetch initial messages ---
   useEffect(() => {
     const loadMessages = async () => {
       if (!pair || !pair.id) return;
@@ -98,19 +89,19 @@ const ChatConfie = () => {
       }
     };
     loadMessages();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pair]);
+  }, [pair, token, userId]);
 
-  // Auto scroll
+  // --- Auto scroll to bottom ---
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  // --- Send message ---
   const handleSend = async () => {
-    if (!input.trim() || !pair || !pair.id) return;
+    if (!input.trim() || !pair?.id) return;
     const textToSend = input.trim();
-
     const tempId = `tmp-${Date.now()}`;
+
     setMessages((prev) => [
       ...prev,
       { _id: tempId, text: textToSend, sender: "me", createdAt: new Date().toISOString() },
@@ -127,7 +118,7 @@ const ChatConfie = () => {
         receiverId: pair.id,
         text: textToSend,
         createdAt: saved.createdAt || new Date().toISOString(),
-        _id: saved._id || saved.id || undefined,
+        _id: saved._id || saved.id,
       });
     } catch (err) {
       console.error("sendMessageToPeer error:", err);
@@ -135,8 +126,9 @@ const ChatConfie = () => {
     }
   };
 
+  // --- Request anonymity ---
   const requestAnonymity = async () => {
-    if (!pair || !pair.id) return;
+    if (!pair?.id) return;
     try {
       await requestAnonymityAPI(token, pair.id);
       setAnonymityRequestSent(true);
@@ -147,8 +139,9 @@ const ChatConfie = () => {
     }
   };
 
+  // --- Reveal anonymity ---
   const revealAnonymity = async () => {
-    if (!pair || !pair.id) return;
+    if (!pair?.id) return;
     try {
       const data = await revealAnonymityAPI(token, pair.id);
       setAnonymityRevealed(true);
@@ -173,12 +166,10 @@ const ChatConfie = () => {
     <div className="min-h-screen bg-gray-50 flex flex-col pt-16">
       <ToastContainer position="top-right" autoClose={3000} />
 
+      {/* Header */}
       <div className="fixed top-0 left-0 right-0 z-50 bg-white shadow-md flex items-center justify-between px-4 py-3">
         <div className="flex items-center gap-3">
-          <button
-            onClick={() => navigate(-1)}
-            className="text-gray-700 hover:text-blue-600 flex items-center gap-2"
-          >
+          <button onClick={() => navigate(-1)} className="text-gray-700 hover:text-blue-600 flex items-center gap-2">
             <AiOutlineArrowLeft className="text-2xl" />
           </button>
           <div>
@@ -192,9 +183,7 @@ const ChatConfie = () => {
             <>
               <button
                 onClick={requestAnonymity}
-                className={`p-2 rounded-full ${
-                  anonymityRequestSent ? "bg-gray-200 text-gray-400" : "bg-blue-600 text-white"
-                }`}
+                className={`p-2 rounded-full ${anonymityRequestSent ? "bg-gray-200 text-gray-400" : "bg-blue-600 text-white"}`}
               >
                 <FaUserSecret />
               </button>
@@ -203,10 +192,13 @@ const ChatConfie = () => {
               </button>
             </>
           )}
-          {anonymityRevealed && pairAvatar && <img src={pairAvatar} alt={pairName} className="w-10 h-10 rounded-full" />}
+          {anonymityRevealed && pairAvatar && (
+            <img src={pairAvatar} alt={pairName} className="w-10 h-10 rounded-full" />
+          )}
         </div>
       </div>
 
+      {/* Messages */}
       <div className="flex-1 overflow-y-auto p-4 mt-20 space-y-3">
         {messages.length === 0 && (
           <p className="text-gray-400 text-center mt-10">Commencez la conversation en toute confiance ! 🌟</p>
@@ -223,6 +215,7 @@ const ChatConfie = () => {
         <div ref={messagesEndRef} />
       </div>
 
+      {/* Input */}
       <div className="flex items-center p-3 border-t border-gray-300 bg-white">
         <input
           type="text"
@@ -232,10 +225,7 @@ const ChatConfie = () => {
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleSend()}
         />
-        <button
-          onClick={handleSend}
-          className="bg-blue-600 text-white p-3 rounded-xl hover:bg-blue-700 transition"
-        >
+        <button onClick={handleSend} className="bg-blue-600 text-white p-3 rounded-xl hover:bg-blue-700 transition">
           <AiOutlineSend className="text-xl" />
         </button>
       </div>

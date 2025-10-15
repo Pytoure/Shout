@@ -1,10 +1,13 @@
-// frontend/src/pages/MeConfier.js
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import BottomNav from "../components/BottomNav";
 import { AiOutlineArrowLeft } from "react-icons/ai";
 import { FiBell } from "react-icons/fi";
-import { connectToPeer, getPendingRequests } from "../services/api";
+import {
+  connectToPeer,
+  getPendingRequests,
+  checkPendingRequest,
+} from "../services/api";
 import socket, { connectUser, disconnectUser } from "../services/socket";
 
 const MeConfier = () => {
@@ -18,7 +21,8 @@ const MeConfier = () => {
 
   const token = localStorage.getItem("token");
   const userId = localStorage.getItem("userId");
-  const username = JSON.parse(localStorage.getItem("user") || "{}")?.username || "Anonyme";
+  const username =
+    JSON.parse(localStorage.getItem("user") || "{}")?.username || "Anonyme";
 
   const emotionsList = [
     { value: "heureux", label: "😊 Heureux" },
@@ -44,23 +48,22 @@ const MeConfier = () => {
 
   // --- Init Socket.IO ---
   useEffect(() => {
-    if (userId) {
-      connectUser(userId, username);
-    }
+    if (userId) connectUser(userId, username);
 
-    // Listen for backend events
-    socket.on("pairRequestResponded", (payload) => {
-      if (payload.accepted && payload.pair) {
+    socket.on("pairConfirmed", (payload) => {
+      if (payload?.pair) {
         setLoading(false);
         navigate("/ChatConfie", { state: { pair: payload.pair, emotion } });
-      } else if (!payload.accepted) {
-        setStatus("Votre demande a été refusée.");
-        setLoading(false);
       }
     });
 
+    socket.on("newPairRequest", () => {
+      setPendingRequestCount((prev) => prev + 1);
+    });
+
     return () => {
-      socket.off("pairRequestResponded");
+      socket.off("pairConfirmed");
+      socket.off("newPairRequest");
       disconnectUser(userId);
     };
   }, [userId, username, navigate, emotion]);
@@ -69,8 +72,16 @@ const MeConfier = () => {
   useEffect(() => {
     const fetchPending = async () => {
       try {
-        const res = await getPendingRequests(token);
-        setPendingRequestCount(Array.isArray(res) ? res.length : 0);
+        const statusRes = await checkPendingRequest(token);
+        if (statusRes?.pending) {
+          setStatus("🔔 Vous avez une demande en attente.");
+          setLoading(false);
+        } else {
+          setStatus("");
+        }
+
+        const requests = await getPendingRequests(token);
+        setPendingRequestCount(Array.isArray(requests) ? requests.length : 0);
       } catch (err) {
         console.error("fetchPending error:", err);
       }

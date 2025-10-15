@@ -302,6 +302,7 @@ export const getPendingRequests = async (token) => {
     return res.data;
   } catch (err) {
     handleError(err, "getPendingRequests");
+    return { requests: [] }; // <- Important pour éviter le chargement infini
   }
 };
 
