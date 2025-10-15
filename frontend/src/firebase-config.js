@@ -2,6 +2,7 @@
 import { initializeApp } from "firebase/app";
 import { getMessaging, getToken, onMessage } from "firebase/messaging";
 
+// Configuration Firebase depuis les variables d'environnement
 const firebaseConfig = {
   apiKey: process.env.REACT_APP_FIREBASE_API_KEY,
   authDomain: process.env.REACT_APP_FIREBASE_AUTH_DOMAIN,
@@ -17,7 +18,10 @@ const app = initializeApp(firebaseConfig);
 // Initialiser Firebase Cloud Messaging
 const messaging = getMessaging(app);
 
-// Fonction pour demander la permission et récupérer le token FCM
+/**
+ * Demander la permission de notification et récupérer le token FCM
+ * @returns {Promise<string|null>} Le token FCM ou null si refusé
+ */
 export const requestFirebaseNotificationPermission = async () => {
   try {
     const permission = await Notification.requestPermission();
@@ -26,6 +30,7 @@ export const requestFirebaseNotificationPermission = async () => {
     const token = await getToken(messaging, {
       vapidKey: process.env.REACT_APP_FIREBASE_VAPID_KEY,
     });
+
     return token;
   } catch (err) {
     console.error("Permission notification Firebase refusée :", err);
@@ -33,7 +38,10 @@ export const requestFirebaseNotificationPermission = async () => {
   }
 };
 
-// Fonction pour écouter les notifications entrantes en foreground
+/**
+ * Écoute les notifications entrantes en foreground
+ * @returns {Promise<Object>} Payload de la notification
+ */
 export const onMessageListener = () =>
   new Promise((resolve) => {
     onMessage(messaging, (payload) => {
