@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+// frontend/src/pages/MeConfier.js
+import React, { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import BottomNav from "../components/BottomNav";
 import { AiOutlineArrowLeft } from "react-icons/ai";
@@ -46,6 +47,26 @@ const MeConfier = () => {
     { value: "female", label: "👩 Femme" },
   ];
 
+  // --- Fonction fetch pending requests avec useCallback ---
+  const fetchPendingRequests = useCallback(async () => {
+    try {
+      const statusRes = await checkPendingRequest(token);
+      if (statusRes?.pending) {
+        setStatus("🔔 Vous avez une demande en attente.");
+        setLoading(false);
+      } else {
+        setStatus("");
+      }
+
+      const requests = await getPendingRequests(token);
+      setPendingRequestCount(Array.isArray(requests) ? requests.length : 0);
+    } catch (err) {
+      console.error("fetchPendingRequests error:", err);
+      setPendingRequestCount(0);
+      setStatus("");
+    }
+  }, [token]);
+
   // --- Init Socket.IO ---
   useEffect(() => {
     if (userId) connectUser(userId, username);
@@ -70,26 +91,10 @@ const MeConfier = () => {
 
   // --- Pending requests polling ---
   useEffect(() => {
-    const fetchPending = async () => {
-      try {
-        const statusRes = await checkPendingRequest(token);
-        if (statusRes?.pending) {
-          setStatus("🔔 Vous avez une demande en attente.");
-          setLoading(false);
-        } else {
-          setStatus("");
-        }
-
-        const requests = await getPendingRequests(token);
-        setPendingRequestCount(Array.isArray(requests) ? requests.length : 0);
-      } catch (err) {
-        console.error("fetchPending error:", err);
-      }
-    };
-    fetchPending();
-    const interval = setInterval(fetchPending, 5000);
+    fetchPendingRequests();
+    const interval = setInterval(fetchPendingRequests, 5000);
     return () => clearInterval(interval);
-  }, [token]);
+  }, [fetchPendingRequests]);
 
   // --- Handle Connect ---
   const handleConnect = async () => {

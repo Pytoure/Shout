@@ -1,4 +1,3 @@
-// frontend/src/pages/DemandesPair.js
 import React, { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { getPendingRequests, respondToRequest } from "../services/api";
@@ -23,15 +22,19 @@ const DemandesPair = () => {
     try {
       const res = await getPendingRequests(token);
       if (Array.isArray(res)) {
-        setRequests(prev => {
-          const newRequests = res
-            .filter(u => u._id !== userId && !prev.some(r => r.senderId === u._id))
-            .map(u => ({ senderId: u._id, senderName: u.username || "Anonyme" }));
-          return [...newRequests, ...prev];
-        });
+        // On filtre les demandes pour ne pas inclure soi-même
+        const filtered = res
+          .filter(u => u._id !== userId)
+          .map(u => ({ senderId: u._id, senderName: u.username || "Anonyme" }));
+        setRequests(filtered);
+        setStatus(filtered.length === 0 ? "Aucune demande en attente." : "");
+      } else {
+        setRequests([]);
+        setStatus("Aucune demande en attente.");
       }
     } catch (err) {
       console.error("fetchRequests error:", err);
+      setRequests([]);
       setStatus("Erreur de connexion au serveur.");
     } finally {
       setLoading(false);
@@ -112,7 +115,7 @@ const DemandesPair = () => {
 
       <h1 className="text-2xl font-bold text-blue-600 mb-6">Demandes de Pair</h1>
 
-      {status && <p className="text-red-500 mb-4">{status}</p>}
+      {status && <p className="text-gray-700 mb-4">{status}</p>}
 
       {loading ? (
         <p>Chargement des demandes...</p>
