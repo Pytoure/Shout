@@ -1,6 +1,7 @@
+// NotificationContext.js
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import socket from "../services/socket";
-import { getPendingRequests } from "../services/api";
+import { getPendingRequests, markNotificationRead } from "../services/api";
 
 // Firebase
 import { initializeApp } from "firebase/app";
@@ -25,13 +26,13 @@ export const NotificationProvider = ({ children }) => {
   const [list, setList] = useState([]);
   const token = localStorage.getItem("token");
 
-  // --- Ajouter notification locale ---
+  // --- Ajouter notification locale (évite doublons) ---
   const addNotification = useCallback((notif) => {
     setList((prev) => {
       if (prev.some((n) => n._id === notif._id)) return prev;
+      showPushNotification(notif);
       return [notif, ...prev];
     });
-    showPushNotification(notif);
   }, []);
 
   // --- Marquer comme lu localement ---
@@ -39,6 +40,17 @@ export const NotificationProvider = ({ children }) => {
     setList((prev) =>
       prev.map((n) => (n._id === id ? { ...n, isRead: true } : n))
     );
+  };
+
+  // --- Marquer comme lu localement et côté backend ---
+  const markNotificationReadAndLocal = async (id) => {
+    try {
+      if (!token) return;
+      await markNotificationRead(id, token);
+      markReadLocal(id);
+    } catch (err) {
+      console.error("Erreur marquer notification lu:", err);
+    }
   };
 
   // --- Notifications push navigateur ---
@@ -80,7 +92,7 @@ export const NotificationProvider = ({ children }) => {
         }
         break;
       default:
-        title = "Nouvelle notification";
+        title = notif.sender || "Nouvelle notification";
         icon = "/icons/notification.png";
         sound = "/sounds/notification_default.mp3";
         break;
@@ -104,6 +116,7 @@ export const NotificationProvider = ({ children }) => {
       e.preventDefault();
       window.focus();
       if (notification.data) window.location.href = notification.data;
+      markNotificationReadAndLocal(notif._id);
       notification.close();
     };
   };
@@ -129,52 +142,36 @@ export const NotificationProvider = ({ children }) => {
     }
   }, [token]);
 
-  // --- Socket notifications entrantes ---
+  // --- Gestion notifications socket ---
   useEffect(() => {
     fetchInitialNotifications();
 
-    const handleNewPairRequest = (payload) => {
-      addNotification({
-        _id: payload._id || Date.now().toString(),
-        type: "pair_request",
-        sender: payload.sender,
-        content: "Nouvelle demande de pair",
-        payload: { link: "/notifications" },
-        isRead: false,
-      });
-    };
-
-    const handleNewMessage = (payload) => {
-      addNotification({
-        _id: payload._id || Date.now().toString(),
-        type: "message",
-        sender: payload.sender,
-        content: payload.text,
-        payload: payload.link ? { link: payload.link } : {},
-        isRead: false,
-      });
-    };
-
-    const handleNewShout = (payload) => {
-      addNotification({
-        _id: payload._id || Date.now().toString(),
-        type: "shout",
-        sender: payload.sender,
-        content: payload.content,
+    const handleNewNotification = (payload, type) => {
+      const id = payload._id || payload.messageId || type + payload.content;
+      const notif = {
+        _id: id,
+        type,
+        sender: payload.sender || payload.notification?.title || "Système",
+        content: payload.text || payload.content || payload.notification?.body || "",
         emotion: payload.emotion,
-        payload: payload.link ? { link: payload.link } : {},
+        payload: payload.link
+          ? { link: payload.link }
+          : payload.notification?.click_action
+          ? { link: payload.notification.click_action }
+          : {},
         isRead: false,
-      });
+      };
+      addNotification(notif);
     };
 
-    socket.on("newPairRequest", handleNewPairRequest);
-    socket.on("newMessage", handleNewMessage);
-    socket.on("newShout", handleNewShout);
+    socket.on("newPairRequest", (payload) => handleNewNotification(payload, "pair_request"));
+    socket.on("newMessage", (payload) => handleNewNotification(payload, "message"));
+    socket.on("newShout", (payload) => handleNewNotification(payload, "shout"));
 
     return () => {
-      socket.off("newPairRequest", handleNewPairRequest);
-      socket.off("newMessage", handleNewMessage);
-      socket.off("newShout", handleNewShout);
+      socket.off("newPairRequest");
+      socket.off("newMessage");
+      socket.off("newShout");
     };
   }, [fetchInitialNotifications, addNotification]);
 
@@ -182,25 +179,18 @@ export const NotificationProvider = ({ children }) => {
   useEffect(() => {
     if (!token) return;
 
-    // Demander permission et récupérer le token FCM
-    getToken(messaging, {
-      vapidKey: process.env.REACT_APP_FIREBASE_VAPID_KEY,
-    })
+    getToken(messaging, { vapidKey: process.env.REACT_APP_FIREBASE_VAPID_KEY })
       .then((currentToken) => {
         if (currentToken) {
           console.log("FCM Token:", currentToken);
-          // Ici tu peux envoyer le token au backend pour push notifications
+          // envoyer token au backend si nécessaire
         } else {
           console.log("Pas de token FCM disponible");
         }
       })
-      .catch((err) => {
-        console.error("Erreur récupération FCM token:", err);
-      });
+      .catch((err) => console.error("Erreur récupération FCM token:", err));
 
-    // Écouter messages FCM en foreground
     const unsubscribe = onMessage(messaging, (payload) => {
-      console.log("FCM message reçu:", payload);
       const notif = {
         _id: payload?.messageId || Date.now().toString(),
         type: "fcm",
@@ -218,7 +208,7 @@ export const NotificationProvider = ({ children }) => {
   }, [token, addNotification]);
 
   return (
-    <NotificationContext.Provider value={{ list, addNotification, markReadLocal }}>
+    <NotificationContext.Provider value={{ list, addNotification, markReadLocal, markNotificationReadAndLocal }}>
       {children}
     </NotificationContext.Provider>
   );
