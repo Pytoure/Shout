@@ -170,4 +170,19 @@ export const checkPendingRequest = async (token) => {
   } catch { return { pending: false, accepted: false, pair: null }; }
 };
 
+// --- NOTIFICATIONS ---
+export const markNotificationRead = async (token, notificationId) => {
+  if (!token || !notificationId) throw new Error("Données manquantes pour markNotificationRead");
+  try {
+    const res = await axiosInstance.put(
+      `/notifications/${notificationId}/read`,
+      {},
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    return res.data;
+  } catch (err) {
+    handleError(err, "markNotificationRead");
+  }
+};
+
 export default axiosInstance;
