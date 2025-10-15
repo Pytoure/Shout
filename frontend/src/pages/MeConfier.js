@@ -125,7 +125,7 @@ const MeConfier = () => {
         <h1 className="text-2xl font-extrabold text-blue-600">Me confier</h1>
 
         <div className="relative">
-          <button onClick={() => navigate("/Notifications")} className="text-gray-700 hover:text-blue-600 transition" title="Voir les notifications">
+          <button onClick={() => navigate("/NotificationsPage")} className="text-gray-700 hover:text-blue-600 transition" title="Voir les notifications">
             <FiBell className="text-2xl" />
             {pendingRequestCount > 0 && (
               <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs w-5 h-5 flex items-center justify-center rounded-full">

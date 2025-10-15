@@ -19,6 +19,7 @@ import ChatConfie from "./pages/ChatConfie";
 import Upload from "./pages/Upload";
 import GEM from "./pages/GEM";
 import EditProfile from "./pages/EditProfile";
+import NotificationsPage from "./pages/NotificationsPage";
 
 function App() {
   return (
@@ -45,6 +46,7 @@ function App() {
               { path: "/upload", Component: Upload },
               { path: "/gem", Component: GEM },
               { path: "/edit-profile", Component: EditProfile },
+              { path: "/NotificationsPage", Component: NotificationsPage },
             ].map(({ path, Component }) => (
               <Route
                 key={path}
