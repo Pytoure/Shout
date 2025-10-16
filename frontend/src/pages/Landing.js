@@ -8,7 +8,7 @@ import { CgProfile } from "react-icons/cg";
 import { getShouts, addReaction, followUser, unfollowUser } from "../services/api";
 import socket from "../services/socket";
 
-/* 🎨 Couleurs des émotions */
+/* 🎨 Couleurs et polices par émotion */
 const emotionColors = {
   amour: { gradient: "from-pink-300 to-red-400", font: "font-serif" },
   coeur_brise: { gradient: "from-gray-300 to-gray-500", font: "font-sans" },
@@ -224,7 +224,7 @@ const Landing = () => {
       <Header />
 
       {/* Barre de filtrage */}
-       <div className="flex gap-2 overflow-x-auto py-2 px-4 fixed top-[65px] left-1/2 transform -translate-x-1/2 max-w-md bg-white z-40 shadow-md rounded-b-lg">
+      <div className="flex gap-2 overflow-x-auto py-2 px-4 fixed top-[65px] left-1/2 transform -translate-x-1/2 max-w-md bg-white z-40 shadow-md rounded-b-lg">
         <button
           onClick={() => setFilter("all")}
           className={`px-3 py-1 rounded-full border ${filter === "all" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
@@ -264,7 +264,6 @@ const Landing = () => {
               className={`relative rounded-2xl shadow-md flex flex-col justify-between p-4 snap-start bg-gradient-to-r ${emotionColors[shout.emotion]?.gradient || "from-white to-gray-200"} ${emotionColors[shout.emotion]?.font || "font-sans"}`}
               style={{ minHeight: "100vh" }}
             >
-
               {/* Contenu texte + audio */}
               <div className="flex-1 overflow-y-auto mb-12">
                 <div className="flex items-center gap-3 mb-2">
@@ -336,7 +335,7 @@ const Landing = () => {
                 ))}
               </div>
 
-              {/* Espace droit pour toggle follow / badges */}
+              {/* Badge émotion + follow */}
               <div className="absolute top-4 right-4 flex flex-col items-center gap-2">
                 <div className="px-3 py-1 rounded-full text-xs font-semibold text-white bg-black/50">
                   {emotionLabels[shout.emotion] || "Autre ✨"}
