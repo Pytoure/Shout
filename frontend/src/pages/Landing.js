@@ -8,23 +8,23 @@ import { CgProfile } from "react-icons/cg";
 import { getShouts, addReaction, followUser, unfollowUser } from "../services/api";
 import socket from "../services/socket";
 
-/* 🎨 Couleurs et polices des émotions */
+/* 🎨 Couleurs des émotions */
 const emotionColors = {
-  amour: { gradient: "from-pink-300 to-red-400", font: "font-serif", text: "text-gray-900" },
-  coeur_brise: { gradient: "from-gray-300 to-gray-500", font: "font-sans", text: "text-gray-900" },
-  joie: { gradient: "from-yellow-200 to-yellow-400", font: "font-sans", text: "text-gray-900" },
-  tristesse: { gradient: "from-blue-200 to-blue-400", font: "font-serif", text: "text-gray-100" },
-  depression: { gradient: "from-gray-700 to-black", font: "font-mono", text: "text-gray-300" },
-  colere: { gradient: "from-red-400 to-red-600", font: "font-sans", text: "text-gray-900" },
-  jalousie: { gradient: "from-green-200 to-green-400", font: "font-sans", text: "text-gray-900" },
-  stress: { gradient: "from-purple-200 to-purple-400", font: "font-sans", text: "text-gray-900" },
-  nostalgie: { gradient: "from-pink-100 to-purple-200", font: "font-serif", text: "text-gray-900" },
-  solitude: { gradient: "from-gray-200 to-gray-400", font: "font-mono", text: "text-gray-900" },
-  surprise: { gradient: "from-orange-200 to-orange-400", font: "font-sans", text: "text-gray-900" },
-  humour: { gradient: "from-yellow-300 to-orange-300", font: "font-sans", text: "text-gray-900" },
-  peur: { gradient: "from-indigo-200 to-indigo-400", font: "font-mono", text: "text-gray-900" },
-  degout: { gradient: "from-green-300 to-green-500", font: "font-sans", text: "text-gray-900" },
-  autre: { gradient: "from-gray-100 to-gray-300", font: "font-sans", text: "text-gray-900" },
+  amour: { gradient: "from-pink-300 to-red-400", font: "font-serif" },
+  coeur_brise: { gradient: "from-gray-300 to-gray-500", font: "font-sans" },
+  joie: { gradient: "from-yellow-200 to-yellow-400", font: "font-sans" },
+  tristesse: { gradient: "from-blue-200 to-blue-400", font: "font-serif" },
+  depression: { gradient: "from-gray-700 to-black", font: "font-mono" },
+  colere: { gradient: "from-red-400 to-red-600", font: "font-sans" },
+  jalousie: { gradient: "from-green-200 to-green-400", font: "font-sans" },
+  stress: { gradient: "from-purple-200 to-purple-400", font: "font-sans" },
+  nostalgie: { gradient: "from-pink-100 to-purple-200", font: "font-serif" },
+  solitude: { gradient: "from-gray-200 to-gray-400", font: "font-mono" },
+  surprise: { gradient: "from-orange-200 to-orange-400", font: "font-sans" },
+  humour: { gradient: "from-yellow-300 to-orange-300", font: "font-sans" },
+  peur: { gradient: "from-indigo-200 to-indigo-400", font: "font-mono" },
+  degout: { gradient: "from-green-300 to-green-500", font: "font-sans" },
+  autre: { gradient: "from-gray-100 to-gray-300", font: "font-sans" },
 };
 
 /* 🏷 Labels des émotions */
@@ -93,6 +93,7 @@ const Landing = () => {
   const userId = localStorage.getItem("userId");
   const audioRefs = useRef({});
 
+  /* 🔌 Connexion socket & réception shouts / réactions */
   useEffect(() => {
     if (!userId) return;
     socket.connect();
@@ -112,6 +113,7 @@ const Landing = () => {
     return () => socket.disconnect();
   }, [userId]);
 
+  /* 📥 Récupération shouts initiaux */
   useEffect(() => {
     const fetchShouts = async () => {
       setLoading(true);
@@ -134,6 +136,7 @@ const Landing = () => {
     fetchShouts();
   }, [token]);
 
+  /* 🔍 Réaction actuelle de l'utilisateur */
   const userReaction = useMemo(
     () => (shout) => {
       for (let r of reactionsList) {
@@ -144,6 +147,7 @@ const Landing = () => {
     [userId]
   );
 
+  /* 💖 Gérer réaction */
   const handleReaction = async (shoutId, type) => {
     setShouts((prev) =>
       prev.map((s) => {
@@ -160,10 +164,11 @@ const Landing = () => {
       })
     );
     setActivePulse(`${shoutId}-${type}`);
-    setTimeout(() => setActivePulse(null), 400);
+    setTimeout(() => setActivePulse(null), 350);
     addReaction(token, shoutId, type).catch((err) => console.error(err));
   };
 
+  /* 🔄 Toggle follow */
   const toggleFollow = async (shoutUserId) => {
     const isFollowing = followingUsers[shoutUserId];
     setFollowingUsers((prev) => ({ ...prev, [shoutUserId]: !isFollowing }));
@@ -175,6 +180,7 @@ const Landing = () => {
     }
   };
 
+  /* 🔎 Filtrage shouts */
   const filteredShouts =
     filter === "all"
       ? shouts
@@ -182,6 +188,7 @@ const Landing = () => {
       ? shouts.filter((s) => s.audio)
       : shouts.filter((s) => s.emotion === filter);
 
+  /* ⏱ Gestion audio */
   const formatTime = (seconds) => {
     const m = Math.floor(seconds / 60).toString().padStart(2, "0");
     const s = Math.floor(seconds % 60).toString().padStart(2, "0");
@@ -205,17 +212,23 @@ const Landing = () => {
     if (audio) audio.currentTime = Math.min(Math.max(audio.currentTime + offset, 0), audio.duration);
   };
 
+  /* ✨ Styles animations */
   const pulseStyle = `
     @keyframes pulse-pop {
-      0% { transform: scale(1); opacity: 0.8; }
-      30% { transform: scale(1.3); opacity: 1; }
-      50% { transform: scale(1.45); opacity: 1; }
-      70% { transform: scale(1.3); opacity: 1; }
-      100% { transform: scale(1); opacity: 0.8; }
+      0% { transform: scale(1); }
+      30% { transform: scale(1.3); }
+      50% { transform: scale(1.45); }
+      70% { transform: scale(1.3); }
+      100% { transform: scale(1); }
     }
-    .pulse-pop {
-      animation: pulse-pop 0.4s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+    .pulse-pop { animation: pulse-pop 0.35s cubic-bezier(0.68, -0.55, 0.27, 1.55); }
+
+    @keyframes reaction-pop {
+      0% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.3); opacity: 0.7; }
+      100% { transform: scale(1); opacity: 1; }
     }
+    .animate-reaction { animation: reaction-pop 0.35s ease-in-out; }
   `;
 
   return (
@@ -224,7 +237,7 @@ const Landing = () => {
       <Header />
 
       {/* Barre de filtrage compacte */}
-      <div className="flex gap-2 overflow-x-auto py-1 px-3 fixed top-[65px] left-1/2 transform -translate-x-1/2 max-w-lg bg-white z-40 shadow-md rounded-full">
+      <div className="flex gap-2 overflow-x-auto py-1 px-2 fixed top-[65px] left-1/2 transform -translate-x-1/2 max-w-[90%] bg-white z-40 shadow-md rounded-full">
         <button
           onClick={() => setFilter("all")}
           className={`px-3 py-1 rounded-full border ${filter === "all" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
@@ -248,31 +261,31 @@ const Landing = () => {
         </button>
       </div>
 
-      {/* Liste des shouts, un à la fois */}
-      <main className="flex-1 px-2 sm:px-4 max-w-md mx-auto h-screen overflow-y-scroll snap-y snap-mandatory pt-[120px] pb-[60px]">
+      {/* Liste des shouts */}
+      <main className="flex-1 px-2 sm:px-4 max-w-md mx-auto h-screen overflow-y-scroll snap-y snap-mandatory pt-[110px] pb-[120px]">
         {loading && <p className="text-center text-gray-400 py-6">Chargement des shouts...</p>}
         {error && <p className="text-center text-red-500 py-6">{error}</p>}
         {!loading && filteredShouts.length === 0 && !error && <p className="text-center text-gray-400 py-6">Aucun shout pour le moment.</p>}
 
         {filteredShouts.map((shout) => {
-          const currentReaction = userReaction(shout);
           const isExpanded = expandedShouts[shout._id] || false;
-          const emotion = emotionColors[shout.emotion] || emotionColors.autre;
+          const isDepression = shout.emotion === "depression";
 
           return (
             <div
               key={shout._id}
-              className={`relative rounded-2xl flex flex-col justify-between p-4 snap-start bg-gradient-to-r ${emotion.gradient} ${emotion.font} ${emotion.text} shadow-lg`}
-              style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}
+              className={`relative rounded-2xl shadow-md flex flex-col justify-between p-4 snap-start bg-gradient-to-r ${emotionColors[shout.emotion]?.gradient || "from-white to-gray-200"} ${emotionColors[shout.emotion]?.font || "font-sans"} ${isDepression ? "text-gray-200" : "text-gray-800"}`}
+              style={{ minHeight: "100vh" }}
             >
+
               {/* Contenu texte + audio */}
-              <div className="flex-1 overflow-y-auto mb-16">
+              <div className="flex-1 overflow-y-auto mb-12">
                 <div className="flex items-center gap-3 mb-2">
                   <div className="w-12 h-12 rounded-full bg-gray-300 overflow-hidden">
                     <img src={shout.user?.avatar || "/default-avatar.png"} alt={shout.user?.username || "Utilisateur"} className="w-full h-full object-cover"/>
                   </div>
                   <div>
-                    <p className="font-semibold text-sm">{shout.user?.username || "Anonyme"}</p>
+                    <p className="text-sm font-semibold">{shout.user?.username || "Anonyme"}</p>
                     <p className="text-xs">{new Date(shout.createdAt).toLocaleString()}</p>
                   </div>
                 </div>
@@ -290,7 +303,10 @@ const Landing = () => {
                   )}
 
                   {shout.audio && (
-                    <div className="mt-2 p-2 border rounded-lg bg-white/80 shadow flex flex-col gap-2 w-full">
+                    <div className="mt-2 p-2 border rounded-lg bg-white shadow flex flex-col gap-2 w-full text-gray-800">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs">🎵 Audio</span>
+                      </div>
                       <audio
                         ref={(el) => (audioRefs.current[shout._id] = el)}
                         src={shout.audio}
@@ -320,34 +336,14 @@ const Landing = () => {
                 </div>
               </div>
 
-              {/* Reactions flottantes au dessus du navbar */}
-              <div className="fixed bottom-[80px] left-1/2 transform -translate-x-1/2 flex gap-2 z-50">
-                {reactionsList.map((reaction) => (
-                  <button
-                    key={reaction.type}
-                    onClick={() => handleReaction(shout._id, reaction.type)}
-                    className={`flex items-center justify-center gap-1 px-3 py-1 rounded-full shadow-md transition-colors text-sm ${
-                      activePulse === `${shout._id}-${reaction.type}` ? "pulse-pop bg-gray-300" : currentReaction === reaction.type ? "bg-gray-300" : "bg-white hover:bg-gray-200"
-                    }`}
-                  >
-                    {reaction.label} {shout.reactions?.[reaction.type]?.length || 0}
-                  </button>
-                ))}
-              </div>
-
-              {/* Toggle follow + badge émotion */}
+              {/* Espace droit pour toggle follow / badges */}
               <div className="absolute top-4 right-4 flex flex-col items-center gap-2">
                 <div className="px-3 py-1 rounded-full text-xs font-semibold text-white bg-black/50">
-                  {emotionLabels[shout.emotion] || "Autre"}
+                  {emotionLabels[shout.emotion] || "Autre ✨"}
                 </div>
-                {shout.user?._id && shout.user._id !== userId && (
-                  <button
-                    onClick={() => toggleFollow(shout.user._id)}
-                    className={`px-2 py-1 rounded-full text-xs font-semibold shadow-md ${
-                      followingUsers[shout.user._id] ? "bg-red-500 text-white" : "bg-green-500 text-white"
-                    }`}
-                  >
-                    {followingUsers[shout.user._id] ? "Se désabonner" : "Suivre"}
+                {shout.user?._id && (
+                  <button onClick={() => toggleFollow(shout.user._id)} className="w-12 h-6 bg-white/70 rounded-full text-[10px] shadow">
+                    {followingUsers[shout.user._id] ? "✓ Follow" : "+ Follow"}
                   </button>
                 )}
               </div>
@@ -355,6 +351,26 @@ const Landing = () => {
           );
         })}
       </main>
+
+      {/* Reactions fixes juste au-dessus de la navbar */}
+      <div className="fixed bottom-[70px] left-0 right-0 flex gap-2 px-4 z-50">
+        {filteredShouts.map((shout) => {
+          const currentReaction = userReaction(shout);
+          const isDepression = shout.emotion === "depression";
+          return reactionsList.map((reaction) => (
+            <button
+              key={`${shout._id}-${reaction.type}`}
+              onClick={() => handleReaction(shout._id, reaction.type)}
+              className={`flex-1 flex items-center justify-center gap-1 text-[10px] sm:text-[12px] py-2 rounded shadow-md transition-all whitespace-nowrap
+                ${activePulse === `${shout._id}-${reaction.type}` ? "animate-reaction bg-gray-300" : currentReaction === reaction.type ? "bg-gray-300" : "hover:bg-gray-200"}
+                ${isDepression ? "text-gray-200" : "text-gray-800"}
+              `}
+            >
+              {reaction.label} {shout.reactions?.[reaction.type]?.length || 0}
+            </button>
+          ));
+        })}
+      </div>
     </Layout>
   );
 };
