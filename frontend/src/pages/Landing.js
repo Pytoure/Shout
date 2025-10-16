@@ -353,7 +353,7 @@ const Landing = () => {
                   ${isDepression ? "text-gray-200" : "text-gray-800"}
                 `}
               >
-                {reaction.label} ({shout.reactions?.[reaction.type]?.length || 0})
+                {reaction.label} {shout.reactions?.[reaction.type]?.length || 0}
               </button>
                 ))}
               </div>
