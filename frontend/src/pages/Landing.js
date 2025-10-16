@@ -8,7 +8,7 @@ import { CgProfile } from "react-icons/cg";
 import { getShouts, addReaction, followUser, unfollowUser } from "../services/api";
 import socket from "../services/socket";
 
-/* 🎨 Couleurs et polices par émotion */
+/* 🎨 Couleurs des émotions */
 const emotionColors = {
   amour: { gradient: "from-pink-300 to-red-400", font: "font-serif" },
   coeur_brise: { gradient: "from-gray-300 to-gray-500", font: "font-sans" },
@@ -216,6 +216,15 @@ const Landing = () => {
     .pulse-pop {
       animation: pulse-pop 0.35s cubic-bezier(0.68, -0.55, 0.27, 1.55);
     }
+
+    @keyframes reaction-pop {
+      0% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.3); opacity: 0.7; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-reaction {
+      animation: reaction-pop 0.35s ease-in-out;
+    }
   `;
 
   return (
@@ -223,8 +232,8 @@ const Landing = () => {
       <style>{pulseStyle}</style>
       <Header />
 
-      {/* Barre de filtrage */}
-      <div className="flex gap-2 overflow-x-auto py-2 px-4 fixed top-[65px] left-1/2 transform -translate-x-1/2 max-w-md bg-white z-40 shadow-md rounded-b-lg">
+      {/* Barre de filtrage compacte */}
+      <div className="flex gap-2 overflow-x-auto py-1 px-2 fixed top-[65px] left-1/2 transform -translate-x-1/2 max-w-[90%] bg-white z-40 shadow-md rounded-full">
         <button
           onClick={() => setFilter("all")}
           className={`px-3 py-1 rounded-full border ${filter === "all" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
@@ -249,7 +258,7 @@ const Landing = () => {
       </div>
 
       {/* Liste des shouts */}
-      <main className="flex-1 px-2 sm:px-4 max-w-md mx-auto h-screen overflow-y-scroll snap-y snap-mandatory pt-[160px] pb-[120px]">
+      <main className="flex-1 px-2 sm:px-4 max-w-md mx-auto h-screen overflow-y-scroll snap-y snap-mandatory pt-[110px] pb-[120px]">
         {loading && <p className="text-center text-gray-400 py-6">Chargement des shouts...</p>}
         {error && <p className="text-center text-red-500 py-6">{error}</p>}
         {!loading && filteredShouts.length === 0 && !error && <p className="text-center text-gray-400 py-6">Aucun shout pour le moment.</p>}
@@ -257,13 +266,15 @@ const Landing = () => {
         {filteredShouts.map((shout) => {
           const currentReaction = userReaction(shout);
           const isExpanded = expandedShouts[shout._id] || false;
+          const isDepression = shout.emotion === "depression";
 
           return (
             <div
               key={shout._id}
-              className={`relative rounded-2xl shadow-md flex flex-col justify-between p-4 snap-start bg-gradient-to-r ${emotionColors[shout.emotion]?.gradient || "from-white to-gray-200"} ${emotionColors[shout.emotion]?.font || "font-sans"}`}
+              className={`relative rounded-2xl shadow-md flex flex-col justify-between p-4 snap-start bg-gradient-to-r ${emotionColors[shout.emotion]?.gradient || "from-white to-gray-200"} ${emotionColors[shout.emotion]?.font || "font-sans"} ${isDepression ? "text-gray-200" : "text-gray-800"}`}
               style={{ minHeight: "100vh" }}
             >
+
               {/* Contenu texte + audio */}
               <div className="flex-1 overflow-y-auto mb-12">
                 <div className="flex items-center gap-3 mb-2">
@@ -271,14 +282,14 @@ const Landing = () => {
                     <img src={shout.user?.avatar || "/default-avatar.png"} alt={shout.user?.username || "Utilisateur"} className="w-full h-full object-cover"/>
                   </div>
                   <div>
-                    <p className="text-gray-800 font-semibold text-sm">{shout.user?.username || "Anonyme"}</p>
-                    <p className="text-gray-500 text-xs">{new Date(shout.createdAt).toLocaleString()}</p>
+                    <p className="text-sm font-semibold">{shout.user?.username || "Anonyme"}</p>
+                    <p className="text-xs">{new Date(shout.createdAt).toLocaleString()}</p>
                   </div>
                 </div>
 
                 <div className="flex flex-col gap-2 overflow-y-auto max-h-[calc(100%-80px)]">
                   {shout.content && (
-                    <div className={`${isExpanded ? "" : "line-clamp-5"} text-gray-800 font-medium text-base sm:text-lg`}>
+                    <div className={`${isExpanded ? "" : "line-clamp-5"} font-medium text-base sm:text-lg`}>
                       <div dangerouslySetInnerHTML={{ __html: shout.content }} />
                       {shout.content.length > 300 && (
                         <button onClick={() => setExpandedShouts(prev => ({ ...prev, [shout._id]: !isExpanded }))} className="text-blue-600 text-sm mt-1">
@@ -289,7 +300,7 @@ const Landing = () => {
                   )}
 
                   {shout.audio && (
-                    <div className="mt-2 p-2 border rounded-lg bg-white shadow flex flex-col gap-2 w-full">
+                    <div className="mt-2 p-2 border rounded-lg bg-white shadow flex flex-col gap-2 w-full text-gray-800">
                       <div className="flex items-center gap-2">
                         <span className="text-xs">🎵 Audio</span>
                       </div>
@@ -322,20 +333,7 @@ const Landing = () => {
                 </div>
               </div>
 
-              {/* Réactions fixées en bas */}
-              <div className="absolute bottom-4 left-4 right-4 flex gap-2">
-                {reactionsList.map((reaction) => (
-                  <button
-                    key={reaction.type}
-                    onClick={() => handleReaction(shout._id, reaction.type)}
-                    className={`flex-1 flex items-center justify-center gap-1 text-[10px] sm:text-[12px] py-2 rounded shadow-md transition whitespace-nowrap ${activePulse === `${shout._id}-${reaction.type}` ? "pulse-pop bg-gray-300" : currentReaction === reaction.type ? "bg-gray-300" : "hover:bg-gray-200"}`}
-                  >
-                    {reaction.label} {shout.reactions?.[reaction.type]?.length || 0}
-                  </button>
-                ))}
-              </div>
-
-              {/* Badge émotion + follow */}
+              {/* Espace droit pour toggle follow / badges */}
               <div className="absolute top-4 right-4 flex flex-col items-center gap-2">
                 <div className="px-3 py-1 rounded-full text-xs font-semibold text-white bg-black/50">
                   {emotionLabels[shout.emotion] || "Autre ✨"}
@@ -350,6 +348,26 @@ const Landing = () => {
           );
         })}
       </main>
+
+      {/* Reactions fixes juste au-dessus de la navbar */}
+      <div className="fixed bottom-[70px] left-0 right-0 flex gap-2 px-4 z-50">
+        {filteredShouts.map((shout) => {
+          const currentReaction = userReaction(shout);
+          const isDepression = shout.emotion === "depression";
+          return reactionsList.map((reaction) => (
+            <button
+              key={`${shout._id}-${reaction.type}`}
+              onClick={() => handleReaction(shout._id, reaction.type)}
+              className={`flex-1 flex items-center justify-center gap-1 text-[10px] sm:text-[12px] py-2 rounded shadow-md transition-all whitespace-nowrap
+                ${activePulse === `${shout._id}-${reaction.type}` ? "animate-reaction bg-gray-300" : currentReaction === reaction.type ? "bg-gray-300" : "hover:bg-gray-200"}
+                ${isDepression ? "text-gray-200" : "text-gray-800"}
+              `}
+            >
+              {reaction.label} {shout.reactions?.[reaction.type]?.length || 0}
+            </button>
+          ));
+        })}
+      </div>
     </Layout>
   );
 };
