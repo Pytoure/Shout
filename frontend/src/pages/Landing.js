@@ -236,11 +236,11 @@ const Landing = () => {
       <style>{pulseStyle}</style>
       <Header />
 
-      {/* Barre de filtrage compacte */}
-      <div className="flex gap-2 overflow-x-auto py-1 px-2 fixed top-[65px] left-1/2 transform -translate-x-1/2 max-w-[90%] bg-white z-40 shadow-md rounded-full">
+     {/* Barre de filtrage améliorée et compacte */}
+      <div className="flex gap-2 overflow-x-auto py-2 px-4 fixed top-[65px] left-1/2 transform -translate-x-1/2 max-w-md bg-white z-40 shadow-md rounded-b-lg">
         <button
           onClick={() => setFilter("all")}
-          className={`px-3 py-1 rounded-full border ${filter === "all" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
+          className={`px-2 py-1 rounded-full border text-xs ${filter === "all" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
         >
           Tous
         </button>
@@ -248,14 +248,14 @@ const Landing = () => {
           <button
             key={key}
             onClick={() => setFilter(key)}
-            className={`px-3 py-1 rounded-full border whitespace-nowrap ${filter === key ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
+            className={`px-2 py-1 rounded-full border text-xs whitespace-nowrap ${filter === key ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
           >
             {emotionLabels[key]}
           </button>
         ))}
         <button
           onClick={() => setFilter("audio")}
-          className={`px-3 py-1 rounded-full border ${filter === "audio" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
+          className={`px-2 py-1 rounded-full border text-xs ${filter === "audio" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
         >
           Audio 🔊
         </button>
