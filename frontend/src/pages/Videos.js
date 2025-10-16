@@ -150,10 +150,15 @@ const Videos = () => {
 
   // --- Réactions ---
   const handleReaction = async (postId, type) => {
+    // une seule réaction possible par post
     const currentReaction = Object.keys(userReactions[postId] || {}).find(k => userReactions[postId][k]);
-    if (currentReaction === type) return;
+    if (currentReaction === type) return; // si même type, rien faire
+
+    // retirer ancienne réaction
     const updatedReactions = { ...userReactions[postId], [currentReaction]: false, [type]: true };
     setUserReactions(prev => ({ ...prev, [postId]: updatedReactions }));
+
+    // ajuster compteur
     setReactionsCount(prev => ({
       ...prev,
       [postId]: {
@@ -162,6 +167,7 @@ const Videos = () => {
         ...(currentReaction ? { [currentReaction]: Math.max((prev[postId]?.[currentReaction] || 1) - 1, 0) } : {})
       },
     }));
+
     try {
       await addReaction(token, postId, type);
     } catch {
@@ -233,7 +239,7 @@ const Videos = () => {
           return (
             <div key={post._id || index} className={`snap-start relative w-full ${isMobile ? 'h-screen' : 'h-[70vh] flex justify-center items-center'}`}>
               <div
-                className={`relative ${isMobile ? 'w-full h-full' : 'w-[50%] h-full flex justify-center items-center'} cursor-pointer overflow-hidden bg-black`}
+                className={`relative ${isMobile ? 'w-full h-full' : 'w-[50%] h-full flex justify-center items-center'} cursor-pointer overflow-hidden`}
                 onClick={() => handleVideoClick(index)}
               >
                 {post.mediaType === "video" ? (
@@ -245,10 +251,10 @@ const Videos = () => {
                     controls={false}
                     autoPlay
                     onTimeUpdate={() => handleTimeUpdate(index)}
-                    className="object-contain w-full h-full bg-black"
+                    className="object-cover w-full h-full min-h-[100vh]"
                   />
                 ) : (
-                  <img src={post.mediaUrl} alt="post" className="object-contain w-full h-full bg-black" />
+                  <img src={post.mediaUrl} alt="post" className="object-cover w-full h-full min-h-[100vh]" />
                 )}
 
                 {/* Bouton mute */}
@@ -307,7 +313,7 @@ const Videos = () => {
                   </div>
                 )}
 
-                {/* Légende */}
+                {/* Légende (plus basse qu’avant) */}
                 <div className="absolute bottom-16 left-4 text-white max-w-[80%]">
                   <p className="text-sm leading-snug">
                     {isExpanded ? post.caption : post.caption?.length > 100 ? `${post.caption.slice(0, 100)}...` : post.caption}{" "}
