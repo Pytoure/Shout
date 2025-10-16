@@ -10,21 +10,21 @@ import socket from "../services/socket";
 
 /* 🎨 Couleurs des émotions */
 const emotionColors = {
-  amour: "bg-pink-300 border-pink-400",
-  coeur_brise: "bg-red-300 border-red-400",
-  joie: "bg-yellow-300 border-yellow-400",
-  tristesse: "bg-blue-300 border-blue-400",
-  depression: "bg-indigo-300 border-indigo-400",
-  colere: "bg-orange-300 border-orange-400",
-  jalousie: "bg-fuchsia-300 border-fuchsia-400",
-  stress: "bg-purple-300 border-purple-400",
-  nostalgie: "bg-teal-300 border-teal-400",
-  solitude: "bg-gray-300 border-gray-400",
-  surprise: "bg-purple-300 border-purple-400",
-  humour: "bg-yellow-300 border-yellow-400",
-  peur: "bg-indigo-300 border-indigo-400",
-  degout: "bg-green-300 border-green-400",
-  autre: "bg-gray-300 border-gray-400",
+  amour: { gradient: "from-pink-300 to-red-400", font: "font-serif" },
+  coeur_brise: { gradient: "from-gray-300 to-gray-500", font: "font-sans" },
+  joie: { gradient: "from-yellow-200 to-yellow-400", font: "font-sans" },
+  tristesse: { gradient: "from-blue-200 to-blue-400", font: "font-serif" },
+  depression: { gradient: "from-gray-700 to-black", font: "font-mono" },
+  colere: { gradient: "from-red-400 to-red-600", font: "font-sans" },
+  jalousie: { gradient: "from-green-200 to-green-400", font: "font-sans" },
+  stress: { gradient: "from-purple-200 to-purple-400", font: "font-sans" },
+  nostalgie: { gradient: "from-pink-100 to-purple-200", font: "font-serif" },
+  solitude: { gradient: "from-gray-200 to-gray-400", font: "font-mono" },
+  surprise: { gradient: "from-orange-200 to-orange-400", font: "font-sans" },
+  humour: { gradient: "from-yellow-300 to-orange-300", font: "font-sans" },
+  peur: { gradient: "from-indigo-200 to-indigo-400", font: "font-mono" },
+  degout: { gradient: "from-green-300 to-green-500", font: "font-sans" },
+  autre: { gradient: "from-gray-100 to-gray-300", font: "font-sans" },
 };
 
 /* 🏷 Labels des émotions */
@@ -223,11 +223,11 @@ const Landing = () => {
       <style>{pulseStyle}</style>
       <Header />
 
-      {/* Barre de filtrage améliorée et compacte */}
-      <div className="flex gap-2 overflow-x-auto py-2 px-4 fixed top-[65px] left-1/2 transform -translate-x-1/2 max-w-md bg-white z-40 shadow-md rounded-b-lg">
+      {/* Barre de filtrage */}
+       <div className="flex gap-2 overflow-x-auto py-2 px-4 fixed top-[65px] left-1/2 transform -translate-x-1/2 max-w-md bg-white z-40 shadow-md rounded-b-lg">
         <button
           onClick={() => setFilter("all")}
-          className={`px-2 py-1 rounded-full border text-xs ${filter === "all" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
+          className={`px-3 py-1 rounded-full border ${filter === "all" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
         >
           Tous
         </button>
@@ -235,21 +235,21 @@ const Landing = () => {
           <button
             key={key}
             onClick={() => setFilter(key)}
-            className={`px-2 py-1 rounded-full border text-xs whitespace-nowrap ${filter === key ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
+            className={`px-3 py-1 rounded-full border whitespace-nowrap ${filter === key ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
           >
             {emotionLabels[key]}
           </button>
         ))}
         <button
           onClick={() => setFilter("audio")}
-          className={`px-2 py-1 rounded-full border text-xs ${filter === "audio" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
+          className={`px-3 py-1 rounded-full border ${filter === "audio" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
         >
           Audio 🔊
         </button>
       </div>
 
-      {/* Liste des shouts plein écran avec snap-scroll */}
-      <main className="flex flex-col max-w-md mx-auto h-screen overflow-y-scroll snap-y snap-mandatory pt-[120px] pb-[40px]">
+      {/* Liste des shouts */}
+      <main className="flex-1 px-2 sm:px-4 max-w-md mx-auto h-screen overflow-y-scroll snap-y snap-mandatory pt-[160px] pb-[120px]">
         {loading && <p className="text-center text-gray-400 py-6">Chargement des shouts...</p>}
         {error && <p className="text-center text-red-500 py-6">{error}</p>}
         {!loading && filteredShouts.length === 0 && !error && <p className="text-center text-gray-400 py-6">Aucun shout pour le moment.</p>}
@@ -261,11 +261,12 @@ const Landing = () => {
           return (
             <div
               key={shout._id}
-              className={`relative rounded-2xl border shadow-md flex flex-col justify-between p-4 snap-start ${emotionColors[shout.emotion] || "bg-white border-gray-200"}`}
-              style={{ height: "100vh" }}
+              className={`relative rounded-2xl shadow-md flex flex-col justify-between p-4 snap-start bg-gradient-to-r ${emotionColors[shout.emotion]?.gradient || "from-white to-gray-200"} ${emotionColors[shout.emotion]?.font || "font-sans"}`}
+              style={{ minHeight: "100vh" }}
             >
-              {/* Contenu texte + audio déroulant */}
-              <div className="flex-1 overflow-y-auto">
+
+              {/* Contenu texte + audio */}
+              <div className="flex-1 overflow-y-auto mb-12">
                 <div className="flex items-center gap-3 mb-2">
                   <div className="w-12 h-12 rounded-full bg-gray-300 overflow-hidden">
                     <img src={shout.user?.avatar || "/default-avatar.png"} alt={shout.user?.username || "Utilisateur"} className="w-full h-full object-cover"/>
@@ -276,7 +277,7 @@ const Landing = () => {
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-2 overflow-y-auto max-h-[calc(100vh-160px)]">
+                <div className="flex flex-col gap-2 overflow-y-auto max-h-[calc(100%-80px)]">
                   {shout.content && (
                     <div className={`${isExpanded ? "" : "line-clamp-5"} text-gray-800 font-medium text-base sm:text-lg`}>
                       <div dangerouslySetInnerHTML={{ __html: shout.content }} />
