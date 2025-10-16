@@ -223,11 +223,11 @@ const Landing = () => {
       <style>{pulseStyle}</style>
       <Header />
 
-      {/* Barre de filtrage */}
-      <div className="flex gap-2 overflow-x-auto py-2 px-4 fixed top-[65px] left-1/2 transform -translate-x-1/2 w-full max-w-md bg-white z-40 shadow-md rounded-b-lg">
+      {/* Barre de filtrage améliorée et compacte */}
+      <div className="flex gap-2 overflow-x-auto py-2 px-4 fixed top-[65px] left-1/2 transform -translate-x-1/2 max-w-md bg-white z-40 shadow-md rounded-b-lg">
         <button
           onClick={() => setFilter("all")}
-          className={`px-3 py-1 rounded-full border ${filter === "all" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
+          className={`px-2 py-1 rounded-full border text-xs ${filter === "all" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
         >
           Tous
         </button>
@@ -235,21 +235,21 @@ const Landing = () => {
           <button
             key={key}
             onClick={() => setFilter(key)}
-            className={`px-3 py-1 rounded-full border whitespace-nowrap ${filter === key ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
+            className={`px-2 py-1 rounded-full border text-xs whitespace-nowrap ${filter === key ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
           >
             {emotionLabels[key]}
           </button>
         ))}
         <button
           onClick={() => setFilter("audio")}
-          className={`px-3 py-1 rounded-full border ${filter === "audio" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
+          className={`px-2 py-1 rounded-full border text-xs ${filter === "audio" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
         >
           Audio 🔊
         </button>
       </div>
 
-      {/* Liste des shouts */}
-      <main className="flex-1 px-2 sm:px-4 max-w-md mx-auto h-screen overflow-y-scroll snap-y snap-mandatory pt-[160px] pb-[120px]">
+      {/* Liste des shouts plein écran avec snap-scroll */}
+      <main className="flex flex-col max-w-md mx-auto h-screen overflow-y-scroll snap-y snap-mandatory pt-[120px] pb-[40px]">
         {loading && <p className="text-center text-gray-400 py-6">Chargement des shouts...</p>}
         {error && <p className="text-center text-red-500 py-6">{error}</p>}
         {!loading && filteredShouts.length === 0 && !error && <p className="text-center text-gray-400 py-6">Aucun shout pour le moment.</p>}
@@ -262,10 +262,10 @@ const Landing = () => {
             <div
               key={shout._id}
               className={`relative rounded-2xl border shadow-md flex flex-col justify-between p-4 snap-start ${emotionColors[shout.emotion] || "bg-white border-gray-200"}`}
-              style={{ minHeight: window.innerWidth < 768 ? "calc(100vh - 180px)" : "50vh" }}
+              style={{ height: "100vh" }}
             >
-              {/* Contenu texte + audio */}
-              <div className="flex-1 overflow-y-auto mb-12">
+              {/* Contenu texte + audio déroulant */}
+              <div className="flex-1 overflow-y-auto">
                 <div className="flex items-center gap-3 mb-2">
                   <div className="w-12 h-12 rounded-full bg-gray-300 overflow-hidden">
                     <img src={shout.user?.avatar || "/default-avatar.png"} alt={shout.user?.username || "Utilisateur"} className="w-full h-full object-cover"/>
@@ -276,7 +276,7 @@ const Landing = () => {
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-2 overflow-y-auto max-h-[calc(100%-80px)]">
+                <div className="flex flex-col gap-2 overflow-y-auto max-h-[calc(100vh-160px)]">
                   {shout.content && (
                     <div className={`${isExpanded ? "" : "line-clamp-5"} text-gray-800 font-medium text-base sm:text-lg`}>
                       <div dangerouslySetInnerHTML={{ __html: shout.content }} />
