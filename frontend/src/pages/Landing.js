@@ -115,24 +115,24 @@ const Landing = () => {
 
   /* 📥 Récupération shouts initiaux */
   useEffect(() => {
-    const fetchShouts = async () => {
-      setLoading(true);
-      try {
-        const data = await getShouts(token);
-        setShouts(data);
+   const fetchShouts = async () => {
+  setLoading(true);
+  try {
+    const data = await getShouts(token);
+    setShouts(data);
+    const initialFollowing = {};
+    data.forEach(s => {
+      if (s.user?._id) initialFollowing[s.user._id] = !!s.user.isFollowed;
+    });
+    setFollowingUsers(initialFollowing);
+  } catch (err) {
+    console.error(err);
+    setError("Impossible de charger les shouts.");
+  } finally {
+    setLoading(false);
+  }
+};
 
-        const initialFollowing = {};
-        data.forEach((s) => {
-          if (s.user?._id) initialFollowing[s.user._id] = !!s.user.isFollowed;
-        });
-        setFollowingUsers(initialFollowing);
-      } catch (err) {
-        console.error(err);
-        setError("Impossible de charger les shouts.");
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchShouts();
   }, [token]);
 
@@ -148,25 +148,20 @@ const Landing = () => {
   );
 
   /* 💖 Gérer réaction */
-  const handleReaction = async (shoutId, type) => {
-    setShouts((prev) =>
-      prev.map((s) => {
-        if (s._id !== shoutId) return s;
-        const reactions = { ...s.reactions };
-        Object.keys(reactions).forEach((rType) => {
-          reactions[rType] = reactions[rType]?.filter((id) => id !== userId) || [];
-        });
-        if (type !== userReaction(s)) {
-          reactions[type] = reactions[type] ? [...reactions[type], userId] : [userId];
-        }
-        socket.emit("reactShout", { shoutId, reactions });
-        return { ...s, reactions };
-      })
+ const handleReaction = async (shoutId, type) => {
+  try {
+    const updatedShout = await addReaction(token, shoutId, type);
+    setShouts(prev =>
+      prev.map(s => (s._id === shoutId ? updatedShout : s))
     );
-    setActivePulse((prev) => ({ ...prev, [shoutId + "-" + type]: true }));
-    setTimeout(() => setActivePulse((prev) => ({ ...prev, [shoutId + "-" + type]: false })), 350);
-    addReaction(token, shoutId, type).catch((err) => console.error(err));
-  };
+    setActivePulse(prev => ({ ...prev, [shoutId + "-" + type]: true }));
+    setTimeout(() => setActivePulse(prev => ({ ...prev, [shoutId + "-" + type]: false })), 350);
+    socket.emit("reactShout", { shoutId, reactions: updatedShout.reactions });
+  } catch (err) {
+    console.error(err);
+  }
+};
+
 
   /* 🔄 Toggle follow */
   const toggleFollow = async (shoutUserId) => {
