@@ -19,8 +19,10 @@ const uploadToCloudinary = (fileBuffer, type) => {
 // --- Créer un ou plusieurs posts avec média ---
 exports.createPost = async (req, res) => {
   try {
-    if (!req.user?.id) return res.status(401).json({ message: "Utilisateur non authentifié" });
-    if (!req.files || req.files.length === 0) return res.status(400).json({ message: "Aucun fichier envoyé" });
+    if (!req.user?.id)
+      return res.status(401).json({ message: "Utilisateur non authentifié" });
+    if (!req.files || req.files.length === 0)
+      return res.status(400).json({ message: "Aucun fichier envoyé" });
 
     const tagsFromFront = req.body.tags ? JSON.parse(req.body.tags) : [];
     const emotionsFromFront = req.body.emotions ? JSON.parse(req.body.emotions) : [];
@@ -33,8 +35,8 @@ exports.createPost = async (req, res) => {
       const mediaType = file.mimetype.startsWith("video") ? "video" : "image";
       const uploaded = await uploadToCloudinary(file.buffer, mediaType);
 
-      const tags = tagsFromFront.map(t => ({ label: t, relevance: 1 }));
-      const emotions = emotionsFromFront.map(e => ({ type: e, intensity: 0.5 }));
+      const tags = tagsFromFront.map((t) => ({ label: t, relevance: 1 }));
+      const emotions = emotionsFromFront.map((e) => ({ type: e, intensity: 0.5 }));
 
       const newPost = new Post({
         userId: req.user.id,
@@ -60,13 +62,15 @@ exports.createPost = async (req, res) => {
 // --- Récupérer tous les posts ---
 exports.getPosts = async (req, res) => {
   try {
-    const posts = await Post.find().sort({ createdAt: -1 }).populate("userId", "username avatar followers");
+    const posts = await Post.find()
+      .sort({ createdAt: -1 })
+      .populate("userId", "username avatar followers");
 
-    const formatted = posts.map(p => {
+    const formatted = posts.map((p) => {
       const user = p.userId || null;
       const isFollowed = user ? user.followers.includes(req.user?.id) : false;
       const userReaction = req.user
-        ? p.reactions.find(r => r.userId.toString() === req.user.id)
+        ? p.reactions.find((r) => r.userId.toString() === req.user.id)
         : null;
 
       return {
@@ -101,11 +105,11 @@ exports.getUserPosts = async (req, res) => {
       .sort({ createdAt: -1 })
       .populate("userId", "username avatar followers");
 
-    const formatted = posts.map(p => {
+    const formatted = posts.map((p) => {
       const user = p.userId || null;
       const isFollowed = user ? user.followers.includes(req.user?.id) : false;
       const userReaction = req.user
-        ? p.reactions.find(r => r.userId.toString() === req.user.id)
+        ? p.reactions.find((r) => r.userId.toString() === req.user.id)
         : null;
 
       return {
@@ -134,10 +138,13 @@ exports.getUserPosts = async (req, res) => {
 };
 
 // --- Ajouter / Modifier / Supprimer une réaction ---
+// Une seule réaction autorisée par utilisateur et par post
 exports.reactToPost = async (req, res) => {
   try {
     const { postId, type } = req.body;
-    if (!postId || !type) return res.status(400).json({ message: "Données manquantes" });
+    if (!postId || !type)
+      return res.status(400).json({ message: "Données manquantes" });
+
     if (!["like", "empathie", "compassion", "soutien"].includes(type)) {
       return res.status(400).json({ message: "Type de réaction invalide" });
     }
@@ -145,9 +152,30 @@ exports.reactToPost = async (req, res) => {
     const post = await Post.findById(postId);
     if (!post) return res.status(404).json({ message: "Post non trouvé" });
 
-    await post.addOrUpdateReaction(req.user.id, type);
+    const existingReaction = post.reactions.find(
+      (r) => r.userId.toString() === req.user.id
+    );
 
-    const userReaction = post.reactions.find(r => r.userId.toString() === req.user.id);
+    if (existingReaction) {
+      // Si l'utilisateur clique sur la même réaction → on la retire
+      if (existingReaction.type === type) {
+        post.reactions = post.reactions.filter(
+          (r) => r.userId.toString() !== req.user.id
+        );
+      } else {
+        // Sinon on remplace l'ancienne par la nouvelle
+        existingReaction.type = type;
+      }
+    } else {
+      // Aucune réaction existante → on en ajoute une
+      post.reactions.push({ userId: req.user.id, type });
+    }
+
+    await post.save();
+
+    const userReaction = post.reactions.find(
+      (r) => r.userId.toString() === req.user.id
+    );
 
     res.json({
       message: "Réaction mise à jour",
@@ -166,11 +194,13 @@ exports.toggleFollow = async (req, res) => {
   try {
     const targetUserId = req.params.userId;
     const currentUserId = req.user.id;
-    if (targetUserId === currentUserId) return res.status(400).json({ message: "Impossible de se suivre soi-même" });
+    if (targetUserId === currentUserId)
+      return res.status(400).json({ message: "Impossible de se suivre soi-même" });
 
     const currentUser = await User.findById(currentUserId);
     const targetUser = await User.findById(targetUserId);
-    if (!currentUser || !targetUser) return res.status(404).json({ message: "Utilisateur introuvable" });
+    if (!currentUser || !targetUser)
+      return res.status(404).json({ message: "Utilisateur introuvable" });
 
     const isFollowing = currentUser.following.includes(targetUserId);
 

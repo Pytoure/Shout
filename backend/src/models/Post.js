@@ -15,7 +15,11 @@ const TagSchema = new mongoose.Schema({
 // --- Schéma pour réactions ---
 const ReactionSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
-  type: { type: String, enum: ["like", "empathie", "compassion", "soutien"], required: true },
+  type: { 
+    type: String, 
+    enum: ["like", "empathie", "compassion", "soutien"], 
+    required: true 
+  },
 }, { _id: false });
 
 // --- Schéma principal Post ---
@@ -31,21 +35,33 @@ const PostSchema = new mongoose.Schema(
     mediaType: { type: String, enum: ["image", "video"], required: true },
     tags: [TagSchema],
     emotions: [EmotionSchema],
-    reactions: [ReactionSchema],
+    reactions: {
+      type: [ReactionSchema],
+      validate: {
+        validator: function (reactions) {
+          // Vérifie qu’un même user n’a pas deux réactions différentes
+          const userIds = reactions.map(r => r.userId.toString());
+          return userIds.length === new Set(userIds).size;
+        },
+        message: "Un utilisateur ne peut avoir qu'une seule réaction par post."
+      }
+    }
   },
   { timestamps: true }
 );
 
 // --- Ajouter / mettre à jour / supprimer une réaction ---
-PostSchema.methods.addOrUpdateReaction = function(userId, type) {
-  const existingIndex = this.reactions.findIndex(r => r.userId.toString() === userId.toString());
+PostSchema.methods.addOrUpdateReaction = async function (userId, type) {
+  const existingIndex = this.reactions.findIndex(
+    r => r.userId.toString() === userId.toString()
+  );
 
   if (existingIndex !== -1) {
     if (this.reactions[existingIndex].type === type) {
-      // Si même réaction recliquée → supprime
+      // Si même réaction recliquée → suppression
       this.reactions.splice(existingIndex, 1);
     } else {
-      // Sinon update le type
+      // Sinon on met à jour le type
       this.reactions[existingIndex].type = type;
     }
   } else {
@@ -53,7 +69,8 @@ PostSchema.methods.addOrUpdateReaction = function(userId, type) {
     this.reactions.push({ userId, type });
   }
 
-  return this.save();
+  await this.save();
+  return this;
 };
 
 // --- Compter les réactions par type ---
