@@ -27,6 +27,7 @@ const Videos = () => {
   const [followingUsers, setFollowingUsers] = useState({});
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
+  const [progressVideos, setProgressVideos] = useState({});
   const [screenHeight, setScreenHeight] = useState(window.innerHeight);
 
   const videoRefs = useRef([]);
@@ -100,6 +101,24 @@ const Videos = () => {
     setPausedVideos(prev => ({ ...prev, [index]: isPaused }));
   };
 
+  // --- Barre de progression ---
+  const handleTimeUpdate = index => {
+    const video = videoRefs.current[index];
+    if (!video) return;
+    const percent = (video.currentTime / video.duration) * 100 || 0;
+    setProgressVideos(prev => ({ ...prev, [index]: percent }));
+  };
+
+  const handleSeek = (index, e) => {
+    const video = videoRefs.current[index];
+    if (!video) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const newTime = (clickX / rect.width) * video.duration;
+    video.currentTime = newTime;
+    setProgressVideos(prev => ({ ...prev, [index]: (newTime / video.duration) * 100 }));
+  };
+
   // --- Mute/unmute ---
   const toggleMute = index => {
     const video = videoRefs.current[index];
@@ -131,12 +150,15 @@ const Videos = () => {
 
   // --- Réactions ---
   const handleReaction = async (postId, type) => {
+    // une seule réaction possible par post
     const currentReaction = Object.keys(userReactions[postId] || {}).find(k => userReactions[postId][k]);
-    if (currentReaction === type) return;
+    if (currentReaction === type) return; // si même type, rien faire
 
+    // retirer ancienne réaction
     const updatedReactions = { ...userReactions[postId], [currentReaction]: false, [type]: true };
     setUserReactions(prev => ({ ...prev, [postId]: updatedReactions }));
 
+    // ajuster compteur
     setReactionsCount(prev => ({
       ...prev,
       [postId]: {
@@ -146,7 +168,11 @@ const Videos = () => {
       },
     }));
 
-    try { await addReaction(token, postId, type); } catch { console.error("Erreur lors de la réaction"); }
+    try {
+      await addReaction(token, postId, type);
+    } catch {
+      console.error("Erreur lors de la réaction");
+    }
   };
 
   // --- Follow/unfollow ---
@@ -156,7 +182,9 @@ const Videos = () => {
     try {
       if (isFollowing) await unfollowUser(token, userId);
       else await followUser(token, userId);
-    } catch { setFollowingUsers(prev => ({ ...prev, [userId]: isFollowing })); }
+    } catch {
+      setFollowingUsers(prev => ({ ...prev, [userId]: isFollowing }));
+    }
   };
 
   // --- État de chargement ---
@@ -209,9 +237,9 @@ const Videos = () => {
           const isMobile = window.innerWidth < 768;
 
           return (
-            <div key={post._id || index} className={`snap-start relative w-full ${isMobile ? 'h-screen' : 'h-screen flex justify-center items-center'}`}>
+            <div key={post._id || index} className={`snap-start relative w-full ${isMobile ? 'h-screen' : 'h-[70vh] flex justify-center items-center'}`}>
               <div
-                className={`relative ${isMobile ? 'w-full h-full' : 'w-[50%] h-full'} cursor-pointer overflow-hidden rounded-xl shadow-lg`}
+                className={`relative ${isMobile ? 'w-full h-full' : 'w-[50%] h-full flex justify-center items-center'} cursor-pointer overflow-hidden`}
                 onClick={() => handleVideoClick(index)}
               >
                 {post.mediaType === "video" ? (
@@ -222,10 +250,11 @@ const Videos = () => {
                     playsInline
                     controls={false}
                     autoPlay
-                    className="object-cover w-full h-full"
+                    onTimeUpdate={() => handleTimeUpdate(index)}
+                    className="object-cover w-full h-full min-h-[100vh]"
                   />
                 ) : (
-                  <img src={post.mediaUrl} alt="post" className="object-cover w-full h-full" />
+                  <img src={post.mediaUrl} alt="post" className="object-cover w-full h-full min-h-[100vh]" />
                 )}
 
                 {/* Bouton mute */}
@@ -275,7 +304,16 @@ const Videos = () => {
                   ))}
                 </div>
 
-                {/* Légende */}
+                {/* Barre de progression */}
+                {post.mediaType === "video" && !isMobile && (
+                  <div className="absolute bottom-2 left-0 w-full px-4">
+                    <div className="h-2 w-full bg-gray-500 rounded cursor-pointer" onClick={e => handleSeek(index, e)}>
+                      <div className="h-2 bg-blue-500 rounded" style={{ width: `${progressVideos[index] || 0}%` }}></div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Légende (plus basse qu’avant) */}
                 <div className="absolute bottom-16 left-4 text-white max-w-[80%]">
                   <p className="text-sm leading-snug">
                     {isExpanded ? post.caption : post.caption?.length > 100 ? `${post.caption.slice(0, 100)}...` : post.caption}{" "}
