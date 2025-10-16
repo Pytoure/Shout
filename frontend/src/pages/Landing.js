@@ -281,7 +281,7 @@ const Landing = () => {
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-2 overflow-y-auto max-h-[calc(100%-80px)]">
+                <div className="flex flex-col gap-2 overflow-y-auto max-h-[calc(100%-160px)]">
                   {shout.content && (
                     <div className={`${isExpanded ? "" : "line-clamp-5"} font-medium text-base sm:text-lg`}>
                       <div dangerouslySetInnerHTML={{ __html: shout.content }} />
