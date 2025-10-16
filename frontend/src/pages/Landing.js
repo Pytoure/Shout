@@ -231,12 +231,15 @@ const Landing = () => {
     .animate-reaction { animation: reaction-pop 0.35s ease-in-out; }
   `;
 
+  /* 🔝 Shout visible (premier de la liste pour simplifier) */
+  const visibleShout = filteredShouts[0];
+
   return (
     <Layout>
       <style>{pulseStyle}</style>
       <Header />
 
-     {/* Barre de filtrage améliorée et compacte */}
+      {/* Barre de filtrage */}
       <div className="flex gap-2 overflow-x-auto py-2 px-4 fixed top-[65px] left-1/2 transform -translate-x-1/2 max-w-md bg-white z-40 shadow-md rounded-b-lg">
         <button
           onClick={() => setFilter("all")}
@@ -277,7 +280,6 @@ const Landing = () => {
               className={`relative rounded-2xl shadow-md flex flex-col justify-between p-4 snap-start bg-gradient-to-r ${emotionColors[shout.emotion]?.gradient || "from-white to-gray-200"} ${emotionColors[shout.emotion]?.font || "font-sans"} ${isDepression ? "text-gray-200" : "text-gray-800"}`}
               style={{ minHeight: "100vh" }}
             >
-
               {/* Contenu texte + audio */}
               <div className="flex-1 overflow-y-auto mb-12">
                 <div className="flex items-center gap-3 mb-2">
@@ -352,25 +354,28 @@ const Landing = () => {
         })}
       </main>
 
-      {/* Reactions fixes juste au-dessus de la navbar */}
-      <div className="fixed bottom-[70px] left-0 right-0 flex gap-2 px-4 z-50">
-        {filteredShouts.map((shout) => {
-          const currentReaction = userReaction(shout);
-          const isDepression = shout.emotion === "depression";
-          return reactionsList.map((reaction) => (
-            <button
-              key={`${shout._id}-${reaction.type}`}
-              onClick={() => handleReaction(shout._id, reaction.type)}
-              className={`flex-1 flex items-center justify-center gap-1 text-[10px] sm:text-[12px] py-2 rounded shadow-md transition-all whitespace-nowrap
-                ${activePulse === `${shout._id}-${reaction.type}` ? "animate-reaction bg-gray-300" : currentReaction === reaction.type ? "bg-gray-300" : "hover:bg-gray-200"}
-                ${isDepression ? "text-gray-200" : "text-gray-800"}
-              `}
-            >
-              {reaction.label} {shout.reactions?.[reaction.type]?.length || 0}
-            </button>
-          ));
-        })}
-      </div>
+      {/* Reactions fixes juste au-dessus de la navbar pour le shout visible */}
+      {visibleShout && (
+        <div className="fixed bottom-[70px] left-0 right-0 flex gap-2 px-4 z-50">
+          {reactionsList.map((reaction) => {
+            const currentReaction = userReaction(visibleShout);
+            const isDepression = visibleShout.emotion === "depression";
+
+            return (
+              <button
+                key={`${visibleShout._id}-${reaction.type}`}
+                onClick={() => handleReaction(visibleShout._id, reaction.type)}
+                className={`flex-1 flex items-center justify-center gap-1 text-[10px] sm:text-[12px] py-2 rounded shadow-md transition-all whitespace-nowrap
+                  ${activePulse === `${visibleShout._id}-${reaction.type}` ? "animate-reaction bg-gray-300" : currentReaction === reaction.type ? "bg-gray-300" : "hover:bg-gray-200"}
+                  ${isDepression ? "text-gray-200" : "text-gray-800"}
+                `}
+              >
+                {reaction.label} {visibleShout.reactions?.[reaction.type]?.length || 0}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </Layout>
   );
 };
