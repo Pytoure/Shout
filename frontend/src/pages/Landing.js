@@ -339,19 +339,22 @@ const Landing = () => {
                 )}
               </div>
 
-              {/* ✨ Rangée de réactions locale pour ce shout */}
-             <div className="absolute bottom-16 left-2 right-2 flex gap-2 px-2">
-                {reactionsList.map((reaction) => (
-                  <button
-                    key={`${shout._id}-${reaction.type}`}
-                    onClick={() => handleReaction(shout._id, reaction.type)}
-                    className={`flex-1 flex items-center justify-center gap-1 text-[10px] sm:text-[12px] py-2 rounded shadow-md transition-all whitespace-nowrap
-                      ${activePulse[shout._id + "-" + reaction.type] ? "animate-reaction bg-gray-300" : currentReaction === reaction.type ? "bg-gray-300" : "hover:bg-gray-200"}
-                      ${isDepression ? "text-gray-200" : "text-gray-800"}
-                    `}
-                  >
-                    {reaction.label} ({shout.reactions?.[reaction.type]?.length || 0})
-                  </button>
+        {/* ✨ Rangée de réactions locale pour ce shout */}
+          <div
+            className="absolute left-2 right-2 flex gap-2 px-2"
+            style={{ bottom: "3.75rem" }} // ~15 unités personnalisées
+          >
+            {reactionsList.map((reaction) => (
+              <button
+                key={`${shout._id}-${reaction.type}`}
+                onClick={() => handleReaction(shout._id, reaction.type)}
+                className={`flex-1 flex items-center justify-center gap-1 text-[10px] sm:text-[12px] py-2 rounded shadow-md transition-all whitespace-nowrap
+                  ${activePulse[shout._id + "-" + reaction.type] ? "animate-reaction bg-gray-300" : currentReaction === reaction.type ? "bg-gray-300" : "hover:bg-gray-200"}
+                  ${isDepression ? "text-gray-200" : "text-gray-800"}
+                `}
+              >
+                {reaction.label} ({shout.reactions?.[reaction.type]?.length || 0})
+              </button>
                 ))}
               </div>
             </div>
