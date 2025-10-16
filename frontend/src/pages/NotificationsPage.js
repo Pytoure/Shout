@@ -1,3 +1,4 @@
+// src/pages/NotificationsPage.js
 import React from "react";
 import { useNotifications } from "../context/NotificationContext";
 import { markNotificationRead } from "../services/api";
