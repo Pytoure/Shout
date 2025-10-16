@@ -120,7 +120,6 @@ const Landing = () => {
       try {
         const data = await getShouts(token);
         setShouts(data);
-
         const initialFollowing = {};
         data.forEach((s) => {
           if (s.user?._id) initialFollowing[s.user._id] = !!s.user.isFollowed;
@@ -231,7 +230,6 @@ const Landing = () => {
     .animate-reaction { animation: reaction-pop 0.35s ease-in-out; }
   `;
 
-  /* 🔝 Shout visible (premier de la liste pour simplifier) */
   const visibleShout = filteredShouts[0];
 
   return (
@@ -354,7 +352,7 @@ const Landing = () => {
         })}
       </main>
 
-      {/* Reactions fixes juste au-dessus de la navbar pour le shout visible */}
+      {/* Reactions fixes pour le shout visible */}
       {visibleShout && (
         <div className="fixed bottom-[70px] left-0 right-0 flex gap-2 px-4 z-50">
           {reactionsList.map((reaction) => {
