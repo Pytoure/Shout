@@ -242,25 +242,27 @@ const Videos = () => {
                 className={`relative ${isMobile ? 'w-full h-full' : 'w-[50%] h-full flex justify-center items-center'} cursor-pointer overflow-hidden`}
                 onClick={() => handleVideoClick(index)}
               >
-           {post.mediaType === "video" ? (
+            {post.mediaType === "video" ? (
             <video
               ref={el => videoRefs.current[index] = el}
               src={post.mediaUrl}
-              loop muted={isMuted}
+              loop
+              muted={isMuted}
               playsInline
               controls={false}
               autoPlay
               onTimeUpdate={() => handleTimeUpdate(index)}
-              className="object-contain w-full h-full"
+              className="object-contain w-full h-full bg-black"
             />
           ) : (
             <img
               src={post.mediaUrl}
               alt="post"
-              className="object-contain w-full h-full"
+              className="object-contain w-full h-full bg-black"
             />
           )}
-          
+
+
                 {/* Bouton mute */}
                 {post.mediaType === "video" && (
                   <button
