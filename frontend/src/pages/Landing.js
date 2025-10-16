@@ -269,77 +269,63 @@ const Landing = () => {
               className={`relative rounded-2xl shadow-md flex flex-col justify-between p-4 snap-start bg-gradient-to-r ${emotionColors[shout.emotion]?.gradient || "from-white to-gray-200"} ${emotionColors[shout.emotion]?.font || "font-sans"} ${isDepression ? "text-gray-200" : "text-gray-800"}`}
               style={{ minHeight: "100vh" }}
             >
-           {/* Contenu texte + audio */}
-<div className="flex-1 flex flex-col mb-12">
-  {/* En-tête utilisateur */}
-  <div className="flex items-center gap-3 mb-2 flex-shrink-0">
-    <div className="w-12 h-12 rounded-full bg-gray-300 overflow-hidden">
-      <img
-        src={shout.user?.avatar || "/default-avatar.png"}
-        alt={shout.user?.username || "Utilisateur"}
-        className="w-full h-full object-cover"
-      />
-    </div>
-    <div>
-      <p className="text-sm font-semibold">{shout.user?.username || "Anonyme"}</p>
-      <p className="text-xs">{new Date(shout.createdAt).toLocaleString()}</p>
-    </div>
-  </div>
+              {/* Contenu texte + audio */}
+              <div className="flex-1 overflow-y-auto mb-12">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="w-12 h-12 rounded-full bg-gray-300 overflow-hidden">
+                    <img src={shout.user?.avatar || "/default-avatar.png"} alt={shout.user?.username || "Utilisateur"} className="w-full h-full object-cover"/>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold">{shout.user?.username || "Anonyme"}</p>
+                    <p className="text-xs">{new Date(shout.createdAt).toLocaleString()}</p>
+                  </div>
+                </div>
 
-      {/* Contenu texte/audio scrollable */}
-      <div className="flex-1 overflow-y-auto max-h-[calc(100%-100px)] flex flex-col gap-2">
-        {shout.content && (
-          <div className={`${isExpanded ? "" : "line-clamp-5"} font-medium text-base sm:text-lg`}>
-            <div dangerouslySetInnerHTML={{ __html: shout.content }} />
-            {shout.content.length > 300 && (
-              <button
-                onClick={() => setExpandedShouts(prev => ({ ...prev, [shout._id]: !isExpanded }))}
-                className="text-blue-600 text-sm mt-1"
-              >
-                {isExpanded ? "Voir moins" : "Voir plus"}
-              </button>
-            )}
-          </div>
-        )}
+                <div className="flex flex-col gap-2 overflow-y-auto max-h-[calc(100%-160px)]">
+                  {shout.content && (
+                    <div className={`${isExpanded ? "" : "line-clamp-5"} font-medium text-base sm:text-lg`}>
+                      <div dangerouslySetInnerHTML={{ __html: shout.content }} />
+                      {shout.content.length > 300 && (
+                        <button onClick={() => setExpandedShouts(prev => ({ ...prev, [shout._id]: !isExpanded }))} className="text-blue-600 text-sm mt-1">
+                          {isExpanded ? "Voir moins" : "Voir plus"}
+                        </button>
+                      )}
+                    </div>
+                  )}
 
-          {shout.audio && (
-            <div className="mt-2 p-2 border rounded-lg bg-white shadow flex flex-col gap-2 w-full text-gray-800 flex-shrink-0">
-              <div className="flex items-center gap-2">
-                <span className="text-xs">🎵 Audio</span>
+                  {shout.audio && (
+                    <div className="mt-2 p-2 border rounded-lg bg-white shadow flex flex-col gap-2 w-full text-gray-800">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs">🎵 Audio</span>
+                      </div>
+                      <audio
+                        ref={(el) => (audioRefs.current[shout._id] = el)}
+                        src={shout.audio}
+                        onTimeUpdate={() =>
+                          setCurrentTime(prev => ({ ...prev, [shout._id]: audioRefs.current[shout._id]?.currentTime || 0 }))
+                        }
+                        onLoadedMetadata={() =>
+                          setDurations(prev => ({ ...prev, [shout._id]: audioRefs.current[shout._id]?.duration || 0 }))
+                        }
+                      />
+                      <div className="flex items-center gap-2">
+                        <button onClick={() => handleBackForward(shout._id, -5)} className="px-2 py-1 bg-gray-200 rounded">⏪ 5s</button>
+                        <button onClick={() => handlePlayPause(shout._id)} className="px-2 py-1 bg-gray-200 rounded">{audioRefs.current[shout._id]?.paused ? "▶️" : "⏸️"}</button>
+                        <button onClick={() => handleBackForward(shout._id, 5)} className="px-2 py-1 bg-gray-200 rounded">5s ⏩</button>
+                        <span className="text-xs">{formatTime(currentTime[shout._id] || 0)} / {formatTime(durations[shout._id] || 0)}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={durations[shout._id] || 0}
+                        value={currentTime[shout._id] || 0}
+                        onChange={(e) => handleSeek(shout._id, Number(e.target.value))}
+                        className="w-full"
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
-              <audio
-                ref={(el) => (audioRefs.current[shout._id] = el)}
-                src={shout.audio}
-                onTimeUpdate={() =>
-                  setCurrentTime(prev => ({ ...prev, [shout._id]: audioRefs.current[shout._id]?.currentTime || 0 }))
-                }
-                onLoadedMetadata={() =>
-                  setDurations(prev => ({ ...prev, [shout._id]: audioRefs.current[shout._id]?.duration || 0 }))
-                }
-              />
-              <div className="flex items-center gap-2">
-                <button onClick={() => handleBackForward(shout._id, -5)} className="px-2 py-1 bg-gray-200 rounded">⏪ 5s</button>
-                <button onClick={() => handlePlayPause(shout._id)} className="px-2 py-1 bg-gray-200 rounded">
-                  {audioRefs.current[shout._id]?.paused ? "▶️" : "⏸️"}
-                </button>
-                <button onClick={() => handleBackForward(shout._id, 5)} className="px-2 py-1 bg-gray-200 rounded">5s ⏩</button>
-                <span className="text-xs">
-                  {formatTime(currentTime[shout._id] || 0)} / {formatTime(durations[shout._id] || 0)}
-                </span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={durations[shout._id] || 0}
-                value={currentTime[shout._id] || 0}
-                onChange={(e) => handleSeek(shout._id, Number(e.target.value))}
-                className="w-full"
-              />
-            </div>
-          )}
-        </div>
-      </div>
-
 
               {/* Espace droit pour toggle follow / badges */}
               <div className="absolute top-4 right-4 flex flex-col items-center gap-2">
