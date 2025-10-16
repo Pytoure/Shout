@@ -266,8 +266,8 @@ const Landing = () => {
           return (
             <div
               key={shout._id}
-              className={`relative rounded-2xl shadow-md flex flex-col justify-between p-4 snap-start bg-gradient-to-r ${emotionColors[shout.emotion]?.gradient || "from-white to-gray-200"} ${emotionColors[shout.emotion]?.font || "font-sans"} ${isDepression ? "text-gray-200" : "text-gray-800"} sticky top-[110px]`}
-              style={{ height: "70vh", minHeight: "300px" }} // 🔹 hauteur limitée
+              className={`relative rounded-2xl shadow-md flex flex-col justify-between p-4 snap-start bg-gradient-to-r ${emotionColors[shout.emotion]?.gradient || "from-white to-gray-200"} ${emotionColors[shout.emotion]?.font || "font-sans"} ${isDepression ? "text-gray-200" : "text-gray-800"}`}
+              style={{ minHeight: "100vh" }}
             >
               {/* Contenu texte + audio */}
               <div className="flex-1 overflow-y-auto mb-12">
@@ -281,7 +281,7 @@ const Landing = () => {
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-2 overflow-y-auto max-h-[calc(70vh-160px)]">
+                <div className="flex flex-col gap-2 overflow-y-auto max-h-[calc(100%-160px)]">
                   {shout.content && (
                     <div className={`${isExpanded ? "" : "line-clamp-5"} font-medium text-base sm:text-lg`}>
                       <div dangerouslySetInnerHTML={{ __html: shout.content }} />
@@ -339,7 +339,7 @@ const Landing = () => {
                 )}
               </div>
 
-              {/* Rangée de réactions */}
+              {/* ✨ Rangée de réactions locale pour ce shout */}
               <div className="flex gap-2 px-2 mt-4">
                 {reactionsList.map((reaction) => (
                   <button
