@@ -340,7 +340,7 @@ const Landing = () => {
               </div>
 
               {/* ✨ Rangée de réactions locale pour ce shout */}
-             <div className="absolute bottom-15 left-2 right-2 flex gap-2 px-2">
+             <div className="absolute bottom-16 left-2 right-2 flex gap-2 px-2">
                 {reactionsList.map((reaction) => (
                   <button
                     key={`${shout._id}-${reaction.type}`}

@@ -314,7 +314,7 @@ const Videos = () => {
                 )}
 
                 {/* Légende (plus basse qu’avant) */}
-                <div className="absolute bottom-15 left-4 text-white max-w-[80%]">
+                <div className="absolute bottom-16 left-4 text-white max-w-[80%]">
                   <p className="text-sm leading-snug">
                     {isExpanded ? post.caption : post.caption?.length > 100 ? `${post.caption.slice(0, 100)}...` : post.caption}{" "}
                     {post.caption?.length > 100 && (
