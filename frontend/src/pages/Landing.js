@@ -342,7 +342,7 @@ const Landing = () => {
         {/* ✨ Rangée de réactions locale pour ce shout */}
           <div
             className="absolute left-2 right-2 flex gap-2 px-2"
-            style={{ bottom: "3.75rem" }} // ~15 unités personnalisées
+            style={{ bottom: "7rem" }} // ~15 unités personnalisées
           >
             {reactionsList.map((reaction) => (
               <button
