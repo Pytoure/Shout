@@ -81,7 +81,7 @@ const Header = () => {
 const Landing = () => {
   const [shouts, setShouts] = useState([]);
   const [filter, setFilter] = useState("all");
-  const [activePulse, setActivePulse] = useState(null);
+  const [activePulse, setActivePulse] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [followingUsers, setFollowingUsers] = useState({});
@@ -120,6 +120,7 @@ const Landing = () => {
       try {
         const data = await getShouts(token);
         setShouts(data);
+
         const initialFollowing = {};
         data.forEach((s) => {
           if (s.user?._id) initialFollowing[s.user._id] = !!s.user.isFollowed;
@@ -162,8 +163,8 @@ const Landing = () => {
         return { ...s, reactions };
       })
     );
-    setActivePulse(`${shoutId}-${type}`);
-    setTimeout(() => setActivePulse(null), 350);
+    setActivePulse((prev) => ({ ...prev, [shoutId + "-" + type]: true }));
+    setTimeout(() => setActivePulse((prev) => ({ ...prev, [shoutId + "-" + type]: false })), 350);
     addReaction(token, shoutId, type).catch((err) => console.error(err));
   };
 
@@ -213,15 +214,6 @@ const Landing = () => {
 
   /* ✨ Styles animations */
   const pulseStyle = `
-    @keyframes pulse-pop {
-      0% { transform: scale(1); }
-      30% { transform: scale(1.3); }
-      50% { transform: scale(1.45); }
-      70% { transform: scale(1.3); }
-      100% { transform: scale(1); }
-    }
-    .pulse-pop { animation: pulse-pop 0.35s cubic-bezier(0.68, -0.55, 0.27, 1.55); }
-
     @keyframes reaction-pop {
       0% { transform: scale(1); opacity: 1; }
       50% { transform: scale(1.3); opacity: 0.7; }
@@ -229,8 +221,6 @@ const Landing = () => {
     }
     .animate-reaction { animation: reaction-pop 0.35s ease-in-out; }
   `;
-
-  const visibleShout = filteredShouts[0];
 
   return (
     <Layout>
@@ -271,6 +261,7 @@ const Landing = () => {
         {filteredShouts.map((shout) => {
           const isExpanded = expandedShouts[shout._id] || false;
           const isDepression = shout.emotion === "depression";
+          const currentReaction = userReaction(shout);
 
           return (
             <div
@@ -347,33 +338,26 @@ const Landing = () => {
                   </button>
                 )}
               </div>
+
+              {/* ✨ Rangée de réactions locale pour ce shout */}
+              <div className="flex gap-2 px-2 mt-4">
+                {reactionsList.map((reaction) => (
+                  <button
+                    key={`${shout._id}-${reaction.type}`}
+                    onClick={() => handleReaction(shout._id, reaction.type)}
+                    className={`flex-1 flex items-center justify-center gap-1 text-[10px] sm:text-[12px] py-2 rounded shadow-md transition-all whitespace-nowrap
+                      ${activePulse[shout._id + "-" + reaction.type] ? "animate-reaction bg-gray-300" : currentReaction === reaction.type ? "bg-gray-300" : "hover:bg-gray-200"}
+                      ${isDepression ? "text-gray-200" : "text-gray-800"}
+                    `}
+                  >
+                    {reaction.label} ({shout.reactions?.[reaction.type]?.length || 0})
+                  </button>
+                ))}
+              </div>
             </div>
           );
         })}
       </main>
-
-      {/* Reactions fixes pour le shout visible */}
-      {visibleShout && (
-        <div className="fixed bottom-[70px] left-0 right-0 flex gap-2 px-4 z-50">
-          {reactionsList.map((reaction) => {
-            const currentReaction = userReaction(visibleShout);
-            const isDepression = visibleShout.emotion === "depression";
-
-            return (
-              <button
-                key={`${visibleShout._id}-${reaction.type}`}
-                onClick={() => handleReaction(visibleShout._id, reaction.type)}
-                className={`flex-1 flex items-center justify-center gap-1 text-[10px] sm:text-[12px] py-2 rounded shadow-md transition-all whitespace-nowrap
-                  ${activePulse === `${visibleShout._id}-${reaction.type}` ? "animate-reaction bg-gray-300" : currentReaction === reaction.type ? "bg-gray-300" : "hover:bg-gray-200"}
-                  ${isDepression ? "text-gray-200" : "text-gray-800"}
-                `}
-              >
-                {reaction.label} {visibleShout.reactions?.[reaction.type]?.length || 0}
-              </button>
-            );
-          })}
-        </div>
-      )}
     </Layout>
   );
 };
