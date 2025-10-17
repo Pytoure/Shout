@@ -120,9 +120,16 @@ export const unfollowUser = async (token, userId) => toggleFollowUser(token, use
 // --- CHAT CONFIDENTIEL ---
 export const fetchMessages = async (token, pairId) => {
   if (!token || !pairId) throw new Error("Données manquantes pour fetch messages");
-  try { const res = await axiosInstance.get(`/confide/${pairId}`, { headers: { Authorization: `Bearer ${token}` }}); return res.data || []; }
-  catch (err) { handleError(err, "fetchMessages"); }
+  try {
+    const res = await axiosInstance.get(`/confide/messages/${pairId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.data || [];
+  } catch (err) {
+    handleError(err, "fetchMessages");
+  }
 };
+
 
 export const sendMessageToPeer = async (token, { receiverId, text }) => {
   if (!token || !receiverId || !text) throw new Error("Données manquantes pour send message");
