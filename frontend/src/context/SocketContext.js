@@ -1,10 +1,9 @@
-// ✅ src/context/SocketContext.js
-import React, { createContext, useContext, useEffect, useCallback, useRef } from "react";
+// src/context/SocketContext.js
+import React, { createContext, useContext, useEffect, useRef, useCallback } from "react";
 import { io } from "socket.io-client";
 import { useAuth } from "./AuthContext";
 
-const BACKEND_BASE =
-  process.env.REACT_APP_BACKEND_URL || "https://shout-backend.onrender.com";
+const BACKEND_BASE = process.env.REACT_APP_BACKEND_URL || "https://shout-backend.onrender.com";
 
 const SocketContext = createContext();
 
@@ -12,37 +11,30 @@ export const SocketProvider = ({ children }) => {
   const { user } = useAuth();
   const socketRef = useRef(null);
 
-  if (!socketRef.current) {
-    socketRef.current = io(BACKEND_BASE, {
-      path: "/socket.io",
-      transports: ["websocket"],
-      withCredentials: true,
-      reconnection: true,
-      reconnectionAttempts: Infinity,
-      reconnectionDelay: 2000,
-      autoConnect: false,
-    });
-  }
-
-  const socket = socketRef.current;
-
   useEffect(() => {
-    if (user) {
-      socket.__localUser = user;
-      if (!socket.connected) socket.connect();
-      socket.emit("userConnected", user);
-    } else {
-      if (socket.connected) {
-        socket.emit("userDisconnected", socket.__localUser?.id);
-        socket.disconnect();
+    if (!user) {
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
       }
+      return;
     }
-  }, [user, socket]);
 
-  useEffect(() => {
-    const handleConnect = () => {
-      if (socket.__localUser) socket.emit("userConnected", socket.__localUser);
-    };
+    if (!socketRef.current) {
+      socketRef.current = io(BACKEND_BASE, {
+        path: "/socket.io",
+        transports: ["websocket"],
+        withCredentials: true,
+        reconnection: true,
+        reconnectionAttempts: Infinity,
+        reconnectionDelay: 2000,
+      });
+    }
+
+    const socket = socketRef.current;
+    socket.__localUser = user;
+
+    const handleConnect = () => socket.emit("userConnected", user);
     const handleDisconnect = (reason) => {
       if (["io server disconnect", "transport close", "ping timeout"].includes(reason)) {
         setTimeout(() => {
@@ -56,45 +48,41 @@ export const SocketProvider = ({ children }) => {
     socket.on("disconnect", handleDisconnect);
     socket.on("connect_error", handleError);
 
+    socket.connect();
+    socket.emit("userConnected", user);
+
     return () => {
+      socket.emit("userDisconnected", user.id);
       socket.off("connect", handleConnect);
       socket.off("disconnect", handleDisconnect);
       socket.off("connect_error", handleError);
+      socket.disconnect();
     };
+  }, [user]);
+
+  const socket = socketRef.current;
+
+  // --- Méthodes simplifiées ---
+  const connectUser = useCallback(
+    (u) => {
+      if (!u?.id || !socket) return;
+      socket.__localUser = u;
+      if (!socket.connected) socket.connect();
+      socket.emit("userConnected", u);
+    },
+    [socket]
+  );
+
+  const disconnectUser = useCallback((userId) => {
+    if (socket && userId) socket.emit("userDisconnected", userId);
   }, [socket]);
 
-  // --- Méthodes ---
-  const connectUser = useCallback(
-    (user) => {
-      if (!user?.id) return;
-      socket.__localUser = user;
-      if (!socket.connected) socket.connect();
-      socket.emit("userConnected", user);
-    },
-    [socket]
-  );
-
-  const disconnectUser = useCallback(
-    (userId) => {
-      if (userId) socket.emit("userDisconnected", userId);
-    },
-    [socket]
-  );
-
-  const sendPairRequest = useCallback((payload) => socket.emit("requestPair", payload), [socket]);
-  const respondPairRequest = useCallback((payload) => socket.emit("respondToRequest", payload), [socket]);
-
-  const onNewPairRequest = useCallback((cb) => socket.on("newPairRequest", cb), [socket]);
-  const onPairRequestDelivered = useCallback((cb) => socket.on("pairRequestResponded", cb), [socket]);
-  const onPairConfirmed = useCallback((cb) => socket.on("pairConfirmed", cb), [socket]);
-
-  const sendMessage = useCallback((payload) => socket.emit("sendMessage", payload), [socket]);
-  const onReceiveMessage = useCallback((cb) => socket.on("newMessage", cb), [socket]);
-
-  const requestAnonymity = useCallback(() => socket.emit("requestAnonymity"), [socket]);
-  const revealAnonymity = useCallback(() => socket.emit("revealAnonymity"), [socket]);
-  const onAnonymityRequested = useCallback((cb) => socket.on("anonymityRequested", cb), [socket]);
-  const onAnonymityRevealed = useCallback((cb) => socket.on("anonymityRevealed", cb), [socket]);
+  const emit = useCallback((event, payload) => socket?.emit(event, payload), [socket]);
+  const on = useCallback((event, cb) => {
+    if (!socket) return;
+    socket.on(event, cb);
+    return () => socket.off(event, cb);
+  }, [socket]);
 
   return (
     <SocketContext.Provider
@@ -102,17 +90,17 @@ export const SocketProvider = ({ children }) => {
         socket,
         connectUser,
         disconnectUser,
-        sendPairRequest,
-        respondPairRequest,
-        onNewPairRequest,
-        onPairRequestDelivered,
-        onPairConfirmed,
-        sendMessage,
-        onReceiveMessage,
-        requestAnonymity,
-        revealAnonymity,
-        onAnonymityRequested,
-        onAnonymityRevealed,
+        sendPairRequest: (p) => emit("requestPair", p),
+        respondPairRequest: (p) => emit("respondToRequest", p),
+        onNewPairRequest: (cb) => on("newPairRequest", cb),
+        onPairRequestDelivered: (cb) => on("pairRequestResponded", cb),
+        onPairConfirmed: (cb) => on("pairConfirmed", cb),
+        sendMessage: (p) => emit("sendMessage", p),
+        onReceiveMessage: (cb) => on("newMessage", cb),
+        requestAnonymity: () => emit("requestAnonymity"),
+        revealAnonymity: () => emit("revealAnonymity"),
+        onAnonymityRequested: (cb) => on("anonymityRequested", cb),
+        onAnonymityRevealed: (cb) => on("anonymityRevealed", cb),
       }}
     >
       {children}

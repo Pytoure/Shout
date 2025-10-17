@@ -6,7 +6,7 @@ import { BsChatHeart } from "react-icons/bs";
 import { RiQuillPenLine } from "react-icons/ri";
 import { CgProfile } from "react-icons/cg";
 import { getShouts, addReaction, followUser, unfollowUser } from "../services/api";
-import socket from "../services/socket";
+import { useSocket } from "../context/SocketContext";
 
 /* 🎨 Couleurs des émotions */
 const emotionColors = {
@@ -92,9 +92,9 @@ const Landing = () => {
   const token = localStorage.getItem("token");
   const userId = localStorage.getItem("userId");
   const audioRefs = useRef({});
-
+ const { socket } = useSocket();
   /* 🔌 Connexion socket & réception shouts / réactions */
-  useEffect(() => {
+   useEffect(() => {
     if (!userId) return;
     socket.connect();
     socket.emit("userConnected", userId);
@@ -111,7 +111,8 @@ const Landing = () => {
     });
 
     return () => socket.disconnect();
-  }, [userId]);
+  }, [userId, socket]);
+
 
   /* 📥 Récupération shouts initiaux */
   useEffect(() => {

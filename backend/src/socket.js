@@ -4,10 +4,15 @@ const ConfideMessage = require("./models/ConfideMessage");
 
 let ioInstance = null;
 
-// Maps pour les utilisateurs
+// 🌐 Maps utilisateurs
 const onlineUsers = new Map(); // userId -> Set<socketId>
 const waitingUsers = new Map(); // userId -> { socketIds, userId, username, emotion, gender, preferredGender, currentRoom }
 
+/**
+ * Initialise le serveur Socket.IO
+ * @param {http.Server} server 
+ * @returns {Server} ioInstance
+ */
 function initializeSocket(server) {
   if (ioInstance) return ioInstance;
 
@@ -25,7 +30,7 @@ function initializeSocket(server) {
   ioInstance.on("connection", (socket) => {
     console.log("✅ Client connecté :", socket.id);
 
-    // --- Helper pour émettre vers tous les sockets d’un user ---
+    // 🔹 Helper pour émettre vers tous les sockets d’un utilisateur
     const emitToUser = (userId, event, data) => {
       const sockets = onlineUsers.get(userId.toString());
       if (sockets) {
@@ -73,7 +78,7 @@ function initializeSocket(server) {
         if (!payload?.userId) return;
         const myId = payload.userId.toString();
 
-        // Update onlineUsers et waitingUsers
+        // Mise à jour des maps
         if (!onlineUsers.has(myId)) onlineUsers.set(myId, new Set());
         onlineUsers.get(myId).add(socket.id);
 
@@ -87,7 +92,7 @@ function initializeSocket(server) {
           currentRoom: null,
         });
 
-        // Recherche d’un pair compatible
+        // Recherche pair compatible
         let matched = null;
         for (let [id, w] of waitingUsers.entries()) {
           if (id === myId || w.currentRoom) continue;
@@ -107,21 +112,19 @@ function initializeSocket(server) {
           const otherUserId = matched.userId;
           const roomId = `${myId}_${otherUserId}_${Date.now()}`;
 
-          // Met à jour currentRoom pour éviter double pairing
           waitingUsers.get(myId).currentRoom = roomId;
           waitingUsers.get(otherUserId).currentRoom = roomId;
 
-          const payloadPair = {
+          // Émission pairConfirmed
+          emitToUser(myId, "pairConfirmed", {
             pair: {
               id: otherUserId,
               username: matched.username || "Anonyme",
               avatar: matched.avatar || null,
               roomId,
             },
-          };
+          });
 
-          // Émission pairConfirmed pour les deux utilisateurs
-          emitToUser(myId, "pairConfirmed", payloadPair);
           emitToUser(otherUserId, "pairConfirmed", {
             pair: {
               id: myId,
@@ -145,7 +148,6 @@ function initializeSocket(server) {
       try {
         if (!payload?.receiverId || !payload?.roomId || !payload?.text) return;
 
-        // Sauvegarde dans DB
         const message = await ConfideMessage.create({
           senderId: payload.senderId,
           receiverId: payload.receiverId,
@@ -164,7 +166,6 @@ function initializeSocket(server) {
           roomId: message.roomId,
         };
 
-        // Notifications
         await Notification.create({
           userId: payload.receiverId,
           senderId: payload.senderId,
@@ -172,7 +173,6 @@ function initializeSocket(server) {
           content: `${payload.senderName || "Quelqu’un"} t’a envoyé un message.`,
         });
 
-        // Envoi à tous les sockets dans la room
         ioInstance.to(payload.roomId).emit("newMessage", normalized);
       } catch (err) {
         console.error("❌ sendMessage error:", err);
@@ -180,15 +180,11 @@ function initializeSocket(server) {
     });
 
     // --- Anonymat ---
-    socket.on("requestAnonymity", async ({ userId }) => {
-      try {
-        emitToUser(userId, "anonymityRequested", {});
-      } catch (err) {
-        console.error("❌ requestAnonymity error:", err);
-      }
+    socket.on("requestAnonymity", ({ userId }) => {
+      emitToUser(userId, "anonymityRequested", {});
     });
 
-    socket.on("revealAnonymity", async ({ userId, username, avatar }) => {
+    socket.on("revealAnonymity", ({ userId, username, avatar }) => {
       emitToUser(userId, "anonymityRevealed", { username, avatar });
     });
 
@@ -197,7 +193,9 @@ function initializeSocket(server) {
     socket.on("disconnect", () => handleDisconnect(null, socket.id));
 
     function handleDisconnect(userIdParam, socketId) {
-      const uid = userIdParam?.toString() || Array.from(onlineUsers.keys()).find((k) => onlineUsers.get(k).has(socketId));
+      const uid =
+        userIdParam?.toString() ||
+        Array.from(onlineUsers.keys()).find((k) => onlineUsers.get(k).has(socketId));
       if (!uid) return;
 
       const sockets = onlineUsers.get(uid);
@@ -217,8 +215,7 @@ function initializeSocket(server) {
 
 // --- Utilitaires ---
 function getIo() {
-  if (!ioInstance)
-    throw new Error("Socket.IO non initialisé. Appelle initializeSocket(server) d’abord.");
+  if (!ioInstance) throw new Error("Socket.IO non initialisé. Appelle initializeSocket(server) d’abord.");
   return ioInstance;
 }
 
