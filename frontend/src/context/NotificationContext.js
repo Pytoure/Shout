@@ -1,6 +1,6 @@
 // src/context/NotificationContext.js
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
-import socket from "../services/socket";
+import { useSocket } from "./SocketContext";
 import { getPendingRequests, markNotificationRead } from "../services/api";
 
 // Firebase
@@ -23,6 +23,7 @@ const messaging = getMessaging(firebaseApp);
 const NotificationContext = createContext();
 
 export const NotificationProvider = ({ children }) => {
+  const { socket } = useSocket(); // ✅ Utilisation du socket global
   const [list, setList] = useState([]);
   const token = localStorage.getItem("token");
 
@@ -42,12 +43,10 @@ export const NotificationProvider = ({ children }) => {
   // --- Notifications push navigateur ---
   const showPushNotification = useCallback((notif) => {
     if (!("Notification" in window)) return;
-
     if (Notification.permission === "default") {
       Notification.requestPermission();
       return;
     }
-
     if (Notification.permission !== "granted") return;
 
     let title = "";
@@ -139,6 +138,7 @@ export const NotificationProvider = ({ children }) => {
 
   // --- Gestion notifications socket ---
   useEffect(() => {
+    if (!socket) return;
     fetchInitialNotifications();
 
     const handleNewNotification = (payload, type) => {
@@ -168,7 +168,7 @@ export const NotificationProvider = ({ children }) => {
       socket.off("newMessage");
       socket.off("newShout");
     };
-  }, [fetchInitialNotifications, addNotification]);
+  }, [socket, fetchInitialNotifications, addNotification]);
 
   // --- Firebase Cloud Messaging ---
   useEffect(() => {
@@ -176,12 +176,8 @@ export const NotificationProvider = ({ children }) => {
 
     getToken(messaging, { vapidKey: process.env.REACT_APP_FIREBASE_VAPID_KEY })
       .then((currentToken) => {
-        if (currentToken) {
-          console.log("FCM Token:", currentToken);
-          // envoyer token au backend si nécessaire
-        } else {
-          console.log("Pas de token FCM disponible");
-        }
+        if (currentToken) console.log("FCM Token:", currentToken);
+        else console.log("Pas de token FCM disponible");
       })
       .catch((err) => console.error("Erreur récupération FCM token:", err));
 
@@ -203,7 +199,14 @@ export const NotificationProvider = ({ children }) => {
   }, [token, addNotification]);
 
   return (
-    <NotificationContext.Provider value={{ list, addNotification, markReadLocal: markNotificationReadAndLocal, markNotificationReadAndLocal }}>
+    <NotificationContext.Provider
+      value={{
+        list,
+        addNotification,
+        markReadLocal: markNotificationReadAndLocal,
+        markNotificationReadAndLocal,
+      }}
+    >
       {children}
     </NotificationContext.Provider>
   );

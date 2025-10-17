@@ -21,44 +21,46 @@ const NotificationsPage = () => {
         <p className="text-gray-700">Aucune notification</p>
       ) : (
         <ul className="space-y-4">
-          {list.map((notif) => (
-            <li
-              key={notif._id}
-              className={`bg-white p-4 rounded-2xl shadow-md ${
-                notif.isRead ? "opacity-60" : ""
-              } ${
-                notif.type === "pair_request"
-                  ? "border-l-4 border-blue-400"
-                  : notif.type === "message"
-                  ? "border-l-4 border-green-400"
-                  : "border-l-4 border-gray-400"
-              }`}
-            >
-              <div className="font-semibold">
-                {notif.sender?.username || "Système"}{" "}
-                <span className="text-xs text-gray-500 ml-2">{notif.type}</span>
-              </div>
-              <div className="mt-1">{notif.content}</div>
-              <div className="text-xs mt-2 flex gap-2">
-                {!notif.isRead && (
-                  <button
-                    onClick={() => handleMarkRead(notif._id)}
-                    className="text-blue-500"
-                  >
-                    Marquer lu
-                  </button>
-                )}
-                {notif.payload?.link && (
-                  <a
-                    href={notif.payload.link}
-                    className="text-gray-600 underline"
-                  >
-                    Voir
-                  </a>
-                )}
-              </div>
-            </li>
-          ))}
+          {list.map((notif) => {
+            const senderName = notif.sender?.username || notif.sender || "Système";
+            const borderClass =
+              notif.type === "pair_request"
+                ? "border-l-4 border-blue-400"
+                : notif.type === "message"
+                ? "border-l-4 border-green-400"
+                : "border-l-4 border-gray-400";
+
+            return (
+              <li
+                key={notif._id}
+                className={`bg-white p-4 rounded-2xl shadow-md ${notif.isRead ? "opacity-60" : ""} ${borderClass}`}
+              >
+                <div className="font-semibold flex justify-between items-center">
+                  <span>{senderName}</span>
+                  <span className="text-xs text-gray-500 ml-2">{notif.type}</span>
+                </div>
+                <div className="mt-1">{notif.content}</div>
+                <div className="text-xs mt-2 flex gap-2">
+                  {!notif.isRead && (
+                    <button
+                      onClick={() => handleMarkRead(notif._id)}
+                      className="text-blue-500 hover:underline transition"
+                    >
+                      Marquer lu
+                    </button>
+                  )}
+                  {notif.payload?.link && (
+                    <a
+                      href={notif.payload.link}
+                      className="text-gray-600 underline hover:text-blue-600 transition"
+                    >
+                      Voir
+                    </a>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
