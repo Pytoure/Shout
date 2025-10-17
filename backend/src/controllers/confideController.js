@@ -3,7 +3,18 @@ const ConfideMessage = require("../models/ConfideMessage");
 const User = require("../models/User");
 const { getIo, getOnlineUsers } = require("../socket");
 
-// -------------------- Connexion à un pair --------------------
+// -------------------- UTIL --------------------
+const normalizeMessage = (msg, userId) => ({
+  _id: msg._id,
+  text: msg.text,
+  sender: msg.senderId._id.toString() === userId ? "me" : "peer",
+  createdAt: msg.createdAt,
+  anonymityRequested: msg.anonymityRequested,
+  anonymityRevealed: msg.anonymityRevealed,
+  roomId: msg.roomId || null,
+});
+
+// -------------------- CONNEXION À UN PAIR --------------------
 exports.connectToPair = async (req, res) => {
   try {
     const io = getIo();
@@ -30,9 +41,7 @@ exports.connectToPair = async (req, res) => {
       ...genderFilter,
     });
 
-    if (!pair) {
-      return res.status(200).json({ success: false, message: "Aucun pair disponible pour le moment." });
-    }
+    if (!pair) return res.status(200).json({ success: false, message: "Aucun pair disponible pour le moment." });
 
     pair.pendingRequest = userId;
     pair.pendingRequestAccepted = false;
@@ -56,7 +65,7 @@ exports.connectToPair = async (req, res) => {
       message: "Demande envoyée au pair.",
       pair: {
         id: pair._id,
-        name: pair.username,
+        username: pair.username,
         avatar: pair.avatar || `https://i.pravatar.cc/40?u=${pair._id}`,
       },
     });
@@ -66,7 +75,7 @@ exports.connectToPair = async (req, res) => {
   }
 };
 
-// -------------------- Répondre à la demande --------------------
+// -------------------- RÉPONDRE À UNE DEMANDE --------------------
 exports.respondToRequest = async (req, res) => {
   try {
     const io = getIo();
@@ -104,7 +113,7 @@ exports.respondToRequest = async (req, res) => {
     if (senderSockets) {
       for (const sid of senderSockets) {
         io.to(sid).emit("pairConfirmed", {
-          pair: { id: currentUser._id, name: currentUser.username, avatar: currentUser.avatar },
+          pair: { id: currentUser._id, username: currentUser.username, avatar: currentUser.avatar },
           roomId,
         });
       }
@@ -114,7 +123,7 @@ exports.respondToRequest = async (req, res) => {
     if (currentSockets) {
       for (const sid of currentSockets) {
         io.to(sid).emit("pairConfirmed", {
-          pair: { id: sender._id, name: sender.username, avatar: sender.avatar },
+          pair: { id: sender._id, username: sender.username, avatar: sender.avatar },
           roomId,
         });
       }
@@ -123,7 +132,7 @@ exports.respondToRequest = async (req, res) => {
     return res.json({
       success: true,
       message: "Demande acceptée.",
-      pair: { id: sender._id, name: sender.username, avatar: sender.avatar },
+      pair: { id: sender._id, username: sender.username, avatar: sender.avatar },
       roomId,
     });
   } catch (error) {
@@ -132,12 +141,12 @@ exports.respondToRequest = async (req, res) => {
   }
 };
 
-// -------------------- Envoyer un message --------------------
+// -------------------- ENVOYER UN MESSAGE --------------------
 exports.sendMessage = async (req, res) => {
   try {
     const io = getIo();
     const onlineUsers = getOnlineUsers();
-    const { receiverId, text, anonymityRequested } = req.body;
+    const { receiverId, text, anonymityRequested, roomId } = req.body;
     const senderId = req.user.id;
 
     if (!receiverId || !text?.trim()) {
@@ -149,52 +158,46 @@ exports.sendMessage = async (req, res) => {
       receiverId,
       text,
       anonymityRequested: !!anonymityRequested,
+      roomId: roomId || null,
     });
     await message.save();
 
+    // Socket.IO
     const receiverSockets = onlineUsers.get(receiverId.toString());
     if (receiverSockets) {
       for (const sid of receiverSockets) {
-        io.to(sid).emit("newMessage", {
-          _id: message._id,
-          senderId,
-          receiverId,
-          text,
-          anonymityRequested: message.anonymityRequested,
-          createdAt: message.createdAt,
-        });
+        io.to(sid).emit("newMessage", normalizeMessage(message, senderId));
       }
     }
 
-    return res.status(201).json({ success: true, message });
+    return res.status(201).json({ success: true, message: normalizeMessage(message, senderId) });
   } catch (error) {
     console.error("Erreur sendMessage:", error);
     return res.status(500).json({ success: false, message: "Erreur lors de l'envoi du message." });
   }
 };
 
-// -------------------- Récupérer les messages --------------------
+// -------------------- RÉCUPÉRER LES MESSAGES --------------------
 exports.getMessages = async (req, res) => {
   try {
     const userId = req.user.id;
     const pairId = req.params.pairId;
-    if (!pairId) return res.status(400).json({ message: "ID du pair manquant" });
 
-    const messages = await ConfideMessage.find({
-      $or: [
-        { senderId: mongoose.Types.ObjectId(userId), receiverId: mongoose.Types.ObjectId(pairId) },
-        { senderId: mongoose.Types.ObjectId(pairId), receiverId: mongoose.Types.ObjectId(userId) },
-      ],
-    }).sort({ createdAt: 1 });
+    if (!pairId || !mongoose.Types.ObjectId.isValid(pairId)) {
+      return res.status(400).json({ message: "ID du pair invalide." });
+    }
 
-    return res.json(messages);
+    const messages = await ConfideMessage.getConversation(userId, pairId);
+    const normalized = messages.map((m) => normalizeMessage(m, userId));
+
+    return res.json(normalized);
   } catch (error) {
     console.error("Erreur getMessages:", error);
-    return res.status(500).json({ message: "Erreur serveur lors de la récupération des messages" });
+    return res.status(500).json({ message: "Erreur serveur lors de la récupération des messages." });
   }
 };
 
-// -------------------- Demandes en attente --------------------
+// -------------------- DEMANDES EN ATTENTE --------------------
 exports.getPendingRequests = async (req, res) => {
   try {
     const pendingUsers = await User.find({
@@ -209,7 +212,7 @@ exports.getPendingRequests = async (req, res) => {
   }
 };
 
-// -------------------- Vérifier l'état d'une demande --------------------
+// -------------------- VÉRIFIER L'ÉTAT D'UNE DEMANDE --------------------
 exports.checkPendingStatus = async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
@@ -227,7 +230,7 @@ exports.checkPendingStatus = async (req, res) => {
     return res.json({
       pending: true,
       accepted: false,
-      pair: { id: sender._id, name: sender.username, avatar: sender.avatar },
+      pair: { id: sender._id, username: sender.username, avatar: sender.avatar },
     });
   } catch (error) {
     console.error("Erreur checkPendingStatus:", error);
@@ -235,7 +238,7 @@ exports.checkPendingStatus = async (req, res) => {
   }
 };
 
-// -------------------- Demande d’anonymat --------------------
+// -------------------- DEMANDE D’ANONYMAT --------------------
 exports.requestAnonymity = async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
@@ -250,7 +253,7 @@ exports.requestAnonymity = async (req, res) => {
   }
 };
 
-// -------------------- Lever l’anonymat --------------------
+// -------------------- LEVER L’ANONYMAT --------------------
 exports.revealAnonymity = async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
