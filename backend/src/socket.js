@@ -56,7 +56,8 @@ function initializeSocket(server) {
         currentRoom: null,
       });
 
-      console.log("🟢 Utilisateur connecté :", userId, "→", socket.id);
+     console.log("🟢 Utilisateur connecté :", userId, "→", socket.id);
+  console.log("📋 waitingUsers :", Array.from(waitingUsers.keys()));
     });
 
     // --- Rooms ---
@@ -74,6 +75,16 @@ function initializeSocket(server) {
 
     // --- Demande de pair ---
     socket.on("requestPair", async (payload) => {
+       console.log("🟡 Tentative de pair pour :", payload?.userId);
+       console.log("📋 État actuel de waitingUsers :");
+        console.log(Array.from(waitingUsers.entries()).map(([id, data]) => ({
+    id,
+    username: data.username,
+    emotion: data.emotion,
+    gender: data.gender,
+    preferredGender: data.preferredGender,
+    currentRoom: data.currentRoom
+  })));
       try {
         if (!payload?.userId) return;
         const myId = payload.userId.toString();
