@@ -1,4 +1,4 @@
-// NotificationContext.js
+// src/context/NotificationContext.js
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import socket from "../services/socket";
 import { getPendingRequests, markNotificationRead } from "../services/api";
@@ -26,35 +26,21 @@ export const NotificationProvider = ({ children }) => {
   const [list, setList] = useState([]);
   const token = localStorage.getItem("token");
 
-  // --- Ajouter notification locale (évite doublons) ---
-  const addNotification = useCallback((notif) => {
-    setList((prev) => {
-      if (prev.some((n) => n._id === notif._id)) return prev;
-      showPushNotification(notif);
-      return [notif, ...prev];
-    });
-  }, []);
-
-  // --- Marquer comme lu localement ---
-  const markReadLocal = (id) => {
-    setList((prev) =>
-      prev.map((n) => (n._id === id ? { ...n, isRead: true } : n))
-    );
-  };
-
   // --- Marquer comme lu localement et côté backend ---
-  const markNotificationReadAndLocal = async (id) => {
+  const markNotificationReadAndLocal = useCallback(async (id) => {
     try {
       if (!token) return;
       await markNotificationRead(id, token);
-      markReadLocal(id);
+      setList((prev) =>
+        prev.map((n) => (n._id === id ? { ...n, isRead: true } : n))
+      );
     } catch (err) {
       console.error("Erreur marquer notification lu:", err);
     }
-  };
+  }, [token]);
 
   // --- Notifications push navigateur ---
-  const showPushNotification = (notif) => {
+  const showPushNotification = useCallback((notif) => {
     if (!("Notification" in window)) return;
 
     if (Notification.permission === "default") {
@@ -119,7 +105,16 @@ export const NotificationProvider = ({ children }) => {
       markNotificationReadAndLocal(notif._id);
       notification.close();
     };
-  };
+  }, [markNotificationReadAndLocal]);
+
+  // --- Ajouter notification locale (évite doublons) ---
+  const addNotification = useCallback((notif) => {
+    setList((prev) => {
+      if (prev.some((n) => n._id === notif._id)) return prev;
+      showPushNotification(notif);
+      return [notif, ...prev];
+    });
+  }, [showPushNotification]);
 
   // --- Charger notifications initiales ---
   const fetchInitialNotifications = useCallback(async () => {
@@ -208,7 +203,7 @@ export const NotificationProvider = ({ children }) => {
   }, [token, addNotification]);
 
   return (
-    <NotificationContext.Provider value={{ list, addNotification, markReadLocal, markNotificationReadAndLocal }}>
+    <NotificationContext.Provider value={{ list, addNotification, markReadLocal: markNotificationReadAndLocal, markNotificationReadAndLocal }}>
       {children}
     </NotificationContext.Provider>
   );

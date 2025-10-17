@@ -1,15 +1,13 @@
 // src/pages/NotificationsPage.js
 import React from "react";
 import { useNotifications } from "../context/NotificationContext";
-import { markNotificationRead } from "../services/api";
 
 const NotificationsPage = () => {
-  const { list, markReadLocal } = useNotifications();
+  const { list, markNotificationReadAndLocal } = useNotifications();
 
   const handleMarkRead = async (id) => {
     try {
-      await markNotificationRead(id);
-      markReadLocal(id);
+      await markNotificationReadAndLocal(id);
     } catch (err) {
       console.error("Erreur marquer notification lu:", err);
     }
