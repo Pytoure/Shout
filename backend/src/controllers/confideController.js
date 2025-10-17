@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const ConfideMessage = require("../models/ConfideMessage");
 const User = require("../models/User");
 const { getIo, getOnlineUsers } = require("../socket");
@@ -33,21 +34,21 @@ exports.connectToPair = async (req, res) => {
       return res.status(200).json({ success: false, message: "Aucun pair disponible pour le moment." });
     }
 
-    // Marque la demande comme active
     pair.pendingRequest = userId;
     pair.pendingRequestAccepted = false;
     pair.pendingRequestRefused = false;
     await pair.save();
 
-    // Notification au pair
-    const pairSocket = onlineUsers.get(pair._id.toString());
-    if (pairSocket) {
-      io.to(pairSocket).emit("newPairRequest", {
-        senderId: userId,
-        senderName: user.username,
-        senderAvatar: user.avatar,
-        emotion,
-      });
+    const pairSockets = onlineUsers.get(pair._id.toString());
+    if (pairSockets) {
+      for (const sid of pairSockets) {
+        io.to(sid).emit("newPairRequest", {
+          senderId: userId,
+          senderName: user.username,
+          senderAvatar: user.avatar,
+          emotion,
+        });
+      }
     }
 
     return res.status(200).json({
@@ -89,28 +90,34 @@ exports.respondToRequest = async (req, res) => {
     currentUser.pendingRequest = null;
     await currentUser.save();
 
-    const senderSocket = onlineUsers.get(senderId.toString());
-    if (senderSocket) {
-      io.to(senderSocket).emit("pairRequestResponded", { accepted: !!accept });
+    const senderSockets = onlineUsers.get(senderId.toString());
+    if (senderSockets) {
+      for (const sid of senderSockets) {
+        io.to(sid).emit("pairRequestResponded", { accepted: !!accept });
+      }
     }
 
     if (!accept) return res.json({ success: true, message: "Demande refusée." });
 
     const roomId = `${senderId}_${currentUser._id}_${Date.now()}`;
 
-    if (senderSocket) {
-      io.to(senderSocket).emit("pairConfirmed", {
-        pair: { id: currentUser._id, name: currentUser.username, avatar: currentUser.avatar },
-        roomId,
-      });
+    if (senderSockets) {
+      for (const sid of senderSockets) {
+        io.to(sid).emit("pairConfirmed", {
+          pair: { id: currentUser._id, name: currentUser.username, avatar: currentUser.avatar },
+          roomId,
+        });
+      }
     }
 
-    const currentSocket = onlineUsers.get(currentUser._id.toString());
-    if (currentSocket) {
-      io.to(currentSocket).emit("pairConfirmed", {
-        pair: { id: sender._id, name: sender.username, avatar: sender.avatar },
-        roomId,
-      });
+    const currentSockets = onlineUsers.get(currentUser._id.toString());
+    if (currentSockets) {
+      for (const sid of currentSockets) {
+        io.to(sid).emit("pairConfirmed", {
+          pair: { id: sender._id, name: sender.username, avatar: sender.avatar },
+          roomId,
+        });
+      }
     }
 
     return res.json({
@@ -145,14 +152,18 @@ exports.sendMessage = async (req, res) => {
     });
     await message.save();
 
-    const receiverSocket = onlineUsers.get(receiverId.toString());
-    if (receiverSocket) {
-      io.to(receiverSocket).emit("receiveMessage", {
-        senderId,
-        text,
-        anonymityRequested: message.anonymityRequested,
-        createdAt: message.createdAt,
-      });
+    const receiverSockets = onlineUsers.get(receiverId.toString());
+    if (receiverSockets) {
+      for (const sid of receiverSockets) {
+        io.to(sid).emit("newMessage", {
+          _id: message._id,
+          senderId,
+          receiverId,
+          text,
+          anonymityRequested: message.anonymityRequested,
+          createdAt: message.createdAt,
+        });
+      }
     }
 
     return res.status(201).json({ success: true, message });
@@ -171,8 +182,8 @@ exports.getMessages = async (req, res) => {
 
     const messages = await ConfideMessage.find({
       $or: [
-        { senderId: userId, receiverId: pairId },
-        { senderId: pairId, receiverId: userId },
+        { senderId: mongoose.Types.ObjectId(userId), receiverId: mongoose.Types.ObjectId(pairId) },
+        { senderId: mongoose.Types.ObjectId(pairId), receiverId: mongoose.Types.ObjectId(userId) },
       ],
     }).sort({ createdAt: 1 });
 

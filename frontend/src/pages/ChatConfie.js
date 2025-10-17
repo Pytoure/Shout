@@ -1,4 +1,3 @@
-// frontend/src/pages/ChatConfie.js
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { AiOutlineArrowLeft, AiOutlineSend } from "react-icons/ai";
@@ -42,7 +41,6 @@ const ChatConfie = () => {
 
     const handleNewMessage = (msg) => {
       if (!msg) return;
-      // On ne traite que les messages de la room actuelle
       if (msg.roomId !== roomId) return;
 
       const normalized = {
@@ -54,16 +52,13 @@ const ChatConfie = () => {
       setMessages((prev) => [...prev, normalized]);
     };
 
-    const handlePairConfirmed = ({ roomId, users }) => {
-      // Récupérer l'autre utilisateur
-      const peerUser = users.find((u) => u.id !== userId) || {};
-      setPair({ ...peerUser, roomId });
+    const handlePairConfirmed = ({ pair: peerUser, roomId: newRoomId }) => {
+      setPair({ ...peerUser, roomId: newRoomId });
       setPairName(peerUser.username || "Anonyme");
       setPairAvatar(peerUser.avatar || null);
-      setRoomId(roomId);
+      setRoomId(newRoomId);
 
-      // Rejoindre la room Socket.IO
-      socket.emit("joinRoom", roomId);
+      socket.emit("joinRoom", newRoomId);
     };
 
     socket.on("newMessage", handleNewMessage);
@@ -93,6 +88,7 @@ const ChatConfie = () => {
         setMessages(normalized);
       } catch (err) {
         console.error("fetchMessages error:", err);
+        toast.error("Erreur lors du chargement des messages.");
       }
     };
     loadMessages();
@@ -121,7 +117,6 @@ const ChatConfie = () => {
         prev.map((m) => (m._id === tempId ? { ...m, _id: saved._id || saved.id } : m))
       );
 
-      // Émission via room
       socket.emit("sendMessage", {
         senderId: userId,
         receiverId: pair.id,
@@ -179,11 +174,16 @@ const ChatConfie = () => {
       {/* Header */}
       <div className="fixed top-0 left-0 right-0 z-50 bg-white shadow-md flex items-center justify-between px-4 py-3">
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate(-1)} className="text-gray-700 hover:text-blue-600 flex items-center gap-2">
+          <button
+            onClick={() => navigate(-1)}
+            className="text-gray-700 hover:text-blue-600 flex items-center gap-2"
+          >
             <AiOutlineArrowLeft className="text-2xl" />
           </button>
           <div>
-            <div className="font-semibold text-gray-800">{anonymityRevealed ? pairName : "Anonyme"}</div>
+            <div className="font-semibold text-gray-800">
+              {anonymityRevealed ? pairName : "Anonyme"}
+            </div>
             <div className="text-xs text-gray-500">{emotion || ""}</div>
           </div>
         </div>
@@ -193,11 +193,18 @@ const ChatConfie = () => {
             <>
               <button
                 onClick={requestAnonymity}
-                className={`p-2 rounded-full ${anonymityRequestSent ? "bg-gray-200 text-gray-400" : "bg-blue-600 text-white"}`}
+                className={`p-2 rounded-full ${
+                  anonymityRequestSent
+                    ? "bg-gray-200 text-gray-400"
+                    : "bg-blue-600 text-white"
+                }`}
               >
                 <FaUserSecret />
               </button>
-              <button onClick={revealAnonymity} className="p-2 rounded-full bg-green-600 text-white">
+              <button
+                onClick={revealAnonymity}
+                className="p-2 rounded-full bg-green-600 text-white"
+              >
                 <FaUserCheck />
               </button>
             </>
@@ -211,14 +218,20 @@ const ChatConfie = () => {
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-4 mt-20 space-y-3">
         {messages.length === 0 && (
-          <p className="text-gray-400 text-center mt-10">Commencez la conversation en toute confiance ! 🌟</p>
+          <p className="text-gray-400 text-center mt-10">
+            Commencez la conversation en toute confiance ! 🌟
+          </p>
         )}
         {messages.map((msg) => (
           <div
             key={msg._id}
-            className={`max-w-[70%] p-3 rounded-xl ${msg.sender === "me" ? "bg-blue-100 self-end" : "bg-gray-200 self-start"}`}
+            className={`max-w-[70%] p-3 rounded-xl ${
+              msg.sender === "me" ? "bg-blue-100 self-end" : "bg-gray-200 self-start"
+            }`}
           >
-            {msg.sender === "peer" && <strong>{anonymityRevealed ? `${pairName}: ` : "Anonyme: "}</strong>}
+            {msg.sender === "peer" && (
+              <strong>{anonymityRevealed ? `${pairName}: ` : "Anonyme: "}</strong>
+            )}
             {msg.text}
           </div>
         ))}
@@ -235,7 +248,10 @@ const ChatConfie = () => {
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleSend()}
         />
-        <button onClick={handleSend} className="bg-blue-600 text-white p-3 rounded-xl hover:bg-blue-700 transition">
+        <button
+          onClick={handleSend}
+          className="bg-blue-600 text-white p-3 rounded-xl hover:bg-blue-700 transition"
+        >
           <AiOutlineSend className="text-xl" />
         </button>
       </div>

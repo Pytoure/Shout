@@ -1,4 +1,3 @@
-// backend/src/socket.js
 const { Server } = require("socket.io");
 const Notification = require("./models/Notification");
 
@@ -144,9 +143,8 @@ function initializeSocket(server) {
           content: `${payload.senderName || "Quelqu’un"} t’a envoyé un message.`,
         });
 
-        // Émettre uniquement dans la room
+        // 🔁 Émettre uniquement dans la room pour tous les sockets présents
         ioInstance.to(payload.roomId).emit("newMessage", payload);
-
       } catch (err) {
         console.error("❌ socket.sendMessage error:", err);
       }
