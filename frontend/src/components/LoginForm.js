@@ -23,6 +23,8 @@ const LoginForm = () => {
     try {
       const data = await loginUser(formData);
       login(data.user, data.token);
+      localStorage.setItem("userId", data.user._id);
+     localStorage.setItem("user", JSON.stringify(data.user));
       navigate("/Videos");
     } catch (err) {
       setError(err.response?.data?.message || "Erreur de connexion.");
