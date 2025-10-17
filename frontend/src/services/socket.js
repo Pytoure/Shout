@@ -1,24 +1,23 @@
-// frontend/src/services/socket.js
 import { io } from "socket.io-client";
 
-const SERVER_URL =
-  process.env.REACT_APP_SOCKET_URL ||
-  (process.env.REACT_APP_API_URL
-    ? process.env.REACT_APP_API_URL.replace(/\/$/, "")
-    : "https://shout-backend.onrender.com");
+const BACKEND_BASE =
+  process.env.REACT_APP_BACKEND_URL ||
+  "https://shout-backend.onrender.com";
 
-const socket = io(SERVER_URL, {
-  autoConnect: false,
+const socket = io(BACKEND_BASE, {
+  path: "/socket.io", // <---- très important
   transports: ["websocket"],
+  withCredentials: true,
   reconnection: true,
   reconnectionAttempts: Infinity,
   reconnectionDelay: 2000,
+  autoConnect: false,
 });
 
 // -------------------- Événements globaux --------------------
 socket.on("connect", () => {
   console.log("✅ Socket connecté:", socket.id);
-  if (socket.__localUserId) socket.emit("userConnected", socket.__localUserId);
+  if (socket.__localUser) socket.emit("userConnected", socket.__localUser);
 });
 
 socket.on("connect_error", (err) => {
@@ -29,18 +28,12 @@ socket.on("disconnect", (reason) => {
   console.log("🔴 Socket déconnecté:", reason);
 });
 
-socket.on("reconnect", (attemptNumber) => {
-  console.log(`🔄 Socket reconnecté (tentative ${attemptNumber}):`, socket.id);
-  if (socket.__localUserId) socket.emit("userConnected", socket.__localUserId);
-});
-
 // -------------------- Connexion / Déconnexion utilisateur --------------------
-export const connectUser = (userId, username) => {
-  if (!userId) return;
-  socket.__localUserId = userId;
-  socket.__localUsername = username || null;
+export const connectUser = (user) => {
+  if (!user || !user.id) return;
+  socket.__localUser = user;
   if (!socket.connected) socket.connect();
-  socket.emit("userConnected", userId);
+  socket.emit("userConnected", user);
 };
 
 export const disconnectUser = (userId) => {
@@ -51,13 +44,12 @@ export const disconnectUser = (userId) => {
 // -------------------- Gestion des demandes de pair --------------------
 export const sendPairRequest = (payload) => socket.emit("requestPair", payload);
 export const respondPairRequest = (payload) => socket.emit("respondPair", payload);
-export const onNewPairRequest = (callback) => socket.on("newPairRequest", callback);
-export const onPairRequestResponded = (callback) => socket.on("pairRequestResponded", callback);
-export const onPairConfirmed = (callback) => socket.on("pairConfirmed", callback);
+export const onNewPairRequest = (cb) => socket.on("incomingPairRequest", cb);
+export const onPairRequestDelivered = (cb) => socket.on("pairRequestDelivered", cb);
+export const onPairConfirmed = (cb) => socket.on("pairConfirmed", cb);
 
-// -------------------- Gestion des messages --------------------
+// -------------------- Messages --------------------
 export const sendMessage = (payload) => socket.emit("sendMessage", payload);
-export const onReceiveMessage = (callback) => socket.on("receiveMessage", callback);
+export const onReceiveMessage = (cb) => socket.on("newMessage", cb);
 
-// -------------------- Export du socket pour usage direct --------------------
 export default socket;
