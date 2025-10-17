@@ -1,9 +1,9 @@
-import React, { useEffect } from "react";
+import React from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
-import { AuthProvider, useAuth } from "./context/AuthContext";
+import { AuthProvider } from "./context/AuthContext";
 import { NotificationProvider } from "./context/NotificationContext";
+import { SocketProvider } from "./context/SocketContext";
 import ProtectedRoute from "./components/ProtectedRoute";
-import socket from "./services/socket"; // ton socket.js déjà configuré
 
 // Pages
 import PostDetail from "./pages/PostDetail";
@@ -22,70 +22,47 @@ import GEM from "./pages/GEM";
 import EditProfile from "./pages/EditProfile";
 import NotificationsPage from "./pages/NotificationsPage";
 
-// -------------------- Hook pour gérer le socket --------------------
-const SocketManager = () => {
-  const { user } = useAuth();
-
-  useEffect(() => {
-    // Si un utilisateur est stocké localement, connecte le socket
-    const storedUser = JSON.parse(localStorage.getItem("user"));
-    if (storedUser && !socket.connected) {
-      socket.connect();
-      socket.emit("userConnected", storedUser);
-    }
-  }, []);
-
-  useEffect(() => {
-    // Connexion automatique après login
-    if (user && !socket.connected) {
-      socket.connect();
-      socket.emit("userConnected", user);
-    }
-  }, [user]);
-
-  return null;
-};
-
 function App() {
   return (
     <AuthProvider>
       <NotificationProvider>
-        <SocketManager />
-        <Router>
-          <Routes>
-            {/* Pages publiques */}
-            <Route path="/" element={<Welcome />} />
-            <Route path="/welcome" element={<Welcome />} />
-            <Route path="/login" element={<LoginForm />} />
-            <Route path="/register" element={<RegisterForm />} />
-            <Route path="/post/:id" element={<PostDetail />} />
-            <Route path="/shout/:id" element={<ShoutDetail />} />
+        <SocketProvider>
+          <Router>
+            <Routes>
+              {/* Pages publiques */}
+              <Route path="/" element={<Welcome />} />
+              <Route path="/welcome" element={<Welcome />} />
+              <Route path="/login" element={<LoginForm />} />
+              <Route path="/register" element={<RegisterForm />} />
+              <Route path="/post/:id" element={<PostDetail />} />
+              <Route path="/shout/:id" element={<ShoutDetail />} />
 
-            {/* Pages protégées */}
-            {[
-              { path: "/landing", Component: Landing },
-              { path: "/profile", Component: Profile },
-              { path: "/createshout", Component: CreateShout },
-              { path: "/videos", Component: Videos },
-              { path: "/meconfier", Component: MeConfier },
-              { path: "/chatconfie", Component: ChatConfie },
-              { path: "/upload", Component: Upload },
-              { path: "/gem", Component: GEM },
-              { path: "/edit-profile", Component: EditProfile },
-              { path: "/NotificationsPage", Component: NotificationsPage },
-            ].map(({ path, Component }) => (
-              <Route
-                key={path}
-                path={path}
-                element={
-                  <ProtectedRoute>
-                    <Component />
-                  </ProtectedRoute>
-                }
-              />
-            ))}
-          </Routes>
-        </Router>
+              {/* Pages protégées */}
+              {[
+                { path: "/landing", Component: Landing },
+                { path: "/profile", Component: Profile },
+                { path: "/createshout", Component: CreateShout },
+                { path: "/videos", Component: Videos },
+                { path: "/meconfier", Component: MeConfier },
+                { path: "/chatconfie", Component: ChatConfie },
+                { path: "/upload", Component: Upload },
+                { path: "/gem", Component: GEM },
+                { path: "/edit-profile", Component: EditProfile },
+                { path: "/NotificationsPage", Component: NotificationsPage },
+              ].map(({ path, Component }) => (
+                <Route
+                  key={path}
+                  path={path}
+                  element={
+                    <ProtectedRoute>
+                      <Component />
+                    </ProtectedRoute>
+                  }
+                />
+              ))}
+            </Routes>
+          </Router>
+        </SocketProvider>
       </NotificationProvider>
     </AuthProvider>
   );

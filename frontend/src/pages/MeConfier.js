@@ -4,10 +4,11 @@ import { useNavigate } from "react-router-dom";
 import BottomNav from "../components/BottomNav";
 import { AiOutlineArrowLeft } from "react-icons/ai";
 import { FiBell } from "react-icons/fi";
-import socket, { connectUser, disconnectUser } from "../services/socket";
+import { useSocket } from "../context/SocketContext";
 
 const MeConfier = () => {
   const navigate = useNavigate();
+  const { socket, connectUser, disconnectUser } = useSocket(); // ✅ Hook
   const [emotion, setEmotion] = useState("heureux");
   const [preferredGender, setPreferredGender] = useState("any");
   const [loading, setLoading] = useState(false);
@@ -20,7 +21,7 @@ const MeConfier = () => {
 
   // --- Init Socket.IO ---
   useEffect(() => {
-    if (userId) connectUser(userId, username);
+    if (userId && socket) connectUser({ id: userId, username });
 
     const handlePairConfirmed = (payload) => {
       if (payload?.pair) {
@@ -33,25 +34,27 @@ const MeConfier = () => {
       setPendingRequestCount((prev) => prev + 1);
     };
 
-    socket.on("pairConfirmed", handlePairConfirmed);
-    socket.on("newPairRequest", handleNewPairRequest);
+    if (socket) {
+      socket.on("pairConfirmed", handlePairConfirmed);
+      socket.on("newPairRequest", handleNewPairRequest);
+    }
 
     return () => {
-      socket.off("pairConfirmed", handlePairConfirmed);
-      socket.off("newPairRequest", handleNewPairRequest);
-      disconnectUser(userId);
+      if (socket) {
+        socket.off("pairConfirmed", handlePairConfirmed);
+        socket.off("newPairRequest", handleNewPairRequest);
+        disconnectUser(userId);
+      }
     };
-  }, [userId, username, navigate, emotion]);
+  }, [userId, username, navigate, emotion, socket, connectUser, disconnectUser]);
 
   // --- Handle connect via Socket.IO ---
   const handleConnect = () => {
-   console.log("handleConnect clicked", userId, emotion, preferredGender);
     if (!userId) return;
     setLoading(true);
     setError("");
     setStatus("🔎 Recherche d'un pair...");
 
-    // 🔹 Emit requestPair socket
     socket.emit("requestPair", {
       userId,
       username,
@@ -60,7 +63,6 @@ const MeConfier = () => {
       preferredGender,
     });
 
-    // 🔹 Listen for delivered / waiting events
     socket.once("pairRequestDelivered", (payload) => {
       setStatus(`En attente de confirmation de ${payload?.target?.name || "le pair"}...`);
     });

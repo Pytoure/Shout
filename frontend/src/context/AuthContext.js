@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { getProfile } from "../services/api";
-import socket from "../services/socket"; // ton socket.js
 
 const AuthContext = createContext();
 
@@ -17,7 +16,6 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(() => localStorage.getItem("token") || null);
   const [loading, setLoading] = useState(true);
 
-  // Initialisation du profil
   useEffect(() => {
     const initAuth = async () => {
       if (token) {
@@ -33,29 +31,11 @@ export const AuthProvider = ({ children }) => {
     initAuth();
   }, [token]);
 
-  // ⚡ Connexion Socket.IO dès que l'utilisateur est présent
-  useEffect(() => {
-    if (user) {
-      if (!socket.connected) socket.connect();
-      socket.emit("userConnected", user);
-
-      // Optionnel : gérer déconnexion automatique au logout
-      return () => {
-        // Ne pas déconnecter si tu veux que le socket reste actif
-        // socket.disconnect();
-      };
-    }
-  }, [user]);
-
   const login = (userData, tokenData) => {
     setUser(userData);
     setToken(tokenData);
     localStorage.setItem("user", JSON.stringify(userData));
     localStorage.setItem("token", tokenData);
-
-    // Connecter le socket immédiatement après login
-    if (!socket.connected) socket.connect();
-    socket.emit("userConnected", userData);
   };
 
   const logout = () => {
@@ -63,9 +43,6 @@ export const AuthProvider = ({ children }) => {
     setToken(null);
     localStorage.removeItem("user");
     localStorage.removeItem("token");
-
-    // ⚠️ déconnecte le socket uniquement si tu veux fermer la session
-    socket.disconnect();
   };
 
   return (
