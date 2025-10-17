@@ -42,6 +42,9 @@ const ChatConfie = () => {
 
     const handleNewMessage = (msg) => {
       if (!msg) return;
+      // On ne traite que les messages de la room actuelle
+      if (msg.roomId !== roomId) return;
+
       const normalized = {
         _id: msg._id || msg.id || Date.now(),
         text: msg.text,
@@ -51,12 +54,16 @@ const ChatConfie = () => {
       setMessages((prev) => [...prev, normalized]);
     };
 
-    const handlePairConfirmed = ({ pair }) => {
-      if (!pair) return;
-      setPair(pair);
-      setPairName(pair.username || "Anonyme");
-      setPairAvatar(pair.avatar || null);
-      setRoomId(pair.roomId);
+    const handlePairConfirmed = ({ roomId, users }) => {
+      // Récupérer l'autre utilisateur
+      const peerUser = users.find((u) => u.id !== userId) || {};
+      setPair({ ...peerUser, roomId });
+      setPairName(peerUser.username || "Anonyme");
+      setPairAvatar(peerUser.avatar || null);
+      setRoomId(roomId);
+
+      // Rejoindre la room Socket.IO
+      socket.emit("joinRoom", roomId);
     };
 
     socket.on("newMessage", handleNewMessage);
@@ -65,9 +72,10 @@ const ChatConfie = () => {
     return () => {
       socket.off("newMessage", handleNewMessage);
       socket.off("pairConfirmed", handlePairConfirmed);
+      if (roomId) socket.emit("leaveRoom", roomId);
       disconnectUser(userId);
     };
-  }, [userId, username]);
+  }, [userId, username, roomId]);
 
   // --- Fetch initial messages ---
   useEffect(() => {
@@ -97,7 +105,7 @@ const ChatConfie = () => {
 
   // --- Send message ---
   const handleSend = async () => {
-    if (!input.trim() || !pair?.id) return;
+    if (!input.trim() || !pair?.id || !roomId) return;
     const textToSend = input.trim();
     const tempId = `tmp-${Date.now()}`;
 
@@ -112,6 +120,8 @@ const ChatConfie = () => {
       setMessages((prev) =>
         prev.map((m) => (m._id === tempId ? { ...m, _id: saved._id || saved.id } : m))
       );
+
+      // Émission via room
       socket.emit("sendMessage", {
         senderId: userId,
         receiverId: pair.id,
