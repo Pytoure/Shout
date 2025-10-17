@@ -34,8 +34,15 @@ export const SocketProvider = ({ children }) => {
     const socket = socketRef.current;
     socket.__localUser = user;
 
-    const handleConnect = () => socket.emit("userConnected", user);
+    // --- DEBUG : exposer socket sur window ---
+    window.socket = socket;
+
+    const handleConnect = () => {
+      console.log("✅ Socket connecté ! ID:", socket.id);
+      socket.emit("userConnected", user);
+    };
     const handleDisconnect = (reason) => {
+      console.log("🔴 Socket déconnecté :", reason);
       if (["io server disconnect", "transport close", "ping timeout"].includes(reason)) {
         setTimeout(() => {
           if (!socket.connected) socket.connect();
@@ -43,19 +50,29 @@ export const SocketProvider = ({ children }) => {
       }
     };
     const handleError = (err) => console.warn("⚠️ Socket error:", err.message);
+    const handleReconnectAttempt = (n) => console.log(`🔄 Tentative de reconnexion #${n}`);
 
     socket.on("connect", handleConnect);
     socket.on("disconnect", handleDisconnect);
     socket.on("connect_error", handleError);
+    socket.on("reconnect_attempt", handleReconnectAttempt);
 
-    socket.connect();
-    socket.emit("userConnected", user);
+    // --- Monitoring console toutes les 1s ---
+    const interval = setInterval(() => {
+      console.clear();
+      console.log("🟢 Socket ID:", socket.id || "non connecté");
+      console.log("🔹 Connecté :", socket.connected);
+      console.log("🔹 Tentatives de reconnexion :", socket.io?.reconnectionAttempts || 0);
+      console.log("🔹 Reconnexion en cours :", socket.io?.reconnecting || false);
+    }, 1000);
 
     return () => {
       socket.emit("userDisconnected", user.id);
       socket.off("connect", handleConnect);
       socket.off("disconnect", handleDisconnect);
       socket.off("connect_error", handleError);
+      socket.off("reconnect_attempt", handleReconnectAttempt);
+      clearInterval(interval);
       socket.disconnect();
     };
   }, [user]);
@@ -78,11 +95,14 @@ export const SocketProvider = ({ children }) => {
   }, [socket]);
 
   const emit = useCallback((event, payload) => socket?.emit(event, payload), [socket]);
-  const on = useCallback((event, cb) => {
-    if (!socket) return;
-    socket.on(event, cb);
-    return () => socket.off(event, cb);
-  }, [socket]);
+  const on = useCallback(
+    (event, cb) => {
+      if (!socket) return;
+      socket.on(event, cb);
+      return () => socket.off(event, cb);
+    },
+    [socket]
+  );
 
   return (
     <SocketContext.Provider
