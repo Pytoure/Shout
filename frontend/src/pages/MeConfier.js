@@ -45,7 +45,7 @@ const MeConfier = () => {
 
   // --- Handle connect via Socket.IO ---
   const handleConnect = () => {
-    console.log("handleConnect clicked");
+   console.log("handleConnect clicked", userId, emotion, preferredGender);
     if (!userId) return;
     setLoading(true);
     setError("");
