@@ -1,7 +1,6 @@
 // backend/src/server.js
 const express = require("express");
 const dotenv = require("dotenv");
-const cors = require("cors");
 const helmet = require("helmet");
 const morgan = require("morgan");
 const http = require("http");
@@ -15,9 +14,6 @@ const shoutRoutes = require("./routes/shoutRoutes");
 const postRoutes = require("./routes/postRoutes");
 const confideRoutes = require("./routes/confideRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
-
-// Socket helper
-const { initializeSocket } = require("./socket");
 
 dotenv.config();
 
@@ -90,7 +86,44 @@ app.use((err, req, res, next) => {
 });
 
 // -------------------- SOCKET.IO --------------------
-const io = initializeSocket(server);
+const { Server } = require("socket.io");
+const io = new Server(server, {
+  cors: {
+    origin: allowedOrigins,
+    methods: ["GET", "POST"],
+    credentials: true,
+  },
+});
+
+io.on("connection", (socket) => {
+  console.log("🟢 Utilisateur connecté :", socket.id);
+
+  socket.on("joinRoom", (roomId) => {
+    socket.join(roomId);
+    console.log(`💡 Socket joined room: ${roomId}`);
+  });
+
+  socket.on("leaveRoom", (roomId) => {
+    socket.leave(roomId);
+    console.log(`💡 Socket left room: ${roomId}`);
+  });
+
+  socket.on("sendMessage", (msg) => {
+    io.to(msg.roomId).emit("newMessage", msg);
+  });
+
+  socket.on("anonymityRequested", (data) => {
+    io.to(data.receiverId).emit("anonymityRequested", data);
+  });
+
+  socket.on("anonymityRevealed", (data) => {
+    io.to(data.receiverId).emit("anonymityRevealed", data);
+  });
+
+  socket.on("disconnect", () => {
+    console.log("🔴 Utilisateur déconnecté :", socket.id);
+  });
+});
 
 // -------------------- LANCEMENT SERVEUR --------------------
 const PORT = process.env.PORT || 5000;
