@@ -36,7 +36,7 @@ const ChatConfie = () => {
   useEffect(() => {
     if (!user?.id) return;
 
-    connectUser(user); // objet complet {id, username, ...}
+    connectUser(user);
 
     return () => {
       if (roomId) socket.emit("leaveRoom", roomId);
@@ -161,7 +161,11 @@ const ChatConfie = () => {
     try {
       await requestAnonymityAPI(user.token, pair.id);
       setAnonymityRequestSent(true);
-      socket.emit("anonymityRequested", { senderId: user.id, senderName: user.username, receiverId: pair.id });
+      socket.emit("anonymityRequested", {
+        senderId: user.id,
+        senderName: user.username,
+        receiverId: pair.id,
+      });
       toast.success("Demande d'anonymat envoyée.");
     } catch (err) {
       console.error("requestAnonymity error:", err);

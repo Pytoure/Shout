@@ -119,64 +119,96 @@ export const unfollowUser = async (token, userId) => toggleFollowUser(token, use
 
 // --- CHAT CONFIDENTIEL ---
 export const fetchMessages = async (token, pairId) => {
+  console.log("[API] fetchMessages", { token, pairId });
   if (!token || !pairId) throw new Error("Données manquantes pour fetch messages");
   try {
     const res = await axiosInstance.get(`/confide/messages/${pairId}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    return res.data || [];
+    console.log("[API] fetchMessages réponse:", res.data);
+    return res.data?.messages || res.data || [];
   } catch (err) {
     handleError(err, "fetchMessages");
   }
 };
 
-
 export const sendMessageToPeer = async (token, { receiverId, text }) => {
+  console.log("[API] sendMessageToPeer", { receiverId, text });
   if (!token || !receiverId || !text) throw new Error("Données manquantes pour send message");
-  try { const res = await axiosInstance.post(`/confide/send`, { receiverId, text }, { headers: { Authorization: `Bearer ${token}` }}); return res.data; }
-  catch (err) { handleError(err, "sendMessageToPeer"); }
+  try { 
+    const res = await axiosInstance.post(
+      `/confide/send`, 
+      { receiverId, text }, 
+      { headers: { Authorization: `Bearer ${token}` }}
+    ); 
+    console.log("[API] sendMessageToPeer réponse:", res.data);
+    return res.data; 
+  } catch (err) { handleError(err, "sendMessageToPeer"); }
 };
 
 // --- ANONYMAT ---
-export const requestAnonymityAPI = async (token, messageId) => {
-  if (!token || !messageId) throw new Error("Données manquantes pour request anonymity");
-  try { const res = await axiosInstance.post(`/confide/anonymity/request`, { messageId }, { headers: { Authorization: `Bearer ${token}` }}); return res.data; }
-  catch (err) { handleError(err, "requestAnonymityAPI"); }
+export const requestAnonymityAPI = async (token, roomId) => {
+  console.log("[API] requestAnonymityAPI", { roomId });
+  if (!token || !roomId) throw new Error("Données manquantes pour request anonymity");
+  try { 
+    const res = await axiosInstance.post(
+      `/confide/anonymity/request`, 
+      { roomId }, 
+      { headers: { Authorization: `Bearer ${token}` }}
+    ); 
+    console.log("[API] requestAnonymityAPI réponse:", res.data);
+    return res.data; 
+  } catch (err) { handleError(err, "requestAnonymityAPI"); }
 };
 
-export const revealAnonymityAPI = async (token, messageId) => {
-  if (!token || !messageId) throw new Error("Données manquantes pour reveal anonymity");
-  try { const res = await axiosInstance.post(`/confide/anonymity/reveal`, { messageId }, { headers: { Authorization: `Bearer ${token}` }}); return res.data; }
-  catch (err) { handleError(err, "revealAnonymityAPI"); }
+export const revealAnonymityAPI = async (token, roomId) => {
+  console.log("[API] revealAnonymityAPI", { roomId });
+  if (!token || !roomId) throw new Error("Données manquantes pour reveal anonymity");
+  try { 
+    const res = await axiosInstance.post(
+      `/confide/anonymity/reveal`, 
+      { roomId }, 
+      { headers: { Authorization: `Bearer ${token}` }}
+    ); 
+    console.log("[API] revealAnonymityAPI réponse:", res.data);
+    return res.data; 
+  } catch (err) { handleError(err, "revealAnonymityAPI"); }
 };
 
 // --- CONNECT / RESPOND / PENDING ---
 export const connectToPeer = async (token, data) => {
+  console.log("[API] connectToPeer", data);
   if (!token || !data) throw new Error("Données manquantes pour connectToPeer");
-  try { const res = await axiosInstance.post("/confide/connect", data, { headers: { Authorization: `Bearer ${token}` }}); return res.data; }
-  catch (err) { handleError(err, "connectToPeer"); }
+  try { 
+    const res = await axiosInstance.post("/confide/connect", data, { headers: { Authorization: `Bearer ${token}` }}); 
+    console.log("[API] connectToPeer réponse:", res.data);
+    return res.data; 
+  } catch (err) { handleError(err, "connectToPeer"); }
 };
 
 export const respondToRequest = async (token, { senderId, accept }) => {
+  console.log("[API] respondToRequest", { senderId, accept });
   if (!token || !senderId || accept === undefined) throw new Error("Données manquantes pour respondToRequest");
-  try { const res = await axiosInstance.post("/confide/respond", { senderId, accept }, { headers: { Authorization: `Bearer ${token}` }}); return res.data; }
-  catch (err) { handleError(err, "respondToRequest"); }
+  try { 
+    const res = await axiosInstance.post("/confide/respond", { senderId, accept }, { headers: { Authorization: `Bearer ${token}` }}); 
+    console.log("[API] respondToRequest réponse:", res.data);
+    return res.data; 
+  } catch (err) { handleError(err, "respondToRequest"); }
 };
 
+// --- PENDING REQUESTS ---
 export const getPendingRequests = async (token) => {
   if (!token) throw new Error("Token manquant pour getPendingRequests");
-  try { const res = await axiosInstance.get("/confide/pending", { headers: { Authorization: `Bearer ${token}` }}); return res.data; }
-  catch (err) { handleError(err, "getPendingRequests"); return { requests: [] }; }
-};
-
-export const checkPendingRequest = async (token) => {
   try {
-    const response = await getPendingRequests(token);
-    const request = Array.isArray(response.requests) ? response.requests[0] : null;
-    return { pending: !!request, accepted: request?.accepted || false, pair: request?.pair || null };
-  } catch { return { pending: false, accepted: false, pair: null }; }
+    const res = await axiosInstance.get("/confide/pending", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.data;
+  } catch (err) {
+    handleError(err, "getPendingRequests");
+    return { requests: [] };
+  }
 };
-
 // --- NOTIFICATIONS ---
 export const markNotificationRead = async (token, notificationId) => {
   if (!token || !notificationId) throw new Error("Données manquantes pour markNotificationRead");
