@@ -102,7 +102,7 @@ const MeConfier = () => {
         <h1 className="text-2xl font-extrabold text-blue-600">Me confier</h1>
         <div className="relative">
           <button
-            onClick={() => navigate("/NotificationsPage")}
+            onClick={() => navigate("/notifications")}
             className="text-gray-700 hover:text-blue-600 transition"
             title="Voir les notifications"
           >

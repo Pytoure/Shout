@@ -23,7 +23,8 @@ const messaging = getMessaging(firebaseApp);
 const NotificationContext = createContext();
 
 export const NotificationProvider = ({ children }) => {
-  const { socket } = useSocket(); // ✅ Utilisation du socket global
+  const socketContext = useSocket();
+  const socket = socketContext?.socket; // ✅ sécurisation du socket
   const [list, setList] = useState([]);
   const token = localStorage.getItem("token");
 
@@ -138,7 +139,7 @@ export const NotificationProvider = ({ children }) => {
 
   // --- Gestion notifications socket ---
   useEffect(() => {
-    if (!socket) return;
+    if (!socket) return; // ⚡ sécurisation
     fetchInitialNotifications();
 
     const handleNewNotification = (payload, type) => {
