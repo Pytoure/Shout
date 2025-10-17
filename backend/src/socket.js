@@ -1,4 +1,3 @@
-// backend/src/socket.js
 const { Server } = require("socket.io");
 const Notification = require("./models/Notification");
 const ConfideMessage = require("./models/ConfideMessage");
@@ -7,7 +6,7 @@ let ioInstance = null;
 
 // 🌐 Maps utilisateurs
 const onlineUsers = new Map(); // userId -> Set<socketId>
-const queue = new Map(); // userId -> { socketIds, userId, username, emotion, gender, preferredGender, currentRoom }
+const waitingUsers = new Map(); // userId -> { socketIds, userId, username, emotion, gender, preferredGender, currentRoom }
 
 /**
  * Initialise le serveur Socket.IO
@@ -29,39 +28,85 @@ function initializeSocket(server) {
   });
 
   ioInstance.on("connection", (socket) => {
-    console.log("✅ Nouveau client connecté :", socket.id);
+    console.log("🟢 [1] Nouveau client connecté :", socket.id);
 
-    // 🔹 Helper : émettre un event à tous les sockets d’un user
+    // 🔹 Helper pour émettre vers tous les sockets d’un utilisateur
     const emitToUser = (userId, event, data) => {
-      const sockets = onlineUsers.get(userId?.toString());
+      const sockets = onlineUsers.get(userId.toString());
       if (sockets) {
-        for (const sid of sockets) ioInstance.to(sid).emit(event, data);
+        for (const sid of sockets) {
+          ioInstance.to(sid).emit(event, data);
+        }
+      } else {
+        console.warn(`⚠️ [emitToUser] Aucun socket trouvé pour user ${userId}`);
       }
     };
 
     // --- Connexion utilisateur ---
     socket.on("userConnected", (user) => {
-      if (!user?.id) return;
-      const userId = user.id.toString();
+      if (!user?.id) {
+        console.warn("⚠️ [2] userConnected appelé sans user.id");
+        return;
+      }
 
+      const userId = user.id.toString();
       if (!onlineUsers.has(userId)) onlineUsers.set(userId, new Set());
       onlineUsers.get(userId).add(socket.id);
 
-      console.log(`🟢 Utilisateur connecté : ${userId} (${user.username || "Anonyme"})`);
-      console.log("📡 Utilisateurs en ligne :", Array.from(onlineUsers.keys()));
+      waitingUsers.set(userId, {
+        socketIds: onlineUsers.get(userId),
+        userId,
+        username: user.username || "Anonyme",
+        emotion: user.emotion || null,
+        gender: user.gender || "any",
+        preferredGender: user.preferredGender || "any",
+        currentRoom: null,
+      });
+
+      console.log(`✅ [3] Utilisateur ${userId} connecté (${user.username})`);
+      console.log("📊 [3.1] Utilisateurs en ligne :", Array.from(onlineUsers.keys()));
+      console.log("📋 [3.2] waitingUsers :", Array.from(waitingUsers.keys()));
     });
 
-    // --- Recherche de pair ---
+    // --- Rooms ---
+    socket.on("joinRoom", (roomId) => {
+      if (!roomId) return;
+      socket.join(roomId);
+      console.log(`🟢 [4] Socket ${socket.id} rejoint la room ${roomId}`);
+    });
+
+    socket.on("leaveRoom", (roomId) => {
+      if (!roomId) return;
+      socket.leave(roomId);
+      console.log(`🔴 [5] Socket ${socket.id} quitte la room ${roomId}`);
+    });
+
+    // --- Demande de pair ---
     socket.on("requestPair", async (payload) => {
+      console.log("🟡 [6] Tentative de pair pour :", payload?.userId);
+      console.log("📋 [6.1] waitingUsers avant recherche :", Array.from(waitingUsers.entries()).map(([id, u]) => ({
+        id,
+        username: u.username,
+        gender: u.gender,
+        prefGender: u.preferredGender,
+        emotion: u.emotion,
+        room: u.currentRoom
+      })));
+
       try {
-        const myId = payload?.userId?.toString();
-        if (!myId) return;
+        if (!payload?.userId) {
+          console.warn("⚠️ [6.2] requestPair appelé sans userId");
+          return;
+        }
 
-        console.log("🟡 Tentative de recherche de pair pour :", myId);
+        const myId = payload.userId.toString();
 
-        // Ajouter dans la queue (file d'attente)
-        queue.set(myId, {
-          socketIds: onlineUsers.get(myId) || new Set([socket.id]),
+        // Mise à jour / ajout de l'utilisateur
+        if (!onlineUsers.has(myId)) onlineUsers.set(myId, new Set());
+        onlineUsers.get(myId).add(socket.id);
+
+        waitingUsers.set(myId, {
+          socketIds: onlineUsers.get(myId),
           userId: myId,
           username: payload.username || "Anonyme",
           emotion: payload.emotion || null,
@@ -70,26 +115,15 @@ function initializeSocket(server) {
           currentRoom: null,
         });
 
-        // Log état de la queue
-        console.log("📋 Queue actuelle :", Array.from(queue.entries()).map(([id, data]) => ({
-          id,
-          username: data.username,
-          gender: data.gender,
-          preferredGender: data.preferredGender,
-          emotion: data.emotion,
-          currentRoom: data.currentRoom
-        })));
-
-        // Recherche d’un match
+        // Recherche d’un pair compatible
         let matched = null;
-        for (const [id, w] of queue.entries()) {
+        for (let [id, w] of waitingUsers.entries()) {
           if (id === myId || w.currentRoom) continue;
 
           const genderMatch =
             (w.preferredGender === "any" || w.preferredGender === payload.gender) &&
             (payload.preferredGender === "any" || payload.preferredGender === w.gender);
-          const emotionMatch =
-            !payload.emotion || !w.emotion || payload.emotion === w.emotion;
+          const emotionMatch = !payload.emotion || !w.emotion || payload.emotion === w.emotion;
 
           if (genderMatch && emotionMatch) {
             matched = w;
@@ -101,19 +135,20 @@ function initializeSocket(server) {
           const otherUserId = matched.userId;
           const roomId = `${myId}_${otherUserId}_${Date.now()}`;
 
-          // Mettre à jour currentRoom
-          queue.get(myId).currentRoom = roomId;
-          queue.get(otherUserId).currentRoom = roomId;
+          // Met à jour currentRoom
+          waitingUsers.get(myId).currentRoom = roomId;
+          waitingUsers.get(otherUserId).currentRoom = roomId;
 
-          // Rejoindre la room
-          for (const sid of onlineUsers.get(myId) || []) ioInstance.sockets.sockets.get(sid)?.join(roomId);
-          for (const sid of onlineUsers.get(otherUserId) || []) ioInstance.sockets.sockets.get(sid)?.join(roomId);
+          // Rejoint la room
+          for (const sid of onlineUsers.get(myId)) ioInstance.sockets.sockets.get(sid)?.join(roomId);
+          for (const sid of onlineUsers.get(otherUserId)) ioInstance.sockets.sockets.get(sid)?.join(roomId);
 
-          // Informer les deux utilisateurs
+          // Émet les confirmations
           emitToUser(myId, "pairConfirmed", {
             pair: {
               id: otherUserId,
-              username: matched.username,
+              username: matched.username || "Anonyme",
+              avatar: matched.avatar || null,
               roomId,
             },
           });
@@ -121,26 +156,28 @@ function initializeSocket(server) {
           emitToUser(otherUserId, "pairConfirmed", {
             pair: {
               id: myId,
-              username: queue.get(myId).username,
+              username: waitingUsers.get(myId).username,
+              avatar: waitingUsers.get(myId).avatar || null,
               roomId,
             },
           });
 
-          console.log(`✅ Pair formé : ${myId} ↔ ${otherUserId} (room: ${roomId})`);
+          console.log(`🔗 [7] Pair formé : ${myId} ↔ ${otherUserId} (room: ${roomId})`);
         } else {
-          console.log("⏳ Aucun match trouvé pour :", myId);
+          console.log(`⏳ [8] Aucun pair trouvé pour ${myId}`);
           emitToUser(myId, "waitingForPair");
         }
       } catch (err) {
-        console.error("❌ requestPair error:", err);
+        console.error("❌ [9] Erreur requestPair:", err);
       }
     });
 
     // --- Messages ---
     socket.on("sendMessage", async (payload) => {
+      console.log("💬 [10] sendMessage reçu :", payload);
       try {
         if (!payload?.receiverId || !payload?.text) {
-          console.warn("❌ sendMessage payload invalide :", payload);
+          console.warn("⚠️ [10.1] Payload invalide :", payload);
           return;
         }
 
@@ -148,11 +185,11 @@ function initializeSocket(server) {
         const receiverId = payload.receiverId.toString();
         const roomId =
           payload.roomId ||
-          queue.get(senderId)?.currentRoom ||
-          queue.get(receiverId)?.currentRoom;
+          waitingUsers.get(senderId)?.currentRoom ||
+          waitingUsers.get(receiverId)?.currentRoom;
 
         if (!roomId) {
-          console.warn("❌ sendMessage : roomId manquant pour", payload);
+          console.warn("⚠️ [10.2] Aucun roomId trouvé pour :", payload);
           return;
         }
 
@@ -174,7 +211,7 @@ function initializeSocket(server) {
           roomId: message.roomId,
         };
 
-        // Créer notification
+        // Notification
         await Notification.create({
           userId: receiverId,
           senderId,
@@ -183,25 +220,25 @@ function initializeSocket(server) {
         });
 
         ioInstance.to(roomId).emit("newMessage", normalized);
-        console.log(`💬 Message envoyé de ${senderId} à ${receiverId} dans ${roomId}`);
+        console.log(`📤 [10.3] Message envoyé de ${senderId} à ${receiverId} dans ${roomId}`);
       } catch (err) {
-        console.error("❌ sendMessage error:", err);
+        console.error("❌ [10.4] Erreur sendMessage:", err);
       }
     });
 
     // --- Anonymat ---
     socket.on("requestAnonymity", ({ userId }) => {
-      const user = queue.get(userId);
-      if (!user?.currentRoom) return;
+      const user = waitingUsers.get(userId);
+      if (!user || !user.currentRoom) return;
       ioInstance.to(user.currentRoom).emit("anonymityRequested", { senderId: userId });
-      console.log(`🕶️ Anonymity requested by ${userId}`);
+      console.log(`🕶️ [11] Anonymity requested by ${userId}`);
     });
 
     socket.on("revealAnonymity", ({ userId, username, avatar }) => {
-      const user = queue.get(userId);
-      if (!user?.currentRoom) return;
+      const user = waitingUsers.get(userId);
+      if (!user || !user.currentRoom) return;
       ioInstance.to(user.currentRoom).emit("anonymityRevealed", { senderId: userId, username, avatar });
-      console.log(`🕶️ Anonymity revealed by ${userId}`);
+      console.log(`🕶️ [12] Anonymity revealed by ${userId}`);
     });
 
     // --- Déconnexion ---
@@ -219,11 +256,12 @@ function initializeSocket(server) {
         sockets.delete(socketId);
         if (sockets.size === 0) {
           onlineUsers.delete(uid);
-          // ❗ Ne supprime plus directement de la queue :
-          // queue.delete(uid);
+          waitingUsers.delete(uid);
         }
       }
-      console.log(`🔴 Utilisateur déconnecté : ${uid}`);
+
+      console.log(`🔴 [13] Utilisateur déconnecté : ${uid}`);
+      console.log("📉 [13.1] État actuel waitingUsers :", Array.from(waitingUsers.keys()));
     }
   });
 
@@ -232,8 +270,7 @@ function initializeSocket(server) {
 
 // --- Utilitaires ---
 function getIo() {
-  if (!ioInstance)
-    throw new Error("Socket.IO non initialisé. Appelle initializeSocket(server) d’abord.");
+  if (!ioInstance) throw new Error("Socket.IO non initialisé. Appelle initializeSocket(server) d’abord.");
   return ioInstance;
 }
 

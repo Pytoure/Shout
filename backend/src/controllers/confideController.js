@@ -15,6 +15,7 @@ const normalizeMessage = (msg, userId) => ({
 });
 
 // -------------------- CONNECT TO PAIR --------------------
+// -------------------- CONNECT TO PAIR (debug version) --------------------
 exports.connectToPair = async (req, res) => {
   try {
     const io = getIo();
@@ -22,15 +23,33 @@ exports.connectToPair = async (req, res) => {
     const { emotion, preferredGender } = req.body;
     const userId = req.user.id;
 
-    if (!emotion || !preferredGender)
+    console.log("\n🔎 [connectToPair] Nouvelle tentative de connexion...");
+    console.log("👤 userId:", userId);
+    console.log("🧠 emotion:", emotion, "preferredGender:", preferredGender);
+
+    if (!emotion || !preferredGender) {
+      console.log("❌ Champ manquant: emotion ou preferredGender");
       return res.status(400).json({ success: false, message: "Émotion ou genre manquant." });
+    }
 
     const user = await User.findById(userId);
-    if (!user) return res.status(404).json({ success: false, message: "Utilisateur introuvable." });
-    if (user.pendingRequest) return res.status(400).json({ success: false, message: "Demande déjà en attente." });
+    if (!user) {
+      console.log("❌ Utilisateur introuvable:", userId);
+      return res.status(404).json({ success: false, message: "Utilisateur introuvable." });
+    }
+
+    console.log("✅ Utilisateur trouvé:", user.username);
+    console.log("🟢 user.pendingRequest:", user.pendingRequest);
+
+    if (user.pendingRequest) {
+      console.log("⚠️ Utilisateur a déjà une demande en attente:", user.pendingRequest);
+      return res.status(400).json({ success: false, message: "Demande déjà en attente." });
+    }
 
     const genderFilter = preferredGender !== "any" ? { gender: preferredGender } : {};
+    console.log("📋 Filtre appliqué:", genderFilter);
 
+    console.log("📡 Recherche d’un pair disponible...");
     const pair = await User.findOne({
       _id: { $ne: userId },
       pendingRequest: null,
@@ -38,14 +57,29 @@ exports.connectToPair = async (req, res) => {
       ...genderFilter,
     });
 
-    if (!pair) return res.status(200).json({ success: false, message: "Aucun pair disponible." });
+    if (!pair) {
+      console.log("🚫 Aucun pair trouvé.");
+      console.log("🧾 Vérification de l’état global des utilisateurs en ligne...");
+      const online = await User.find({ isOnline: true }, "username gender pendingRequest");
+      console.log("🧍‍♂️ Utilisateurs en ligne:", online.length);
+      online.forEach(u => {
+        console.log(`- ${u.username} (${u.gender}) pendingRequest:`, u.pendingRequest);
+      });
+
+      return res.status(200).json({ success: false, message: "Aucun pair disponible." });
+    }
+
+    console.log("✅ Pair trouvé:", pair.username, pair._id);
 
     pair.pendingRequest = userId;
     pair.pendingRequestAccepted = false;
     pair.pendingRequestRefused = false;
     await pair.save();
+    console.log("💾 Pair mis à jour avec pendingRequest:", userId);
 
     const pairSockets = onlineUsers.get(pair._id.toString());
+    console.log("🧩 pairSockets:", pairSockets);
+
     if (pairSockets) {
       for (const sid of pairSockets) {
         io.to(sid).emit("newPairRequest", {
@@ -55,6 +89,9 @@ exports.connectToPair = async (req, res) => {
           emotion,
         });
       }
+      console.log("📨 newPairRequest envoyé via Socket.io");
+    } else {
+      console.log("⚠️ Aucun socket actif pour le pair trouvé.");
     }
 
     return res.status(200).json({
@@ -63,10 +100,11 @@ exports.connectToPair = async (req, res) => {
       pair: { id: pair._id, username: pair.username, avatar: pair.avatar },
     });
   } catch (error) {
-    console.error("connectToPair:", error);
+    console.error("🔥 connectToPair error:", error);
     return res.status(500).json({ success: false, message: "Erreur lors de la recherche du pair." });
   }
 };
+
 
 // -------------------- RESPOND TO PAIR REQUEST --------------------
 exports.respondToRequest = async (req, res) => {
