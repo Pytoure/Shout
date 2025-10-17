@@ -23,10 +23,9 @@ const LoginForm = () => {
     setLoading(true);
     try {
       const data = await loginUser(formData); // { user, token }
-      console.log("Réponse backend login:", data);
 
       // ✅ Stocker les infos essentielles dans le localStorage
-      localStorage.setItem("userId", data.user._id);
+      localStorage.setItem("userId", data.user.id);
       localStorage.setItem("user", JSON.stringify(data.user));
       localStorage.setItem("token", data.token);
 
