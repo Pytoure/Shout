@@ -56,9 +56,7 @@ const ChatConfie = () => {
     if (!socket) return;
 
     const handleNewMessage = (msg) => {
-      console.log("💬 newMessage reçu:", msg);
       if (!msg || msg.roomId !== roomId) return;
-
       const normalized = {
         _id: msg._id || msg.id || Date.now(),
         text: msg.text,
@@ -69,21 +67,18 @@ const ChatConfie = () => {
     };
 
     const handlePairConfirmed = ({ pair: peerUser, roomId: newRoomId }) => {
-      console.log("🤝 pairConfirmed reçu:", peerUser, "roomId:", newRoomId);
       setPair({ ...peerUser, roomId: newRoomId });
       setRoomId(newRoomId);
       socket.emit("joinRoom", newRoomId);
     };
 
     const handleAnonymityRequest = ({ senderId, senderName, receiverId }) => {
-      console.log("👤 anonymityRequested reçu:", senderId, senderName, receiverId);
       if (receiverId === user.id) {
         toast.info(`${senderName} a demandé à rester anonyme.`);
       }
     };
 
     const handleAnonymityRevealed = ({ senderId, senderName, senderAvatar, receiverId }) => {
-      console.log("👥 anonymityRevealed reçu:", senderId, senderName, senderAvatar, receiverId);
       if (receiverId === user.id && pair?.id === senderId) {
         setAnonymityRevealed(true);
         setPair((prev) => ({
@@ -115,7 +110,6 @@ const ChatConfie = () => {
       try {
         const data = await fetchMessages(user.token, pair.id);
         const list = Array.isArray(data) ? data : data.messages || [];
-        console.log("📥 Messages chargés:", list);
         const normalized = list.map((m) => ({
           _id: m._id || m.id,
           text: m.text,
@@ -138,10 +132,14 @@ const ChatConfie = () => {
 
   // --- Envoi de message ---
   const handleSend = async () => {
-    if (!input.trim() || !pair?.id || !roomId) return;
+    if (!input.trim()) return;
+    if (!pair?.id || !roomId) {
+      toast.error("Impossible d’envoyer le message : pair ou room manquant");
+      return;
+    }
+
     const textToSend = input.trim();
     const tempId = `tmp-${Date.now()}`;
-
     setMessages((prev) => [
       ...prev,
       { _id: tempId, text: textToSend, sender: "me", createdAt: new Date().toISOString() },
@@ -150,7 +148,6 @@ const ChatConfie = () => {
 
     try {
       const saved = await sendMessageToPeer(user.token, { receiverId: pair.id, text: textToSend });
-      console.log("💾 Message sauvegardé API:", saved);
       setMessages((prev) =>
         prev.map((m) => (m._id === tempId ? { ...m, _id: saved._id || saved.id } : m))
       );
@@ -163,7 +160,6 @@ const ChatConfie = () => {
         _id: saved._id || saved.id,
         roomId,
       });
-      console.log("📤 Message envoyé via socket:", textToSend);
     } catch (err) {
       console.error("sendMessageToPeer error:", err);
       toast.error("Erreur lors de l'envoi du message.");
@@ -172,7 +168,10 @@ const ChatConfie = () => {
 
   // --- Demande anonymat ---
   const requestAnonymity = async () => {
-    if (!pair?.id) return;
+    if (!pair?.id) {
+      toast.error("Impossible de demander anonymat : pair manquant");
+      return;
+    }
     try {
       await requestAnonymityAPI(user.token, pair.id);
       setAnonymityRequestSent(true);
@@ -190,7 +189,10 @@ const ChatConfie = () => {
 
   // --- Levée anonymat ---
   const revealAnonymity = async () => {
-    if (!pair?.id) return;
+    if (!pair?.id) {
+      toast.error("Impossible de lever anonymat : pair manquant");
+      return;
+    }
     try {
       const data = await revealAnonymityAPI(user.token, pair.id);
       setAnonymityRevealed(true);
