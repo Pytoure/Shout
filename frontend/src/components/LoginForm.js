@@ -1,3 +1,4 @@
+// src/pages/LoginForm.js
 import React, { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -21,10 +22,14 @@ const LoginForm = () => {
     setError("");
     setLoading(true);
     try {
-      const data = await loginUser(formData);
-      login(data.user, data.token);
+      const data = await loginUser(formData); // { user, token }
+
+      // ✅ Stocker les infos essentielles dans le localStorage
       localStorage.setItem("userId", data.user._id);
-     localStorage.setItem("user", JSON.stringify(data.user));
+      localStorage.setItem("user", JSON.stringify(data.user));
+      localStorage.setItem("token", data.token);
+
+      login(data.user, data.token);
       navigate("/Videos");
     } catch (err) {
       setError(err.response?.data?.message || "Erreur de connexion.");
