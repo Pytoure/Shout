@@ -3,7 +3,7 @@ import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { NotificationProvider } from "./context/NotificationContext";
 import ProtectedRoute from "./components/ProtectedRoute";
-import { connectUser } from "./services/socket";
+import socket from "./services/socket"; // ton socket.js déjà configuré
 
 // Pages
 import PostDetail from "./pages/PostDetail";
@@ -22,22 +22,24 @@ import GEM from "./pages/GEM";
 import EditProfile from "./pages/EditProfile";
 import NotificationsPage from "./pages/NotificationsPage";
 
-// -------------------- Hook pour connecter le socket --------------------
+// -------------------- Hook pour gérer le socket --------------------
 const SocketManager = () => {
   const { user } = useAuth();
 
-  // Connexion automatique au refresh
   useEffect(() => {
+    // Si un utilisateur est stocké localement, connecte le socket
     const storedUser = JSON.parse(localStorage.getItem("user"));
-    if (storedUser) {
-      connectUser(storedUser);
+    if (storedUser && !socket.connected) {
+      socket.connect();
+      socket.emit("userConnected", storedUser);
     }
   }, []);
 
-  // Connexion après login
   useEffect(() => {
-    if (user) {
-      connectUser(user);
+    // Connexion automatique après login
+    if (user && !socket.connected) {
+      socket.connect();
+      socket.emit("userConnected", user);
     }
   }, [user]);
 
