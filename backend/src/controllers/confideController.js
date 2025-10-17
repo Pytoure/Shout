@@ -130,6 +130,38 @@ exports.respondToRequest = async (req, res) => {
   }
 };
 
+// -------------------- GET PENDING REQUESTS --------------------
+exports.getPendingRequests = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) return res.status(404).json({ success: false, message: "Utilisateur introuvable." });
+
+    const pendingRequests = await User.find({ pendingRequest: user._id });
+    res.json({ success: true, pendingRequests });
+  } catch (err) {
+    console.error("getPendingRequests:", err);
+    res.status(500).json({ success: false, message: "Erreur lors de la récupération des demandes." });
+  }
+};
+
+// -------------------- CHECK PENDING STATUS --------------------
+exports.checkPendingStatus = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) return res.status(404).json({ success: false, message: "Utilisateur introuvable." });
+
+    res.json({
+      success: true,
+      pendingRequest: user.pendingRequest,
+      pendingRequestAccepted: user.pendingRequestAccepted,
+      pendingRequestRefused: user.pendingRequestRefused,
+    });
+  } catch (err) {
+    console.error("checkPendingStatus:", err);
+    res.status(500).json({ success: false, message: "Erreur lors de la vérification de l'état." });
+  }
+};
+
 // -------------------- SEND MESSAGE --------------------
 exports.sendMessage = async (req, res) => {
   try {
@@ -228,5 +260,26 @@ exports.revealAnonymity = async (req, res) => {
   } catch (error) {
     console.error("revealAnonymity:", error);
     return res.status(500).json({ message: "Erreur lors de la levée de l’anonymat." });
+  }
+};
+
+// -------------------- GET MESSAGES --------------------
+exports.getMessages = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { pairId } = req.params;
+
+    const messages = await ConfideMessage.find({
+      $or: [
+        { senderId: userId, receiverId: pairId },
+        { senderId: pairId, receiverId: userId },
+      ],
+    }).sort({ createdAt: 1 }).populate("senderId", "username");
+
+    const normalized = messages.map((m) => normalizeMessage(m, userId));
+    res.json(normalized);
+  } catch (err) {
+    console.error("getMessages:", err);
+    res.status(500).json({ message: "Erreur lors de la récupération des messages." });
   }
 };
