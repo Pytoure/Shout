@@ -12,7 +12,6 @@ export const SocketProvider = ({ children }) => {
   const { user } = useAuth();
   const socketRef = useRef(null);
 
-  // --- Initialisation du socket unique ---
   if (!socketRef.current) {
     socketRef.current = io(BACKEND_BASE, {
       path: "/socket.io",
@@ -27,51 +26,31 @@ export const SocketProvider = ({ children }) => {
 
   const socket = socketRef.current;
 
-  // --- Connexion automatique quand l'utilisateur est authentifié ---
   useEffect(() => {
     if (user) {
       socket.__localUser = user;
-
-      if (!socket.connected) {
-        socket.connect();
-      }
-
+      if (!socket.connected) socket.connect();
       socket.emit("userConnected", user);
-      console.log("🟢 Tentative de connexion socket pour:", user.username);
     } else {
-      // Déconnexion complète uniquement si l'utilisateur se déconnecte vraiment
       if (socket.connected) {
-        socket.emit("userDisconnected");
+        socket.emit("userDisconnected", socket.__localUser?.id);
         socket.disconnect();
-        console.log("🚪 Socket déconnecté car utilisateur non connecté");
       }
     }
   }, [user, socket]);
 
-  // --- Gestion des événements globaux ---
   useEffect(() => {
     const handleConnect = () => {
-      console.log("✅ Socket connecté:", socket.id);
-      if (socket.__localUser) {
-        socket.emit("userConnected", socket.__localUser);
-      }
+      if (socket.__localUser) socket.emit("userConnected", socket.__localUser);
     };
-
     const handleDisconnect = (reason) => {
-      console.warn("🔴 Socket déconnecté:", reason);
-      // ✅ Reconnexion automatique après perte de transport ou timeout
-      if (
-        ["io server disconnect", "transport close", "ping timeout"].includes(reason)
-      ) {
-        console.log("♻️ Tentative de reconnexion socket...");
+      if (["io server disconnect", "transport close", "ping timeout"].includes(reason)) {
         setTimeout(() => {
           if (!socket.connected) socket.connect();
         }, 2000);
       }
     };
-
-    const handleError = (err) =>
-      console.warn("⚠️ Erreur socket:", err.message);
+    const handleError = (err) => console.warn("⚠️ Socket error:", err.message);
 
     socket.on("connect", handleConnect);
     socket.on("disconnect", handleDisconnect);
@@ -84,10 +63,10 @@ export const SocketProvider = ({ children }) => {
     };
   }, [socket]);
 
-  // --- Méthodes disponibles globalement ---
+  // --- Méthodes ---
   const connectUser = useCallback(
     (user) => {
-      if (!user || !user.id) return;
+      if (!user?.id) return;
       socket.__localUser = user;
       if (!socket.connected) socket.connect();
       socket.emit("userConnected", user);
@@ -102,36 +81,20 @@ export const SocketProvider = ({ children }) => {
     [socket]
   );
 
-  const sendPairRequest = useCallback(
-    (payload) => socket.emit("requestPair", payload),
-    [socket]
-  );
-  const respondPairRequest = useCallback(
-    (payload) => socket.emit("respondPair", payload),
-    [socket]
-  );
+  const sendPairRequest = useCallback((payload) => socket.emit("requestPair", payload), [socket]);
+  const respondPairRequest = useCallback((payload) => socket.emit("respondToRequest", payload), [socket]);
 
-  const onNewPairRequest = useCallback(
-    (cb) => socket.on("incomingPairRequest", cb),
-    [socket]
-  );
-  const onPairRequestDelivered = useCallback(
-    (cb) => socket.on("pairRequestDelivered", cb),
-    [socket]
-  );
-  const onPairConfirmed = useCallback(
-    (cb) => socket.on("pairConfirmed", cb),
-    [socket]
-  );
+  const onNewPairRequest = useCallback((cb) => socket.on("newPairRequest", cb), [socket]);
+  const onPairRequestDelivered = useCallback((cb) => socket.on("pairRequestResponded", cb), [socket]);
+  const onPairConfirmed = useCallback((cb) => socket.on("pairConfirmed", cb), [socket]);
 
-  const sendMessage = useCallback(
-    (payload) => socket.emit("sendMessage", payload),
-    [socket]
-  );
-  const onReceiveMessage = useCallback(
-    (cb) => socket.on("newMessage", cb),
-    [socket]
-  );
+  const sendMessage = useCallback((payload) => socket.emit("sendMessage", payload), [socket]);
+  const onReceiveMessage = useCallback((cb) => socket.on("newMessage", cb), [socket]);
+
+  const requestAnonymity = useCallback(() => socket.emit("requestAnonymity"), [socket]);
+  const revealAnonymity = useCallback(() => socket.emit("revealAnonymity"), [socket]);
+  const onAnonymityRequested = useCallback((cb) => socket.on("anonymityRequested", cb), [socket]);
+  const onAnonymityRevealed = useCallback((cb) => socket.on("anonymityRevealed", cb), [socket]);
 
   return (
     <SocketContext.Provider
@@ -146,6 +109,10 @@ export const SocketProvider = ({ children }) => {
         onPairConfirmed,
         sendMessage,
         onReceiveMessage,
+        requestAnonymity,
+        revealAnonymity,
+        onAnonymityRequested,
+        onAnonymityRevealed,
       }}
     >
       {children}
