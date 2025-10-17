@@ -25,8 +25,8 @@ import NotificationsPage from "./pages/NotificationsPage";
 function App() {
   return (
     <AuthProvider>
+      <SocketProvider>
       <NotificationProvider>
-        <SocketProvider>
           <Router>
             <Routes>
               {/* Pages publiques */}
@@ -62,8 +62,8 @@ function App() {
               ))}
             </Routes>
           </Router>
+          </NotificationProvider>
         </SocketProvider>
-      </NotificationProvider>
     </AuthProvider>
   );
 }
