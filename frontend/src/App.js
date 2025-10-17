@@ -1,8 +1,8 @@
 import React from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
-import { NotificationProvider } from "./context/NotificationContext";
 import { SocketProvider } from "./context/SocketContext";
+import { NotificationProvider } from "./context/NotificationContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 
 // Pages
@@ -26,7 +26,7 @@ function App() {
   return (
     <AuthProvider>
       <SocketProvider>
-      <NotificationProvider>
+        <NotificationProvider>
           <Router>
             <Routes>
               {/* Pages publiques */}
@@ -48,7 +48,7 @@ function App() {
                 { path: "/upload", Component: Upload },
                 { path: "/gem", Component: GEM },
                 { path: "/edit-profile", Component: EditProfile },
-                { path: "/NotificationsPage", Component: NotificationsPage },
+                { path: "/notifications", Component: NotificationsPage },
               ].map(({ path, Component }) => (
                 <Route
                   key={path}
@@ -62,8 +62,8 @@ function App() {
               ))}
             </Routes>
           </Router>
-          </NotificationProvider>
-        </SocketProvider>
+        </NotificationProvider>
+      </SocketProvider>
     </AuthProvider>
   );
 }
