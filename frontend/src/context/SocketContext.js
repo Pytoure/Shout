@@ -33,21 +33,15 @@ export const SocketProvider = ({ children }) => {
 
     const socket = socketRef.current;
     socket.__localUser = user;
+    window.socket = socket; // pour debug
 
-    // --- DEBUG : exposer socket sur window ---
-    window.socket = socket;
-
+    // --- Event handlers ---
     const handleConnect = () => {
       console.log("✅ Socket connecté ! ID:", socket.id);
       socket.emit("userConnected", user);
     };
     const handleDisconnect = (reason) => {
       console.log("🔴 Socket déconnecté :", reason);
-      if (["io server disconnect", "transport close", "ping timeout"].includes(reason)) {
-        setTimeout(() => {
-          if (!socket.connected) socket.connect();
-        }, 2000);
-      }
     };
     const handleError = (err) => console.warn("⚠️ Socket error:", err.message);
     const handleReconnectAttempt = (n) => console.log(`🔄 Tentative de reconnexion #${n}`);
@@ -57,14 +51,15 @@ export const SocketProvider = ({ children }) => {
     socket.on("connect_error", handleError);
     socket.on("reconnect_attempt", handleReconnectAttempt);
 
-    // --- Monitoring console toutes les 1s ---
+    // --- Debug status toutes les 2s ---
     const interval = setInterval(() => {
-     console.groupCollapsed("Socket Status");
-      console.log("🟢 Socket ID:", socket.id || "non connecté");
-      console.log("🔹 Connecté :", socket.connected);
-      console.log("🔹 Tentatives de reconnexion :", socket.io?.reconnectionAttempts || 0);
-      console.log("🔹 Reconnexion en cours :", socket.io?.reconnecting || false);
-    }, 1000);
+      console.groupCollapsed("🟢 Socket Status");
+      console.log("Socket ID:", socket.id);
+      console.log("Connecté :", socket.connected);
+      console.log("Tentatives de reconnexion :", socket.io?.reconnectionAttempts || 0);
+      console.log("Reconnexion en cours :", socket.io?.reconnecting || false);
+      console.groupEnd();
+    }, 2000);
 
     return () => {
       socket.emit("userDisconnected", user.id);
@@ -94,11 +89,19 @@ export const SocketProvider = ({ children }) => {
     if (socket && userId) socket.emit("userDisconnected", userId);
   }, [socket]);
 
-  const emit = useCallback((event, payload) => socket?.emit(event, payload), [socket]);
+  const emit = useCallback((event, payload) => {
+    console.log("📤 Emit", event, payload);
+    socket?.emit(event, payload);
+  }, [socket]);
+
   const on = useCallback(
     (event, cb) => {
       if (!socket) return;
-      socket.on(event, cb);
+      console.log("📥 Listening to", event);
+      socket.on(event, (data) => {
+        console.log("📩 Received", event, data);
+        cb(data);
+      });
       return () => socket.off(event, cb);
     },
     [socket]
@@ -117,10 +120,12 @@ export const SocketProvider = ({ children }) => {
         onPairConfirmed: (cb) => on("pairConfirmed", cb),
         sendMessage: (p) => emit("sendMessage", p),
         onReceiveMessage: (cb) => on("newMessage", cb),
-        requestAnonymity: () => emit("requestAnonymity"),
-        revealAnonymity: () => emit("revealAnonymity"),
+        requestAnonymity: (p) => emit("requestAnonymity", p),
+        revealAnonymity: (p) => emit("revealAnonymity", p),
         onAnonymityRequested: (cb) => on("anonymityRequested", cb),
         onAnonymityRevealed: (cb) => on("anonymityRevealed", cb),
+        joinRoom: (roomId) => emit("joinRoom", roomId),
+        leaveRoom: (roomId) => emit("leaveRoom", roomId),
       }}
     >
       {children}

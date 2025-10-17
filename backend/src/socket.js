@@ -112,8 +112,13 @@ function initializeSocket(server) {
           const otherUserId = matched.userId;
           const roomId = `${myId}_${otherUserId}_${Date.now()}`;
 
+          // Mettre à jour currentRoom
           waitingUsers.get(myId).currentRoom = roomId;
           waitingUsers.get(otherUserId).currentRoom = roomId;
+
+          // Joindre tous les sockets à la room
+          for (const sid of onlineUsers.get(myId)) ioInstance.sockets.sockets.get(sid)?.join(roomId);
+          for (const sid of onlineUsers.get(otherUserId)) ioInstance.sockets.sockets.get(sid)?.join(roomId);
 
           // Émission pairConfirmed
           emitToUser(myId, "pairConfirmed", {
@@ -146,34 +151,50 @@ function initializeSocket(server) {
     // --- Messages ---
     socket.on("sendMessage", async (payload) => {
       try {
-        if (!payload?.receiverId || !payload?.roomId || !payload?.text) return;
+        if (!payload?.receiverId || !payload?.text) {
+          console.warn("❌ sendMessage payload invalide :", payload);
+          return;
+        }
+
+        const senderId = payload.senderId.toString();
+        const receiverId = payload.receiverId.toString();
+        const roomId =
+          payload.roomId || waitingUsers.get(senderId)?.currentRoom || waitingUsers.get(receiverId)?.currentRoom;
+
+        if (!roomId) {
+          console.warn("❌ sendMessage : roomId manquant pour", payload);
+          return;
+        }
 
         const message = await ConfideMessage.create({
-          senderId: payload.senderId,
-          receiverId: payload.receiverId,
+          senderId,
+          receiverId,
           text: payload.text,
           anonymityRequested: payload.anonymityRequested || false,
-          roomId: payload.roomId,
+          roomId,
         });
 
         const normalized = {
           _id: message._id,
           text: message.text,
-          sender: payload.senderId === payload.senderId ? "me" : "peer",
+          sender: senderId === message.senderId.toString() ? "me" : "peer",
           createdAt: message.createdAt,
           anonymityRequested: message.anonymityRequested,
           anonymityRevealed: message.anonymityRevealed,
           roomId: message.roomId,
         };
 
+        // Créer notification
         await Notification.create({
-          userId: payload.receiverId,
-          senderId: payload.senderId,
+          userId: receiverId,
+          senderId,
           type: "message",
           content: `${payload.senderName || "Quelqu’un"} t’a envoyé un message.`,
         });
 
-        ioInstance.to(payload.roomId).emit("newMessage", normalized);
+        // Émettre à la room
+        ioInstance.to(roomId).emit("newMessage", normalized);
+        console.log(`💬 Message envoyé de ${senderId} à ${receiverId} dans ${roomId}`);
       } catch (err) {
         console.error("❌ sendMessage error:", err);
       }
@@ -181,11 +202,17 @@ function initializeSocket(server) {
 
     // --- Anonymat ---
     socket.on("requestAnonymity", ({ userId }) => {
-      emitToUser(userId, "anonymityRequested", {});
+      const user = waitingUsers.get(userId);
+      if (!user || !user.currentRoom) return;
+      ioInstance.to(user.currentRoom).emit("anonymityRequested", { senderId: userId });
+      console.log(`🕶️ Anonymity requested by ${userId}`);
     });
 
     socket.on("revealAnonymity", ({ userId, username, avatar }) => {
-      emitToUser(userId, "anonymityRevealed", { username, avatar });
+      const user = waitingUsers.get(userId);
+      if (!user || !user.currentRoom) return;
+      ioInstance.to(user.currentRoom).emit("anonymityRevealed", { senderId: userId, username, avatar });
+      console.log(`🕶️ Anonymity revealed by ${userId}`);
     });
 
     // --- Déconnexion ---

@@ -34,13 +34,20 @@ const ChatConfie = () => {
 
   // --- Connexion socket ---
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id || !socket) return;
 
     connectUser(user);
+    console.log("💡 ChatConfie: utilisateur connecté via socket", user.id);
+
+    if (roomId) {
+      socket.emit("joinRoom", roomId);
+      console.log("💡 ChatConfie: joint la room", roomId);
+    }
 
     return () => {
       if (roomId) socket.emit("leaveRoom", roomId);
       disconnectUser(user.id);
+      console.log("💡 ChatConfie: utilisateur déconnecté", user.id);
     };
   }, [user, connectUser, disconnectUser, socket, roomId]);
 
@@ -49,7 +56,9 @@ const ChatConfie = () => {
     if (!socket) return;
 
     const handleNewMessage = (msg) => {
+      console.log("💬 newMessage reçu:", msg);
       if (!msg || msg.roomId !== roomId) return;
+
       const normalized = {
         _id: msg._id || msg.id || Date.now(),
         text: msg.text,
@@ -60,18 +69,21 @@ const ChatConfie = () => {
     };
 
     const handlePairConfirmed = ({ pair: peerUser, roomId: newRoomId }) => {
+      console.log("🤝 pairConfirmed reçu:", peerUser, "roomId:", newRoomId);
       setPair({ ...peerUser, roomId: newRoomId });
       setRoomId(newRoomId);
       socket.emit("joinRoom", newRoomId);
     };
 
     const handleAnonymityRequest = ({ senderId, senderName, receiverId }) => {
+      console.log("👤 anonymityRequested reçu:", senderId, senderName, receiverId);
       if (receiverId === user.id) {
         toast.info(`${senderName} a demandé à rester anonyme.`);
       }
     };
 
     const handleAnonymityRevealed = ({ senderId, senderName, senderAvatar, receiverId }) => {
+      console.log("👥 anonymityRevealed reçu:", senderId, senderName, senderAvatar, receiverId);
       if (receiverId === user.id && pair?.id === senderId) {
         setAnonymityRevealed(true);
         setPair((prev) => ({
@@ -103,6 +115,7 @@ const ChatConfie = () => {
       try {
         const data = await fetchMessages(user.token, pair.id);
         const list = Array.isArray(data) ? data : data.messages || [];
+        console.log("📥 Messages chargés:", list);
         const normalized = list.map((m) => ({
           _id: m._id || m.id,
           text: m.text,
@@ -137,6 +150,7 @@ const ChatConfie = () => {
 
     try {
       const saved = await sendMessageToPeer(user.token, { receiverId: pair.id, text: textToSend });
+      console.log("💾 Message sauvegardé API:", saved);
       setMessages((prev) =>
         prev.map((m) => (m._id === tempId ? { ...m, _id: saved._id || saved.id } : m))
       );
@@ -149,6 +163,7 @@ const ChatConfie = () => {
         _id: saved._id || saved.id,
         roomId,
       });
+      console.log("📤 Message envoyé via socket:", textToSend);
     } catch (err) {
       console.error("sendMessageToPeer error:", err);
       toast.error("Erreur lors de l'envoi du message.");
