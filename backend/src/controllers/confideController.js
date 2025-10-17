@@ -162,38 +162,40 @@ exports.checkPendingStatus = async (req, res) => {
   }
 };
 
-// -------------------- SEND MESSAGE --------------------
 exports.sendMessage = async (req, res) => {
   try {
-    const io = getIo();
-    const onlineUsers = getOnlineUsers();
     const { receiverId, text, anonymityRequested, roomId } = req.body;
     const senderId = req.user.id;
 
-    if (!receiverId || !text?.trim())
+    console.log("📩 sendMessage called");
+    console.log("senderId:", senderId, "receiverId:", receiverId, "text:", text, "anonymityRequested:", anonymityRequested, "roomId:", roomId);
+
+    if (!receiverId || !text?.trim()) {
+      console.log("❌ sendMessage aborted: missing receiverId or text");
       return res.status(400).json({ success: false, message: "Texte ou destinataire manquant." });
+    }
 
-    const message = new ConfideMessage({
-      senderId,
-      receiverId,
-      text,
-      anonymityRequested: !!anonymityRequested,
-      roomId: roomId || null,
-    });
-
+    const message = new ConfideMessage({ senderId, receiverId, text, anonymityRequested: !!anonymityRequested, roomId: roomId || null });
     await message.save();
-    const normalizedMsg = normalizeMessage(message, senderId);
+    console.log("✅ message saved:", message);
 
-    // Envoyer au sender et receiver
+    const normalizedMsg = normalizeMessage(message, senderId);
+    console.log("normalizedMsg:", normalizedMsg);
+
+    const io = getIo();
+    const onlineUsers = getOnlineUsers();
     const senderSockets = onlineUsers.get(senderId.toString());
     const receiverSockets = onlineUsers.get(receiverId.toString());
+
+    console.log("senderSockets:", senderSockets, "receiverSockets:", receiverSockets);
+
     [senderSockets, receiverSockets].forEach((sockets) => {
       if (sockets) sockets.forEach((sid) => io.to(sid).emit("newMessage", normalizedMsg));
     });
 
     return res.status(201).json({ success: true, message: normalizedMsg });
   } catch (error) {
-    console.error("sendMessage:", error);
+    console.error("🔥 sendMessage error:", error);
     return res.status(500).json({ success: false, message: "Erreur lors de l'envoi du message." });
   }
 };
@@ -201,27 +203,35 @@ exports.sendMessage = async (req, res) => {
 // -------------------- ANONYMITY REQUEST --------------------
 exports.requestAnonymity = async (req, res) => {
   try {
-    const io = getIo();
-    const onlineUsers = getOnlineUsers();
     const userId = req.user.id;
     const { pairId } = req.body;
+    console.log("👤 requestAnonymity called", { userId, pairId });
 
     const user = await User.findById(userId);
-    if (!user) return res.status(404).json({ message: "Utilisateur introuvable." });
+    if (!user) {
+      console.log("❌ requestAnonymity: user not found");
+      return res.status(404).json({ message: "Utilisateur introuvable." });
+    }
 
     user.isAnonymous = true;
     await user.save();
+    console.log("✅ user set to anonymous");
 
+    const io = getIo();
+    const onlineUsers = getOnlineUsers();
     const pairSockets = onlineUsers.get(pairId);
+    console.log("pairSockets:", pairSockets);
+
     if (pairSockets) {
       for (const sid of pairSockets) {
         io.to(sid).emit("anonymityRequested", { senderId: userId, senderName: user.username });
       }
+      console.log("✅ anonymityRequested emitted");
     }
 
     return res.json({ success: true, message: "Anonymat activé." });
   } catch (error) {
-    console.error("requestAnonymity:", error);
+    console.error("🔥 requestAnonymity error:", error);
     return res.status(500).json({ message: "Erreur lors de la demande d’anonymat." });
   }
 };
@@ -229,18 +239,25 @@ exports.requestAnonymity = async (req, res) => {
 // -------------------- REVEAL ANONYMITY --------------------
 exports.revealAnonymity = async (req, res) => {
   try {
-    const io = getIo();
-    const onlineUsers = getOnlineUsers();
     const userId = req.user.id;
     const { pairId } = req.body;
+    console.log("🟢 revealAnonymity called", { userId, pairId });
 
     const user = await User.findById(userId);
-    if (!user) return res.status(404).json({ message: "Utilisateur introuvable." });
+    if (!user) {
+      console.log("❌ revealAnonymity: user not found");
+      return res.status(404).json({ message: "Utilisateur introuvable." });
+    }
 
     user.isAnonymous = false;
     await user.save();
+    console.log("✅ user anonymity removed");
 
+    const io = getIo();
+    const onlineUsers = getOnlineUsers();
     const pairSockets = onlineUsers.get(pairId);
+    console.log("pairSockets:", pairSockets);
+
     if (pairSockets) {
       for (const sid of pairSockets) {
         io.to(sid).emit("anonymityRevealed", {
@@ -249,16 +266,12 @@ exports.revealAnonymity = async (req, res) => {
           senderAvatar: user.avatar || null,
         });
       }
+      console.log("✅ anonymityRevealed emitted");
     }
 
-    return res.json({
-      success: true,
-      message: "Anonymat levé.",
-      senderName: user.username,
-      senderAvatar: user.avatar || null,
-    });
+    return res.json({ success: true, message: "Anonymat levé.", senderName: user.username, senderAvatar: user.avatar || null });
   } catch (error) {
-    console.error("revealAnonymity:", error);
+    console.error("🔥 revealAnonymity error:", error);
     return res.status(500).json({ message: "Erreur lors de la levée de l’anonymat." });
   }
 };
@@ -269,17 +282,31 @@ exports.getMessages = async (req, res) => {
     const userId = req.user.id;
     const { pairId } = req.params;
 
+    console.log("📥 getMessages called");
+    console.log("userId:", userId, "pairId:", pairId);
+
+    if (!pairId) {
+      console.log("❌ getMessages aborted: pairId missing");
+      return res.status(400).json({ message: "Paramètre pairId manquant." });
+    }
+
     const messages = await ConfideMessage.find({
       $or: [
         { senderId: userId, receiverId: pairId },
         { senderId: pairId, receiverId: userId },
       ],
-    }).sort({ createdAt: 1 }).populate("senderId", "username");
+    })
+      .sort({ createdAt: 1 })
+      .populate("senderId", "username");
+
+    console.log(`✅ ${messages.length} messages retrieved from DB`);
 
     const normalized = messages.map((m) => normalizeMessage(m, userId));
+    console.log("normalized messages:", normalized);
+
     res.json(normalized);
   } catch (err) {
-    console.error("getMessages:", err);
+    console.error("🔥 getMessages error:", err);
     res.status(500).json({ message: "Erreur lors de la récupération des messages." });
   }
 };
