@@ -59,7 +59,7 @@ export const SocketProvider = ({ children }) => {
 
     // --- Monitoring console toutes les 1s ---
     const interval = setInterval(() => {
-      console.clear();
+     console.groupCollapsed("Socket Status");
       console.log("🟢 Socket ID:", socket.id || "non connecté");
       console.log("🔹 Connecté :", socket.connected);
       console.log("🔹 Tentatives de reconnexion :", socket.io?.reconnectionAttempts || 0);
