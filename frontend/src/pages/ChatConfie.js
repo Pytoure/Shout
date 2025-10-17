@@ -31,6 +31,7 @@ const ChatConfie = () => {
   const [anonymityRevealed, setAnonymityRevealed] = useState(false);
   const [pairName, setPairName] = useState(pair?.username || "Anonyme");
   const [pairAvatar, setPairAvatar] = useState(pair?.avatar || null);
+  const [roomId, setRoomId] = useState(pair?.roomId || null);
 
   const messagesEndRef = useRef(null);
 
@@ -41,15 +42,12 @@ const ChatConfie = () => {
 
     const handleNewMessage = (msg) => {
       if (!msg) return;
-      if (!pair) setPair({ id: msg.senderId === userId ? msg.receiverId : msg.senderId, username: "Anonyme" });
-
       const normalized = {
         _id: msg._id || msg.id || Date.now(),
         text: msg.text,
         sender: msg.senderId === userId ? "me" : "peer",
         createdAt: msg.createdAt || new Date().toISOString(),
       };
-
       setMessages((prev) => [...prev, normalized]);
     };
 
@@ -58,6 +56,7 @@ const ChatConfie = () => {
       setPair(pair);
       setPairName(pair.username || "Anonyme");
       setPairAvatar(pair.avatar || null);
+      setRoomId(pair.roomId);
     };
 
     socket.on("newMessage", handleNewMessage);
@@ -68,12 +67,12 @@ const ChatConfie = () => {
       socket.off("pairConfirmed", handlePairConfirmed);
       disconnectUser(userId);
     };
-  }, [pair, userId, username]);
+  }, [userId, username]);
 
   // --- Fetch initial messages ---
   useEffect(() => {
     const loadMessages = async () => {
-      if (!pair || !pair.id) return;
+      if (!pair?.id) return;
       try {
         const data = await fetchMessages(token, pair.id);
         const list = Array.isArray(data) ? data : data.messages || [];
@@ -119,6 +118,7 @@ const ChatConfie = () => {
         text: textToSend,
         createdAt: saved.createdAt || new Date().toISOString(),
         _id: saved._id || saved.id,
+        roomId,
       });
     } catch (err) {
       console.error("sendMessageToPeer error:", err);
