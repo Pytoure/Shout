@@ -1,5 +1,5 @@
 // src/pages/MeConfier.js
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import BottomNav from "../components/BottomNav";
 import { AiOutlineArrowLeft } from "react-icons/ai";
@@ -8,8 +8,9 @@ import { useSocket } from "../context/SocketContext";
 
 const MeConfier = () => {
   const navigate = useNavigate();
-  const { socket, connectUser, disconnectUser } = useSocket(); // ✅ Hook
+  const { socket, connectUser } = useSocket(); // plus besoin de disconnectUser
   const [emotion, setEmotion] = useState("heureux");
+  const emotionRef = useRef(emotion);
   const [preferredGender, setPreferredGender] = useState("any");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -19,14 +20,24 @@ const MeConfier = () => {
   const userId = localStorage.getItem("userId");
   const username = JSON.parse(localStorage.getItem("user") || "{}")?.username || "Anonyme";
 
-  // --- Init Socket.IO ---
+  // 🔄 Garde la ref à jour pour la navigation
   useEffect(() => {
-    if (userId && socket) connectUser({ id: userId, username });
+    emotionRef.current = emotion;
+  }, [emotion]);
+
+  // --- Init Socket.IO et reconnexion automatique ---
+  useEffect(() => {
+    if (!userId || !socket) return;
+
+    // Se reconnecter si le socket est déconnecté
+    if (!socket.connected) {
+      connectUser({ id: userId, username });
+    }
 
     const handlePairConfirmed = (payload) => {
       if (payload?.pair) {
         setLoading(false);
-        navigate("/ChatConfie", { state: { pair: payload.pair, emotion } });
+        navigate("/ChatConfie", { state: { pair: payload.pair, emotion: emotionRef.current } });
       }
     };
 
@@ -34,27 +45,22 @@ const MeConfier = () => {
       setPendingRequestCount((prev) => prev + 1);
     };
 
-    // ⚡ Écoute des événements spécifiques à MeConfier
-    if (socket) {
-      socket.on("pairConfirmed", handlePairConfirmed);
-      socket.on("newPairRequest", handleNewPairRequest);
-    }
+    // ⚡ Événements spécifiques à MeConfier
+    socket.on("pairConfirmed", handlePairConfirmed);
+    socket.on("newPairRequest", handleNewPairRequest);
 
+    // 🔌 Nettoyage à la sortie de la page
     return () => {
-      // 🔌 Désabonnement propre au démontage
-      if (socket) {
-        socket.off("pairConfirmed", handlePairConfirmed);
-        socket.off("newPairRequest", handleNewPairRequest);
-
-        // ⚡ Déconnexion uniquement de ce user (pas du socket global)
-        disconnectUser(userId);
-      }
+      socket.off("pairConfirmed", handlePairConfirmed);
+      socket.off("newPairRequest", handleNewPairRequest);
     };
-  }, [userId, username, navigate, emotion, socket, connectUser, disconnectUser]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, username, socket, navigate, connectUser]);
 
   // --- Handle connect via Socket.IO ---
   const handleConnect = () => {
-    if (!userId) return;
+    if (!userId || !socket.connected) return;
+
     setLoading(true);
     setError("");
     setStatus("🔎 Recherche d'un pair...");
@@ -122,23 +128,11 @@ const MeConfier = () => {
             className="w-full p-4 rounded-2xl border-2 border-gray-300 focus:ring-2 focus:ring-blue-400 text-gray-700 font-semibold text-lg mb-4 transition"
           >
             {[
-              "heureux",
-              "triste",
-              "stressé",
-              "colère",
-              "amoureux",
-              "fatigué",
-              "solitaire",
-              "motivé",
-              "rêveur",
-              "excité",
-              "déprimé",
-              "jalousie",
-              "autre",
+              "heureux", "triste", "stressé", "colère", "amoureux",
+              "fatigué", "solitaire", "motivé", "rêveur", "excité",
+              "déprimé", "jalousie", "autre",
             ].map((emo) => (
-              <option key={emo} value={emo}>
-                {emo}
-              </option>
+              <option key={emo} value={emo}>{emo}</option>
             ))}
           </select>
 
@@ -148,9 +142,7 @@ const MeConfier = () => {
             className="w-full p-4 rounded-2xl border-2 border-gray-300 focus:ring-2 focus:ring-pink-400 text-gray-700 font-semibold text-lg mb-6 transition"
           >
             {["any", "male", "female"].map((gender) => (
-              <option key={gender} value={gender}>
-                {gender}
-              </option>
+              <option key={gender} value={gender}>{gender}</option>
             ))}
           </select>
 
