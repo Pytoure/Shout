@@ -34,15 +34,19 @@ const MeConfier = () => {
       setPendingRequestCount((prev) => prev + 1);
     };
 
+    // ⚡ Écoute des événements spécifiques à MeConfier
     if (socket) {
       socket.on("pairConfirmed", handlePairConfirmed);
       socket.on("newPairRequest", handleNewPairRequest);
     }
 
     return () => {
+      // 🔌 Désabonnement propre au démontage
       if (socket) {
         socket.off("pairConfirmed", handlePairConfirmed);
         socket.off("newPairRequest", handleNewPairRequest);
+
+        // ⚡ Déconnexion uniquement de ce user (pas du socket global)
         disconnectUser(userId);
       }
     };

@@ -7,6 +7,7 @@ const BACKEND_BASE =
   process.env.REACT_APP_BACKEND_URL ||
   "https://shout-backend.onrender.com";
 
+// Création du socket global unique
 const socket = io(BACKEND_BASE, {
   path: "/socket.io",
   transports: ["websocket"],
@@ -22,33 +23,33 @@ const SocketContext = createContext();
 export const SocketProvider = ({ children }) => {
   const { user } = useAuth();
 
+  // Connexion globale du socket pour l'utilisateur courant
   useEffect(() => {
     if (user) {
       socket.__localUser = user;
       if (!socket.connected) socket.connect();
       socket.emit("userConnected", user);
     }
-
-    return () => {
-      // Optionnel : ne jamais déconnecter automatiquement pour garder la persistance
-      // if (!user && socket.connected) socket.disconnect();
-    };
   }, [user]);
 
-  // Événements globaux
+  // Gestion des événements globaux du socket
   useEffect(() => {
-    socket.on("connect", () => console.log("✅ Socket connecté:", socket.id));
-    socket.on("disconnect", (reason) => console.log("🔴 Socket déconnecté:", reason));
-    socket.on("connect_error", (err) => console.warn("⚠️ Socket connect_error:", err.message));
-    
+    const handleConnect = () => console.log("✅ Socket connecté:", socket.id);
+    const handleDisconnect = (reason) => console.log("🔴 Socket déconnecté:", reason);
+    const handleError = (err) => console.warn("⚠️ Socket connect_error:", err.message);
+
+    socket.on("connect", handleConnect);
+    socket.on("disconnect", handleDisconnect);
+    socket.on("connect_error", handleError);
+
     return () => {
-      socket.off("connect");
-      socket.off("disconnect");
-      socket.off("connect_error");
+      socket.off("connect", handleConnect);
+      socket.off("disconnect", handleDisconnect);
+      socket.off("connect_error", handleError);
     };
   }, []);
 
-  // Méthodes
+  // Méthodes pour MeConfier et autres pages
   const connectUser = (user) => {
     if (!user || !user.id) return;
     socket.__localUser = user;
@@ -57,12 +58,13 @@ export const SocketProvider = ({ children }) => {
   };
 
   const disconnectUser = (userId) => {
+    // ⚡ Émission d'une déconnexion utilisateur sans couper le socket global
     if (userId) socket.emit("userDisconnected", userId);
-    if (socket.connected) socket.disconnect();
   };
 
   const sendPairRequest = (payload) => socket.emit("requestPair", payload);
   const respondPairRequest = (payload) => socket.emit("respondPair", payload);
+
   const onNewPairRequest = (cb) => socket.on("incomingPairRequest", cb);
   const onPairRequestDelivered = (cb) => socket.on("pairRequestDelivered", cb);
   const onPairConfirmed = (cb) => socket.on("pairConfirmed", cb);
