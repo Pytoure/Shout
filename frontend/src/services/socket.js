@@ -2,10 +2,8 @@
 import { io } from "socket.io-client";
 
 const BACKEND_BASE =
-  process.env.REACT_APP_BACKEND_URL ||
-  "https://shout-backend.onrender.com";
+  process.env.REACT_APP_BACKEND_URL || "https://shout-backend.onrender.com";
 
-// Création du socket global unique
 const socket = io(BACKEND_BASE, {
   path: "/socket.io",
   transports: ["websocket"],
@@ -13,52 +11,81 @@ const socket = io(BACKEND_BASE, {
   reconnection: true,
   reconnectionAttempts: Infinity,
   reconnectionDelay: 2000,
-  autoConnect: false, // On connecte manuellement
+  autoConnect: false,
 });
 
-// -------------------- Événements globaux --------------------
+// -------------------------------------
+// ✅ Gestion de connexion stable
+// -------------------------------------
+
+let currentUser = null;
+let reconnectInterval = null;
+
 socket.on("connect", () => {
   console.log("✅ Socket connecté:", socket.id);
-  if (socket.__localUser) {
-    socket.emit("userConnected", socket.__localUser);
+  if (currentUser) {
+    socket.emit("userConnected", currentUser);
+  }
+});
+
+socket.on("disconnect", (reason) => {
+  console.warn("🔴 Socket déconnecté:", reason);
+  if (currentUser) {
+    // 🔁 relancer la reconnexion automatique
+    tryReconnect();
   }
 });
 
 socket.on("connect_error", (err) => {
-  console.warn("⚠️ Socket connect_error:", err.message);
+  console.error("⚠️ Erreur de connexion socket:", err.message);
+  tryReconnect();
 });
 
-socket.on("disconnect", (reason) => {
-  console.log("🔴 Socket déconnecté:", reason);
+// -------------------------------------
+// 🔁 Fonction de reconnexion automatique
+// -------------------------------------
+const tryReconnect = () => {
+  if (socket.connected || !currentUser) return;
+  if (reconnectInterval) clearInterval(reconnectInterval);
 
-  // ⚡ Reconnexion automatique si le socket a été déconnecté involontairement
-  if (socket.__localUser && reason !== "io client disconnect") {
-    console.log("⏳ Tentative de reconnexion automatique...");
-    socket.connect();
-  }
-});
+  reconnectInterval = setInterval(() => {
+    if (!socket.connected && currentUser) {
+      console.log("♻️ Tentative de reconnexion socket...");
+      socket.connect();
+    } else {
+      clearInterval(reconnectInterval);
+      reconnectInterval = null;
+    }
+  }, 3000);
+};
 
-// -------------------- Connexion / Déconnexion utilisateur --------------------
+// -------------------------------------
+// 🧠 Fonctions publiques
+// -------------------------------------
 export const connectUser = (user) => {
   if (!user || !user.id) return;
-  socket.__localUser = user;
+  currentUser = user;
+
   if (!socket.connected) socket.connect();
-  socket.emit("userConnected", user);
+  else socket.emit("userConnected", user);
 };
 
 export const disconnectUser = (userId) => {
+  currentUser = null;
   if (userId) socket.emit("userDisconnected", userId);
-  // ❌ Ne pas faire socket.disconnect() ici pour garder le socket global actif
+  if (reconnectInterval) clearInterval(reconnectInterval);
+  socket.disconnect();
 };
 
-// -------------------- Gestion des demandes de pair --------------------
+// -------------------------------------
+// 🔔 Événements pour le pair et messages
+// -------------------------------------
 export const sendPairRequest = (payload) => socket.emit("requestPair", payload);
 export const respondPairRequest = (payload) => socket.emit("respondPair", payload);
 export const onNewPairRequest = (cb) => socket.on("incomingPairRequest", cb);
 export const onPairRequestDelivered = (cb) => socket.on("pairRequestDelivered", cb);
 export const onPairConfirmed = (cb) => socket.on("pairConfirmed", cb);
 
-// -------------------- Messages --------------------
 export const sendMessage = (payload) => socket.emit("sendMessage", payload);
 export const onReceiveMessage = (cb) => socket.on("newMessage", cb);
 
