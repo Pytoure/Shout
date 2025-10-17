@@ -1,8 +1,9 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
-import { AuthProvider } from "./context/AuthContext";
+import { AuthProvider, useAuth } from "./context/AuthContext";
 import { NotificationProvider } from "./context/NotificationContext";
 import ProtectedRoute from "./components/ProtectedRoute";
+import { connectUser } from "./services/socket";
 
 // Pages
 import PostDetail from "./pages/PostDetail";
@@ -21,10 +22,33 @@ import GEM from "./pages/GEM";
 import EditProfile from "./pages/EditProfile";
 import NotificationsPage from "./pages/NotificationsPage";
 
+// -------------------- Hook pour connecter le socket --------------------
+const SocketManager = () => {
+  const { user } = useAuth();
+
+  // Connexion automatique au refresh
+  useEffect(() => {
+    const storedUser = JSON.parse(localStorage.getItem("user"));
+    if (storedUser) {
+      connectUser(storedUser);
+    }
+  }, []);
+
+  // Connexion après login
+  useEffect(() => {
+    if (user) {
+      connectUser(user);
+    }
+  }, [user]);
+
+  return null;
+};
+
 function App() {
   return (
     <AuthProvider>
       <NotificationProvider>
+        <SocketManager />
         <Router>
           <Routes>
             {/* Pages publiques */}
