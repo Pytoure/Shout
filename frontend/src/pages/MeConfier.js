@@ -8,7 +8,7 @@ import { useSocket } from "../context/SocketContext";
 
 const MeConfier = () => {
   const navigate = useNavigate();
-  const { socket, connectUser } = useSocket(); // plus besoin de disconnectUser
+  const { socket, connectUser } = useSocket();
   const [emotion, setEmotion] = useState("heureux");
   const emotionRef = useRef(emotion);
   const [preferredGender, setPreferredGender] = useState("any");
@@ -29,7 +29,7 @@ const MeConfier = () => {
   useEffect(() => {
     if (!userId || !socket) return;
 
-    // Se reconnecter si le socket est déconnecté
+    // ⚡ Se reconnecter uniquement si le socket n'est pas connecté
     if (!socket.connected) {
       connectUser({ id: userId, username });
     }
@@ -49,17 +49,19 @@ const MeConfier = () => {
     socket.on("pairConfirmed", handlePairConfirmed);
     socket.on("newPairRequest", handleNewPairRequest);
 
-    // 🔌 Nettoyage à la sortie de la page
+    // 🔌 Nettoyage
     return () => {
       socket.off("pairConfirmed", handlePairConfirmed);
       socket.off("newPairRequest", handleNewPairRequest);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, username, socket, navigate, connectUser]);
 
   // --- Handle connect via Socket.IO ---
   const handleConnect = () => {
-    if (!userId || !socket.connected) return;
+    if (!userId || !socket.connected) {
+      setError("Impossible de se connecter : socket non disponible");
+      return;
+    }
 
     setLoading(true);
     setError("");

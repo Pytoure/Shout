@@ -1,13 +1,12 @@
 // src/context/SocketContext.js
-import React, { createContext, useContext, useEffect } from "react";
+import React, { createContext, useContext, useEffect, useCallback } from "react";
 import { io } from "socket.io-client";
 import { useAuth } from "./AuthContext";
 
 const BACKEND_BASE =
-  process.env.REACT_APP_BACKEND_URL ||
-  "https://shout-backend.onrender.com";
+  process.env.REACT_APP_BACKEND_URL || "https://shout-backend.onrender.com";
 
-// Création du socket global unique
+// --- Socket global unique ---
 const socket = io(BACKEND_BASE, {
   path: "/socket.io",
   transports: ["websocket"],
@@ -23,7 +22,7 @@ const SocketContext = createContext();
 export const SocketProvider = ({ children }) => {
   const { user } = useAuth();
 
-  // Connexion globale du socket pour l'utilisateur courant
+  // --- Connexion globale au socket pour l'utilisateur courant ---
   useEffect(() => {
     if (user) {
       socket.__localUser = user;
@@ -32,10 +31,16 @@ export const SocketProvider = ({ children }) => {
     }
   }, [user]);
 
-  // Gestion des événements globaux du socket
+  // --- Gestion des événements globaux du socket ---
   useEffect(() => {
     const handleConnect = () => console.log("✅ Socket connecté:", socket.id);
-    const handleDisconnect = (reason) => console.log("🔴 Socket déconnecté:", reason);
+    const handleDisconnect = (reason) => {
+      console.log("🔴 Socket déconnecté:", reason);
+      // ⚡ Reconnexion automatique si le socket a été coupé
+      if (reason === "io server disconnect" || reason === "transport close") {
+        socket.connect();
+      }
+    };
     const handleError = (err) => console.warn("⚠️ Socket connect_error:", err.message);
 
     socket.on("connect", handleConnect);
@@ -49,28 +54,27 @@ export const SocketProvider = ({ children }) => {
     };
   }, []);
 
-  // Méthodes pour MeConfier et autres pages
-  const connectUser = (user) => {
+  // --- Méthodes pour les pages ---
+  const connectUser = useCallback((user) => {
     if (!user || !user.id) return;
     socket.__localUser = user;
     if (!socket.connected) socket.connect();
     socket.emit("userConnected", user);
-  };
+  }, []);
 
-  const disconnectUser = (userId) => {
-    // ⚡ Émission d'une déconnexion utilisateur sans couper le socket global
+  const disconnectUser = useCallback((userId) => {
     if (userId) socket.emit("userDisconnected", userId);
-  };
+  }, []);
 
-  const sendPairRequest = (payload) => socket.emit("requestPair", payload);
-  const respondPairRequest = (payload) => socket.emit("respondPair", payload);
+  const sendPairRequest = useCallback((payload) => socket.emit("requestPair", payload), []);
+  const respondPairRequest = useCallback((payload) => socket.emit("respondPair", payload), []);
 
-  const onNewPairRequest = (cb) => socket.on("incomingPairRequest", cb);
-  const onPairRequestDelivered = (cb) => socket.on("pairRequestDelivered", cb);
-  const onPairConfirmed = (cb) => socket.on("pairConfirmed", cb);
+  const onNewPairRequest = useCallback((cb) => socket.on("incomingPairRequest", cb), []);
+  const onPairRequestDelivered = useCallback((cb) => socket.on("pairRequestDelivered", cb), []);
+  const onPairConfirmed = useCallback((cb) => socket.on("pairConfirmed", cb), []);
 
-  const sendMessage = (payload) => socket.emit("sendMessage", payload);
-  const onReceiveMessage = (cb) => socket.on("newMessage", cb);
+  const sendMessage = useCallback((payload) => socket.emit("sendMessage", payload), []);
+  const onReceiveMessage = useCallback((cb) => socket.on("newMessage", cb), []);
 
   return (
     <SocketContext.Provider
