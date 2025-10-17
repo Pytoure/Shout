@@ -29,11 +29,12 @@ const MeConfier = () => {
   useEffect(() => {
     if (!userId || !socket) return;
 
-    // ⚡ Se reconnecter uniquement si le socket n'est pas connecté
+    // ⚡ Se reconnecter si nécessaire
     if (!socket.connected) {
       connectUser({ id: userId, username });
     }
 
+    // --- Listener unique pour la paire ---
     const handlePairConfirmed = (payload) => {
       if (payload?.pair) {
         setLoading(false);
@@ -45,11 +46,12 @@ const MeConfier = () => {
       setPendingRequestCount((prev) => prev + 1);
     };
 
-    // ⚡ Événements spécifiques à MeConfier
+    socket.off("pairConfirmed"); // évite les doublons
+    socket.off("newPairRequest");
+
     socket.on("pairConfirmed", handlePairConfirmed);
     socket.on("newPairRequest", handleNewPairRequest);
 
-    // 🔌 Nettoyage
     return () => {
       socket.off("pairConfirmed", handlePairConfirmed);
       socket.off("newPairRequest", handleNewPairRequest);
@@ -67,16 +69,19 @@ const MeConfier = () => {
     setError("");
     setStatus("🔎 Recherche d'un pair...");
 
+    // 🔥 Demande de pair immédiate
     socket.emit("requestPair", {
       userId,
       username,
       emotion,
       gender: localStorage.getItem("gender") || "any",
       preferredGender,
+      autoConfirm: true, // nouveau flag backend pour auto redirection
     });
 
+    // ⚡ Feedback immédiat
     socket.once("pairRequestDelivered", (payload) => {
-      setStatus(`En attente de confirmation de ${payload?.target?.name || "le pair"}...`);
+      setStatus(`Pair trouvé : redirection imminente...`);
     });
 
     socket.once("waitingForPair", () => {
