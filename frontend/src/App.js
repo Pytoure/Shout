@@ -48,7 +48,7 @@ function App() {
                 { path: "/upload", Component: Upload },
                 { path: "/gem", Component: GEM },
                 { path: "/edit-profile", Component: EditProfile },
-                { path: "/notifications", Component: NotificationsPage },
+                { path: "/Notifications", Component: NotificationsPage },
               ].map(({ path, Component }) => (
                 <Route
                   key={path}
