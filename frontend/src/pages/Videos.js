@@ -32,12 +32,14 @@ const Videos = () => {
 
   const videoRefs = useRef([]);
 
+  // --- Hauteur écran dynamique ---
   useEffect(() => {
     const handleResize = () => setScreenHeight(window.innerHeight);
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
+  // --- Récupération des posts ---
   useEffect(() => {
     if (!token) return;
     const fetchPosts = async () => {
@@ -70,6 +72,7 @@ const Videos = () => {
     fetchPosts();
   }, [token]);
 
+  // --- Auto-play (IntersectionObserver) ---
   useEffect(() => {
     if (!filteredPosts.length) return;
     const observer = new IntersectionObserver(
@@ -88,6 +91,7 @@ const Videos = () => {
     return () => observer.disconnect();
   }, [filteredPosts, pausedVideos]);
 
+  // --- Lecture / pause ---
   const handleVideoClick = index => {
     const video = videoRefs.current[index];
     if (!video) return;
@@ -97,6 +101,7 @@ const Videos = () => {
     setPausedVideos(prev => ({ ...prev, [index]: isPaused }));
   };
 
+  // --- Barre de progression ---
   const handleTimeUpdate = index => {
     const video = videoRefs.current[index];
     if (!video) return;
@@ -114,6 +119,7 @@ const Videos = () => {
     setProgressVideos(prev => ({ ...prev, [index]: (newTime / video.duration) * 100 }));
   };
 
+  // --- Mute/unmute ---
   const toggleMute = index => {
     const video = videoRefs.current[index];
     if (!video) return;
@@ -121,8 +127,10 @@ const Videos = () => {
     setMutedVideos(prev => ({ ...prev, [index]: video.muted }));
   };
 
+  // --- Légende ---
   const toggleCaption = postId => setExpandedCaptions(prev => ({ ...prev, [postId]: !prev[postId] }));
 
+  // --- Recherche ---
   const handleSearch = () => {
     const query = searchQuery.toLowerCase().trim();
     if (!query) return setFilteredPosts(posts);
@@ -140,13 +148,17 @@ const Videos = () => {
     setShowSearchBar(false);
   };
 
+  // --- Réactions ---
   const handleReaction = async (postId, type) => {
+    // une seule réaction possible par post
     const currentReaction = Object.keys(userReactions[postId] || {}).find(k => userReactions[postId][k]);
-    if (currentReaction === type) return;
+    if (currentReaction === type) return; // si même type, rien faire
 
+    // retirer ancienne réaction
     const updatedReactions = { ...userReactions[postId], [currentReaction]: false, [type]: true };
     setUserReactions(prev => ({ ...prev, [postId]: updatedReactions }));
 
+    // ajuster compteur
     setReactionsCount(prev => ({
       ...prev,
       [postId]: {
@@ -163,6 +175,7 @@ const Videos = () => {
     }
   };
 
+  // --- Follow/unfollow ---
   const toggleFollow = async userId => {
     const isFollowing = followingUsers[userId];
     setFollowingUsers(prev => ({ ...prev, [userId]: !isFollowing }));
@@ -174,6 +187,7 @@ const Videos = () => {
     }
   };
 
+  // --- État de chargement ---
   if (loading)
     return (
       <div className="h-screen flex justify-center items-center bg-black text-white">
@@ -189,6 +203,7 @@ const Videos = () => {
       </div>
     );
 
+  // --- Rendu principal ---
   return (
     <div className="flex flex-col w-full bg-black" style={{ height: screenHeight }}>
 
@@ -224,23 +239,28 @@ const Videos = () => {
           return (
             <div key={post._id || index} className={`snap-start relative w-full ${isMobile ? 'h-screen' : 'h-[70vh] flex justify-center items-center'}`}>
               <div
-                className={`relative ${isMobile ? 'w-full h-full' : 'w-[50%] h-full flex justify-center items-center'} cursor-pointer overflow-hidden bg-black`}
+                className={`relative ${isMobile ? 'w-full h-full' : 'w-[50%] h-full flex justify-center items-center'} cursor-pointer overflow-hidden`}
                 onClick={() => handleVideoClick(index)}
               >
-                {post.mediaType === "video" ? (
-                  <video
-                    ref={el => videoRefs.current[index] = el}
-                    src={post.mediaUrl}
-                    loop muted={isMuted}
-                    playsInline
-                    controls={false}
-                    autoPlay
-                    onTimeUpdate={() => handleTimeUpdate(index)}
-                    className="object-contain w-full h-full bg-black"
-                  />
-                ) : (
-                  <img src={post.mediaUrl} alt="post" className="object-contain w-full h-full bg-black" />
-                )}
+                          {post.mediaType === "video" ? (
+                <video
+                  ref={el => videoRefs.current[index] = el}
+                  src={post.mediaUrl}
+                  loop muted={isMuted}
+                  playsInline
+                  controls={false}
+                  autoPlay
+                  onTimeUpdate={() => handleTimeUpdate(index)}
+                  className="object-cover w-full h-full min-h-[100vh]"
+                />
+              ) : (
+                <img 
+                  src={post.mediaUrl} 
+                  alt="post" 
+                  className="object-contain w-full h-full min-h-[100vh] bg-black" 
+                />
+              )}
+
 
                 {/* Bouton mute */}
                 {post.mediaType === "video" && (
@@ -298,7 +318,7 @@ const Videos = () => {
                   </div>
                 )}
 
-                {/* Légende */}
+                {/* Légende (plus basse qu’avant) */}
                 <div className="absolute bottom-16 left-4 text-white max-w-[80%]">
                   <p className="text-sm leading-snug">
                     {isExpanded ? post.caption : post.caption?.length > 100 ? `${post.caption.slice(0, 100)}...` : post.caption}{" "}
