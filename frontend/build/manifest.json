@@ -3,8 +3,8 @@
   "name": "Shout",
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#000000",
-  "background_color": "#ffffff",
+  "theme_color": "#0D2D6B",        
+  "background_color": "#A0D8FF",   
   "icons": [
     {
       "src": "Shout192.png",

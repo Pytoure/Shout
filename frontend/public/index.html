@@ -2,16 +2,30 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <!-- Favicon classique, peut être gardé pour navigateur desktop -->
+    
+    <!-- Favicon classique pour desktop -->
     <link rel="icon" href="%PUBLIC_URL%/Shout192.png" />
 
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#0D2D6B" /> <!-- bleu foncé du texte "Shout" -->
     <meta name="description" content="Web site created using create-react-app" />
 
-    <!-- iOS : icône de l'app et splash screen -->
+    <!-- iOS : icône de l'app et splash screens pour toutes résolutions -->
     <link rel="apple-touch-icon" href="%PUBLIC_URL%/Shout192.png" />
-    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/Shout-splash.png" />
+    
+    <!-- Splash screens iOS : logo centré sur fond bleu clair -->
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/Shout-splash-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2)">
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/Shout-splash-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)">
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/Shout-splash-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)">
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/Shout-splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)">
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/Shout-splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)">
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/Shout-splash-1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3)">
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/Shout-splash-1284x2778.png" media="(device-width: 430px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)">
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/Shout-splash-1536x2048.png" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2)">
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/Shout-splash-1668x2224.png" media="(device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2)">
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/Shout-splash-1668x2388.png" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2)">
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/Shout-splash-2048x2732.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2)">
+
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
@@ -20,7 +34,7 @@
 
     <title>Shout</title>
   </head>
-  <body>
+  <body style="margin:0; background-color:#A0D8FF;"> <!-- bleu clair fond logo -->
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="root"></div>
   </body>
