@@ -29,7 +29,7 @@ const emotionColors = {
   humour: "bg-yellow-300 border-yellow-400",
   peur: "bg-indigo-300 border-indigo-400",
   degout: "bg-green-300 border-green-400",
-  autre: "bg-gray-300 border-gray-400",
+  autre: "bg-gray-200 border-gray-300",
 };
 
 // 🏷️ Labels des émotions
@@ -150,26 +150,25 @@ const Profile = () => {
         <div className="w-8" />
       </header>
 
+      {/* Contenu */}
       <main className="flex-1 overflow-y-auto p-4 sm:p-6 pb-44">
         <div className="max-w-md mx-auto flex flex-col items-center gap-6">
           {/* Infos utilisateur */}
           <div className="flex flex-col items-center bg-gradient-to-br from-blue-50 to-purple-50 rounded-2xl p-6 shadow-md w-full">
-            <div className="relative">
-              {profile.avatar ? (
-                <img
-                  src={profile.avatar}
-                  alt="Avatar utilisateur"
-                  className="w-24 h-24 rounded-full object-cover mb-3 border-4 border-blue-300"
-                />
-              ) : (
-                <CgUser className="text-blue-500 w-24 h-24 rounded-full p-4 bg-white shadow mb-3" />
-              )}
-            </div>
+            {profile.avatar ? (
+              <img
+                src={profile.avatar}
+                alt="Avatar utilisateur"
+                className="w-24 h-24 rounded-full object-cover mb-3 border-4 border-blue-300"
+              />
+            ) : (
+              <CgUser className="text-blue-500 w-24 h-24 rounded-full p-4 bg-white shadow mb-3" />
+            )}
 
             <h2 className="text-xl font-semibold text-gray-800">{profile?.username}</h2>
             {profile?.bio && <p className="text-gray-500 text-sm">{profile.bio}</p>}
 
-            <div className="flex gap-6 mt-2 text-gray-600 text-sm">
+            <div className="flex flex-wrap justify-center gap-4 mt-3 text-gray-600 text-sm">
               <span>Posts: {posts.length}</span>
               <span>Shouts: {shouts.length}</span>
               <span>Abonnés: {profile?.followers?.length || 0}</span>
@@ -197,43 +196,39 @@ const Profile = () => {
 
           {/* Onglets */}
           <div className="flex border-b border-gray-300 w-full mt-4">
-            <button
-              className={`flex-1 py-3 ${
-                activeTab === "posts"
-                  ? "border-b-2 border-blue-600 font-bold text-blue-600"
-                  : "text-gray-400"
-              }`}
-              onClick={() => setActiveTab("posts")}
-            >
-              Posts
-            </button>
-            <button
-              className={`flex-1 py-3 ${
-                activeTab === "shouts"
-                  ? "border-b-2 border-blue-600 font-bold text-blue-600"
-                  : "text-gray-400"
-              }`}
-              onClick={() => setActiveTab("shouts")}
-            >
-              Shouts
-            </button>
+            {["posts", "shouts"].map((tab) => (
+              <button
+                key={tab}
+                className={`flex-1 py-3 transition-all duration-200 ${
+                  activeTab === tab
+                    ? "border-b-2 border-blue-600 font-bold text-blue-600"
+                    : "text-gray-400 hover:text-gray-600"
+                }`}
+                onClick={() => setActiveTab(tab)}
+              >
+                {tab === "posts" ? "Posts" : "Shouts"}
+              </button>
+            ))}
           </div>
 
-          <div className="w-full">
-            {/* Posts */}
-            {activeTab === "posts" &&
-              (posts.length > 0 ? (
+          {/* Contenu dynamique avec transition */}
+          <div
+            key={activeTab}
+            className="w-full animate-fadeIn transition-opacity duration-500"
+          >
+            {activeTab === "posts" ? (
+              posts.length > 0 ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
                   {posts.map((post) => (
                     <div
                       key={post._id}
-                      className="relative aspect-square bg-gray-200 cursor-pointer"
+                      className="relative aspect-square bg-gray-100 cursor-pointer rounded overflow-hidden hover:opacity-90 transition"
                       onClick={() => navigate(`/post/${post._id}`)}
                     >
                       {post.mediaUrl?.includes(".mp4") ? (
                         <video
                           src={post.mediaUrl}
-                          className="w-full h-full object-cover rounded"
+                          className="w-full h-full object-cover"
                           muted
                           preload="metadata"
                         />
@@ -241,7 +236,7 @@ const Profile = () => {
                         <img
                           src={post.mediaUrl}
                           alt="post"
-                          className="w-full h-full object-cover rounded"
+                          className="w-full h-full object-cover"
                           loading="lazy"
                         />
                       )}
@@ -250,43 +245,39 @@ const Profile = () => {
                 </div>
               ) : (
                 <p className="text-gray-400 text-center py-8">Aucun post</p>
-              ))}
-
-            {/* Shouts */}
-            {activeTab === "shouts" &&
-              (shouts.length > 0 ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {shouts.map((shout) => (
-                    <div
-                      key={shout._id}
-                      className={`relative aspect-square rounded-lg shadow-sm hover:shadow-md transition cursor-pointer p-3 flex flex-col justify-between ${
-                        emotionColors[shout.emotion] || "bg-gray-100"
-                      }`}
-                      onClick={() => navigate(`/shout/${shout._id}`)}
-                    >
-                      <div className="absolute top-2 left-2 px-2 py-1 rounded-full text-xs font-semibold text-gray-800 border border-gray-300">
-                        {emotionLabels[shout.emotion] || "Autre 🤷"}
-                      </div>
-                     <div
-                        className="text-gray-800 text-sm line-clamp-3 overflow-hidden"
-                        dangerouslySetInnerHTML={{ __html: shout.content }}
-                      />
-
+              )
+            ) : shouts.length > 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {shouts.map((shout) => (
+                  <div
+                    key={shout._id}
+                    className={`relative aspect-square rounded-lg shadow-sm hover:shadow-md transition cursor-pointer p-3 flex flex-col justify-between ${
+                      emotionColors[shout.emotion] || "bg-gray-100"
+                    }`}
+                    onClick={() => navigate(`/shout/${shout._id}`)}
+                  >
+                    <div className="absolute top-2 left-2 px-2 py-1 rounded-full text-xs font-semibold text-gray-800 border border-gray-300">
+                      {emotionLabels[shout.emotion] || "Autre 🤷"}
                     </div>
-                  ))}
+                    <div
+                      className="text-gray-800 text-sm line-clamp-3 overflow-hidden"
+                      dangerouslySetInnerHTML={{ __html: shout.content }}
+                    />
+                  </div>
+                ))}
 
-                  {hasMore && (
-                    <button
-                      className="text-blue-600 text-center w-full py-3"
-                      onClick={loadMoreShouts}
-                    >
-                      Charger plus
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <p className="text-gray-400 text-center py-8">Aucun shout</p>
-              ))}
+                {hasMore && (
+                  <button
+                    className="text-blue-600 text-center w-full py-3"
+                    onClick={loadMoreShouts}
+                  >
+                    Charger plus
+                  </button>
+                )}
+              </div>
+            ) : (
+              <p className="text-gray-400 text-center py-8">Aucun shout</p>
+            )}
           </div>
         </div>
       </main>
@@ -302,32 +293,17 @@ const Profile = () => {
       {/* Navigation bas */}
       <div className="fixed bottom-0 left-0 w-full z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 px-6 py-3 shadow-lg">
         <div className="flex justify-around items-center">
-          <BottomIcon
-            Icon={AiFillHome}
-            label="Accueil"
-            onClick={() => navigate("/landing")}
-            color="text-blue-600"
-          />
-          <BottomIcon
-            Icon={FaPlayCircle}
-            label="Vidéos"
-            onClick={() => navigate("/videos")}
-            color="text-red-500"
-          />
+          <BottomIcon Icon={AiFillHome} label="Accueil" onClick={() => navigate("/landing")} color="text-blue-600" />
+          <BottomIcon Icon={FaPlayCircle} label="Vidéos" onClick={() => navigate("/videos")} color="text-red-500" />
           <button
-            onClick={() => navigate("/Upload")}
+            onClick={() => navigate("/upload")}
             className="bg-gradient-to-br from-pink-500 to-yellow-400 p-1 rounded-full shadow-2xl transform hover:scale-105 transition"
             aria-label="Ajouter"
             type="button"
           >
             <AiOutlinePlus className="text-white text-3xl" />
           </button>
-          <BottomIcon
-            Icon={RiQuillPenLine}
-            label="Shouter"
-            onClick={() => navigate("/CreateShout")}
-            color="text-green-500"
-          />
+          <BottomIcon Icon={RiQuillPenLine} label="Shouter" onClick={() => navigate("/createShout")} color="text-green-500" />
           <BottomIcon Icon={CgProfile} label="Profil" onClick={() => navigate("/profile")} active />
         </div>
       </div>

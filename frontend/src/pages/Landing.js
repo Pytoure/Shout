@@ -8,7 +8,7 @@ import { CgProfile } from "react-icons/cg";
 import { getShouts, addReaction, followUser, unfollowUser } from "../services/api";
 import { useSocket } from "../context/SocketContext";
 
-/* 🎨 Couleurs des émotions */
+/* 🎨 Couleurs par émotion */
 const emotionColors = {
   amour: { gradient: "from-pink-300 to-red-400", font: "font-serif" },
   coeur_brise: { gradient: "from-gray-300 to-gray-500", font: "font-sans" },
@@ -54,7 +54,7 @@ const reactionsList = [
   { type: "soutien", label: "Soutien 👊" },
 ];
 
-/* 🔝 Header */
+/* 🔝 Header principal */
 const Header = () => {
   const navigate = useNavigate();
   return (
@@ -78,6 +78,7 @@ const Header = () => {
   );
 };
 
+/* 🌍 Page principale */
 const Landing = () => {
   const [shouts, setShouts] = useState([]);
   const [filter, setFilter] = useState("all");
@@ -92,18 +93,18 @@ const Landing = () => {
   const token = localStorage.getItem("token");
   const userId = localStorage.getItem("userId");
   const audioRefs = useRef({});
- const { socket } = useSocket();
-  /* 🔌 Connexion socket & réception shouts / réactions */
-   useEffect(() => {
+  const { socket } = useSocket();
+
+  /* 🔌 Connexion socket */
+  useEffect(() => {
     if (!userId) return;
     socket.connect();
     socket.emit("userConnected", userId);
 
     socket.on("newShout", (newShout) => {
       setShouts((prev) => [newShout, ...prev]);
-      if (newShout.user?._id) {
+      if (newShout.user?._id)
         setFollowingUsers((prev) => ({ ...prev, [newShout.user._id]: !!newShout.user.isFollowed }));
-      }
     });
 
     socket.on("updateReaction", ({ shoutId, reactions }) => {
@@ -113,20 +114,18 @@ const Landing = () => {
     return () => socket.disconnect();
   }, [userId, socket]);
 
-
-  /* 📥 Récupération shouts initiaux */
+  /* 📥 Récupération initiale */
   useEffect(() => {
     const fetchShouts = async () => {
       setLoading(true);
       try {
         const data = await getShouts(token);
         setShouts(data);
-
-        const initialFollowing = {};
+        const initial = {};
         data.forEach((s) => {
-          if (s.user?._id) initialFollowing[s.user._id] = !!s.user.isFollowed;
+          if (s.user?._id) initial[s.user._id] = !!s.user.isFollowed;
         });
-        setFollowingUsers(initialFollowing);
+        setFollowingUsers(initial);
       } catch (err) {
         console.error(err);
         setError("Impossible de charger les shouts.");
@@ -137,7 +136,7 @@ const Landing = () => {
     fetchShouts();
   }, [token]);
 
-  /* 🔍 Réaction actuelle de l'utilisateur */
+  /* 💖 Réactions */
   const userReaction = useMemo(
     () => (shout) => {
       for (let r of reactionsList) {
@@ -148,40 +147,38 @@ const Landing = () => {
     [userId]
   );
 
-  /* 💖 Gérer réaction */
   const handleReaction = async (shoutId, type) => {
     setShouts((prev) =>
       prev.map((s) => {
         if (s._id !== shoutId) return s;
         const reactions = { ...s.reactions };
-        Object.keys(reactions).forEach((rType) => {
-          reactions[rType] = reactions[rType]?.filter((id) => id !== userId) || [];
-        });
-        if (type !== userReaction(s)) {
+        Object.keys(reactions).forEach(
+          (rType) => (reactions[rType] = reactions[rType]?.filter((id) => id !== userId) || [])
+        );
+        if (type !== userReaction(s))
           reactions[type] = reactions[type] ? [...reactions[type], userId] : [userId];
-        }
         socket.emit("reactShout", { shoutId, reactions });
         return { ...s, reactions };
       })
     );
-    setActivePulse((prev) => ({ ...prev, [shoutId + "-" + type]: true }));
-    setTimeout(() => setActivePulse((prev) => ({ ...prev, [shoutId + "-" + type]: false })), 350);
-    addReaction(token, shoutId, type).catch((err) => console.error(err));
+    setActivePulse((p) => ({ ...p, [shoutId + "-" + type]: true }));
+    setTimeout(() => setActivePulse((p) => ({ ...p, [shoutId + "-" + type]: false })), 350);
+    addReaction(token, shoutId, type).catch(console.error);
   };
 
-  /* 🔄 Toggle follow */
-  const toggleFollow = async (shoutUserId) => {
-    const isFollowing = followingUsers[shoutUserId];
-    setFollowingUsers((prev) => ({ ...prev, [shoutUserId]: !isFollowing }));
+  /* 🔄 Suivre / désuivre */
+  const toggleFollow = async (id) => {
+    const isFollowing = followingUsers[id];
+    setFollowingUsers((p) => ({ ...p, [id]: !isFollowing }));
     try {
-      if (isFollowing) await unfollowUser(token, shoutUserId);
-      else await followUser(token, shoutUserId);
+      if (isFollowing) await unfollowUser(token, id);
+      else await followUser(token, id);
     } catch {
-      setFollowingUsers((prev) => ({ ...prev, [shoutUserId]: isFollowing }));
+      setFollowingUsers((p) => ({ ...p, [id]: isFollowing }));
     }
   };
 
-  /* 🔎 Filtrage shouts */
+  /* 🔎 Filtrage */
   const filteredShouts =
     filter === "all"
       ? shouts
@@ -189,31 +186,29 @@ const Landing = () => {
       ? shouts.filter((s) => s.audio)
       : shouts.filter((s) => s.emotion === filter);
 
-  /* ⏱ Gestion audio */
-  const formatTime = (seconds) => {
-    const m = Math.floor(seconds / 60).toString().padStart(2, "0");
-    const s = Math.floor(seconds % 60).toString().padStart(2, "0");
+  /* ⏱ Audio */
+  const formatTime = (sec) => {
+    const m = Math.floor(sec / 60).toString().padStart(2, "0");
+    const s = Math.floor(sec % 60).toString().padStart(2, "0");
     return `${m}:${s}`;
   };
 
   const handlePlayPause = (id) => {
     const audio = audioRefs.current[id];
     if (!audio) return;
-    if (audio.paused) audio.play();
-    else audio.pause();
+    audio.paused ? audio.play() : audio.pause();
   };
 
-  const handleSeek = (id, value) => {
-    const audio = audioRefs.current[id];
-    if (audio) audio.currentTime = value;
+  const handleSeek = (id, v) => {
+    const a = audioRefs.current[id];
+    if (a) a.currentTime = v;
   };
 
-  const handleBackForward = (id, offset) => {
-    const audio = audioRefs.current[id];
-    if (audio) audio.currentTime = Math.min(Math.max(audio.currentTime + offset, 0), audio.duration);
+  const handleBackForward = (id, off) => {
+    const a = audioRefs.current[id];
+    if (a) a.currentTime = Math.min(Math.max(a.currentTime + off, 0), a.duration);
   };
 
-  /* ✨ Styles animations */
   const pulseStyle = `
     @keyframes reaction-pop {
       0% { transform: scale(1); opacity: 1; }
@@ -228,134 +223,190 @@ const Landing = () => {
       <style>{pulseStyle}</style>
       <Header />
 
-      {/* Barre de filtrage */}
+      {/* 🧭 Barre de filtrage */}
       <div className="flex gap-2 overflow-x-auto py-2 px-4 fixed top-[65px] left-1/2 transform -translate-x-1/2 max-w-md bg-white z-40 shadow-md rounded-b-lg">
         <button
           onClick={() => setFilter("all")}
-          className={`px-2 py-1 rounded-full border text-xs ${filter === "all" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
+          className={`px-2 py-1 rounded-full border text-xs ${
+            filter === "all"
+              ? "bg-blue-600 text-white border-blue-600"
+              : "bg-white text-gray-700 border-gray-300"
+          }`}
         >
           Tous
         </button>
-        {Object.keys(emotionLabels).map((key) => (
+        {Object.entries(emotionLabels).map(([key, label]) => (
           <button
             key={key}
             onClick={() => setFilter(key)}
-            className={`px-2 py-1 rounded-full border text-xs whitespace-nowrap ${filter === key ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
+            className={`px-2 py-1 rounded-full border text-xs whitespace-nowrap ${
+              filter === key
+                ? "bg-blue-600 text-white border-blue-600"
+                : "bg-white text-gray-700 border-gray-300"
+            }`}
           >
-            {emotionLabels[key]}
+            {label}
           </button>
         ))}
         <button
           onClick={() => setFilter("audio")}
-          className={`px-2 py-1 rounded-full border text-xs ${filter === "audio" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300"}`}
+          className={`px-2 py-1 rounded-full border text-xs ${
+            filter === "audio"
+              ? "bg-blue-600 text-white border-blue-600"
+              : "bg-white text-gray-700 border-gray-300"
+          }`}
         >
           Audio 🔊
         </button>
       </div>
 
-      {/* Liste des shouts */}
+      {/* 🗣 Liste des shouts */}
       <main className="flex-1 px-2 sm:px-4 max-w-md mx-auto h-screen overflow-y-scroll snap-y snap-mandatory pt-[110px] pb-[120px]">
         {loading && <p className="text-center text-gray-400 py-6">Chargement des shouts...</p>}
         {error && <p className="text-center text-red-500 py-6">{error}</p>}
-        {!loading && filteredShouts.length === 0 && !error && <p className="text-center text-gray-400 py-6">Aucun shout pour le moment.</p>}
+        {!loading && !error && filteredShouts.length === 0 && (
+          <p className="text-center text-gray-400 py-6">Aucun shout pour le moment.</p>
+        )}
 
         {filteredShouts.map((shout) => {
-          const isExpanded = expandedShouts[shout._id] || false;
+          const expanded = expandedShouts[shout._id];
           const isDepression = shout.emotion === "depression";
           const currentReaction = userReaction(shout);
 
           return (
             <div
               key={shout._id}
-              className={`relative rounded-2xl shadow-md flex flex-col justify-between p-4 snap-start bg-gradient-to-r ${emotionColors[shout.emotion]?.gradient || "from-white to-gray-200"} ${emotionColors[shout.emotion]?.font || "font-sans"} ${isDepression ? "text-gray-200" : "text-gray-800"}`}
+              className={`relative rounded-2xl shadow-md flex flex-col justify-between p-4 snap-start bg-gradient-to-r ${
+                emotionColors[shout.emotion]?.gradient || "from-white to-gray-200"
+              } ${emotionColors[shout.emotion]?.font || "font-sans"} ${
+                isDepression ? "text-gray-200" : "text-gray-800"
+              }`}
               style={{ minHeight: "100vh" }}
             >
-              {/* Contenu texte + audio */}
-              <div className="flex-1 overflow-y-auto mb-12">
-                <div className="flex items-center gap-3 mb-2">
-                  <div className="w-12 h-12 rounded-full bg-gray-300 overflow-hidden">
-                    <img src={shout.user?.avatar || "/default-avatar.png"} alt={shout.user?.username || "Utilisateur"} className="w-full h-full object-cover"/>
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold">{shout.user?.username || "Anonyme"}</p>
-                    <p className="text-xs">{new Date(shout.createdAt).toLocaleString()}</p>
-                  </div>
+              {/* Profil utilisateur */}
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-12 h-12 rounded-full bg-gray-300 overflow-hidden">
+                  <img
+                    src={shout.user?.avatar || "/default-avatar.png"}
+                    alt={shout.user?.username || "Utilisateur"}
+                    className="w-full h-full object-cover"
+                  />
                 </div>
-
-                <div className="flex flex-col gap-2 overflow-y-auto max-h-[calc(100%-160px)]">
-                  {shout.content && (
-                    <div className={`${isExpanded ? "" : "line-clamp-5"} font-medium text-base sm:text-lg`}>
-                      <div dangerouslySetInnerHTML={{ __html: shout.content }} />
-                      {shout.content.length > 300 && (
-                        <button onClick={() => setExpandedShouts(prev => ({ ...prev, [shout._id]: !isExpanded }))} className="text-blue-600 text-sm mt-1">
-                          {isExpanded ? "Voir moins" : "Voir plus"}
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {shout.audio && (
-                    <div className="mt-2 p-2 border rounded-lg bg-white shadow flex flex-col gap-2 w-full text-gray-800">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs">🎵 Audio</span>
-                      </div>
-                      <audio
-                        ref={(el) => (audioRefs.current[shout._id] = el)}
-                        src={shout.audio}
-                        onTimeUpdate={() =>
-                          setCurrentTime(prev => ({ ...prev, [shout._id]: audioRefs.current[shout._id]?.currentTime || 0 }))
-                        }
-                        onLoadedMetadata={() =>
-                          setDurations(prev => ({ ...prev, [shout._id]: audioRefs.current[shout._id]?.duration || 0 }))
-                        }
-                      />
-                      <div className="flex items-center gap-2">
-                        <button onClick={() => handleBackForward(shout._id, -5)} className="px-2 py-1 bg-gray-200 rounded">⏪ 5s</button>
-                        <button onClick={() => handlePlayPause(shout._id)} className="px-2 py-1 bg-gray-200 rounded">{audioRefs.current[shout._id]?.paused ? "▶️" : "⏸️"}</button>
-                        <button onClick={() => handleBackForward(shout._id, 5)} className="px-2 py-1 bg-gray-200 rounded">5s ⏩</button>
-                        <span className="text-xs">{formatTime(currentTime[shout._id] || 0)} / {formatTime(durations[shout._id] || 0)}</span>
-                      </div>
-                      <input
-                        type="range"
-                        min={0}
-                        max={durations[shout._id] || 0}
-                        value={currentTime[shout._id] || 0}
-                        onChange={(e) => handleSeek(shout._id, Number(e.target.value))}
-                        className="w-full"
-                      />
-                    </div>
-                  )}
+                <div>
+                  <p className="text-sm font-semibold">{shout.user?.username || "Anonyme"}</p>
+                  <p className="text-xs">{new Date(shout.createdAt).toLocaleString()}</p>
                 </div>
               </div>
 
-              {/* Espace droit pour toggle follow / badges */}
+              {/* Texte du shout */}
+              {shout.content && (
+                <div className={`${expanded ? "" : "line-clamp-5"} font-medium text-base sm:text-lg`}>
+                  <div dangerouslySetInnerHTML={{ __html: shout.content }} />
+                  {shout.content.length > 300 && (
+                    <button
+                      onClick={() =>
+                        setExpandedShouts((p) => ({ ...p, [shout._id]: !expanded }))
+                      }
+                      className="text-blue-600 text-sm mt-1"
+                    >
+                      {expanded ? "Voir moins" : "Voir plus"}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Audio */}
+              {shout.audio && (
+                <div className="mt-2 p-2 border rounded-lg bg-white shadow flex flex-col gap-2 text-gray-800">
+                  <span className="text-xs">🎵 Audio</span>
+                  <audio
+                    ref={(el) => (audioRefs.current[shout._id] = el)}
+                    src={shout.audio}
+                    onTimeUpdate={() =>
+                      setCurrentTime((p) => ({
+                        ...p,
+                        [shout._id]: audioRefs.current[shout._id]?.currentTime || 0,
+                      }))
+                    }
+                    onLoadedMetadata={() =>
+                      setDurations((p) => ({
+                        ...p,
+                        [shout._id]: audioRefs.current[shout._id]?.duration || 0,
+                      }))
+                    }
+                  />
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleBackForward(shout._id, -5)}
+                      className="px-2 py-1 bg-gray-200 rounded"
+                    >
+                      ⏪ 5s
+                    </button>
+                    <button
+                      onClick={() => handlePlayPause(shout._id)}
+                      className="px-2 py-1 bg-gray-200 rounded"
+                    >
+                      {audioRefs.current[shout._id]?.paused ? "▶️" : "⏸️"}
+                    </button>
+                    <button
+                      onClick={() => handleBackForward(shout._id, 5)}
+                      className="px-2 py-1 bg-gray-200 rounded"
+                    >
+                      5s ⏩
+                    </button>
+                    <span className="text-xs">
+                      {formatTime(currentTime[shout._id] || 0)} /{" "}
+                      {formatTime(durations[shout._id] || 0)}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={durations[shout._id] || 0}
+                    value={currentTime[shout._id] || 0}
+                    onChange={(e) => handleSeek(shout._id, Number(e.target.value))}
+                    className="w-full"
+                  />
+                </div>
+              )}
+
+              {/* Badge émotion + follow */}
               <div className="absolute top-4 right-4 flex flex-col items-center gap-2">
                 <div className="px-3 py-1 rounded-full text-xs font-semibold text-white bg-black/50">
                   {emotionLabels[shout.emotion] || "Autre ✨"}
                 </div>
                 {shout.user?._id && (
-                  <button onClick={() => toggleFollow(shout.user._id)} className="w-12 h-6 bg-white/70 rounded-full text-[10px] shadow">
+                  <button
+                    onClick={() => toggleFollow(shout.user._id)}
+                    className="w-12 h-6 bg-white/70 rounded-full text-[10px] shadow"
+                  >
                     {followingUsers[shout.user._id] ? "✓ Follow" : "+ Follow"}
                   </button>
                 )}
               </div>
 
-        {/* ✨ Rangée de réactions locale pour ce shout */}
-          <div
-            className="absolute left-2 right-2 flex gap-2 px-2"
-            style={{ bottom: "11rem" }} // ~15 unités personnalisées
-          >
-            {reactionsList.map((reaction) => (
-              <button
-                key={`${shout._id}-${reaction.type}`}
-                onClick={() => handleReaction(shout._id, reaction.type)}
-                className={`flex-1 flex items-center justify-center gap-1 text-[10px] sm:text-[12px] py-2 rounded shadow-md transition-all whitespace-nowrap
-                  ${activePulse[shout._id + "-" + reaction.type] ? "animate-reaction bg-gray-300" : currentReaction === reaction.type ? "bg-gray-300" : "hover:bg-gray-200"}
-                  ${isDepression ? "text-gray-200" : "text-gray-800"}
-                `}
+              {/* Réactions */}
+              <div
+                className="absolute left-2 right-2 flex gap-2 px-2"
+                style={{ bottom: "11rem" }}
               >
-                {reaction.label} {shout.reactions?.[reaction.type]?.length || 0}
-              </button>
+                {reactionsList.map((reaction) => (
+                  <button
+                    key={`${shout._id}-${reaction.type}`}
+                    onClick={() => handleReaction(shout._id, reaction.type)}
+                    className={`flex-1 flex items-center justify-center gap-1 text-[10px] sm:text-[12px] py-2 rounded shadow-md transition-all whitespace-nowrap
+                      ${
+                        activePulse[shout._id + "-" + reaction.type]
+                          ? "animate-reaction bg-gray-300"
+                          : currentReaction === reaction.type
+                          ? "bg-gray-300"
+                          : "hover:bg-gray-200"
+                      }
+                      ${isDepression ? "text-gray-200" : "text-gray-800"}
+                    `}
+                  >
+                    {reaction.label} {shout.reactions?.[reaction.type]?.length || 0}
+                  </button>
                 ))}
               </div>
             </div>
