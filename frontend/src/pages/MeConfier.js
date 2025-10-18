@@ -9,6 +9,7 @@ import { useSocket } from "../context/SocketContext";
 const MeConfier = () => {
   const navigate = useNavigate();
   const { socket, connectUser } = useSocket();
+
   const [emotion, setEmotion] = useState("heureux");
   const emotionRef = useRef(emotion);
   const [preferredGender, setPreferredGender] = useState("any");
@@ -25,92 +26,95 @@ const MeConfier = () => {
     emotionRef.current = emotion;
   }, [emotion]);
 
-  // --- Init Socket.IO et reconnexion automatique ---
- useEffect(() => {
-  if (!userId || !socket) return;
+  // --- Init Socket.IO et listeners ---
+  useEffect(() => {
+    if (!userId || !socket) return;
 
-  console.log("⚡ MeConfier initialisation socket pour", userId);
+    console.log("⚡ MeConfier initialisation socket pour", userId);
 
-  if (!socket.connected) {
-    connectUser({ id: userId, username });
-  }
-const handlePairConfirmed = (payload) => {
-  console.log("✅ Pair confirmé reçu :", payload);
+    // Reconnexion automatique
+    if (!socket.connected) {
+      connectUser({ id: userId, username });
+    }
 
-  if (!payload?.pair) {
-    console.error("❌ Aucun pair dans payload :", payload);
-    setError("Erreur de création du pair. Veuillez réessayer.");
-    setLoading(false);
-    return;
-  }
+    const handlePairConfirmed = (payload) => {
+      console.log("✅ Pair confirmé reçu :", payload);
 
-  // 🧩 Vérif structure complète du pair
-  console.log("🧩 Structure complète du payload.pair :", JSON.stringify(payload.pair, null, 2));
+      if (!payload?.pair) {
+        console.error("❌ Aucun pair dans payload :", payload);
+        setError("Erreur de création du pair. Veuillez réessayer.");
+        setLoading(false);
+        return;
+      }
 
-  const pair = payload.pair;
-  const pairId = pair._id || pair.id || pair.pairId;
+      // 🧩 Structure complète du pair
+      console.log("🧩 Structure complète du payload.pair :", JSON.stringify(payload.pair, null, 2));
 
-  // ✅ Déterminer le receiverId
-  const receiverId =
-    pair.user1Id === userId ? pair.user2Id : pair.user1Id;
+      const pair = payload.pair;
+      const pairId = pair._id || pair.id || pair.pairId;
 
-  if (!pairId || !receiverId) {
-    console.error("❌ Données incomplètes pour ChatConfie :", { pairId, receiverId });
-    setError("Impossible d'initialiser le chat. Données manquantes.");
-    setLoading(false);
-    return;
-  }
+      // Déterminer le receiverId
+      const receiverId = pair.user1Id === userId ? pair.user2Id : pair.user1Id;
 
-  console.log("🚀 Redirection vers ChatConfie avec :", { pairId, receiverId });
+      if (!pairId || !receiverId) {
+        console.error("❌ Données incomplètes pour ChatConfie :", { pairId, receiverId });
+        setError("Impossible d'initialiser le chat. Données manquantes.");
+        setLoading(false);
+        return;
+      }
 
-  navigate("/ChatConfie", {
-    state: {
-      pairId,
-      receiverId,
-      emotion: emotionRef.current,
-    },
-  });
-};
+      console.log("🚀 Redirection vers ChatConfie avec :", { pairId, receiverId });
 
+      navigate("/ChatConfie", {
+        state: {
+          pairId,
+          receiverId,
+          emotion: emotionRef.current,
+        },
+      });
 
-  const handleNewPairRequest = () => setPendingRequestCount((prev) => prev + 1);
+      setLoading(false);
+    };
 
-  socket.off("pairConfirmed");
-  socket.off("newPairRequest");
+    const handleNewPairRequest = () => setPendingRequestCount((prev) => prev + 1);
 
-  socket.on("pairConfirmed", handlePairConfirmed);
-  socket.on("newPairRequest", handleNewPairRequest);
+    // Cleanup listeners existants
+    socket.off("pairConfirmed");
+    socket.off("newPairRequest");
 
-  return () => {
-    socket.off("pairConfirmed", handlePairConfirmed);
-    socket.off("newPairRequest", handleNewPairRequest);
-  };
-}, [userId, username, socket, navigate, connectUser]);
+    socket.on("pairConfirmed", handlePairConfirmed);
+    socket.on("newPairRequest", handleNewPairRequest);
 
-  // --- Handle connect via Socket.IO ---
-    const handleConnect = () => {
+    return () => {
+      socket.off("pairConfirmed", handlePairConfirmed);
+      socket.off("newPairRequest", handleNewPairRequest);
+    };
+  }, [userId, username, socket, navigate, connectUser]);
+
+  // --- Demande de pair ---
+  const handleConnect = () => {
     if (!userId || !socket) {
       setError("Impossible de se connecter : socket non disponible");
       console.log("❌ handleConnect aborted : socket ou userId manquant");
       return;
     }
+
     setLoading(true);
     setError("");
     setStatus("🔎 Recherche d'un pair...");
 
-    // 🔥 Demande de pair immédiate
     socket.emit("requestPair", {
       userId,
       username,
       emotion,
       gender: localStorage.getItem("gender") || "any",
       preferredGender,
-      autoConfirm: true, // nouveau flag backend pour auto redirection
+      autoConfirm: true,
     });
 
-    // ⚡ Feedback immédiat
-    socket.once("pairRequestDelivered", (payload) => {
-      setStatus(`Pair trouvé : redirection imminente...`);
+    // Feedback immédiat
+    socket.once("pairRequestDelivered", () => {
+      setStatus("Pair trouvé : redirection imminente...");
     });
 
     socket.once("waitingForPair", () => {
