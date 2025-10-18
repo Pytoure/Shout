@@ -6,17 +6,10 @@ const Welcome = () => {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-[#A0D8FF] to-[#E3F2FD] px-4">
-      {/* Logo / Titre animé */}
-      <div className="flex flex-col items-center">
-        <img
-          src="/Shout512.png"
-          alt="Logo Shout"
-          className="w-24 md:w-32 mb-4 animate-[pulse_2s_infinite]"
-        />
-        <h1 className="text-6xl md:text-7xl font-extrabold text-[#0D2D6B] mb-4 drop-shadow-lg animate-bounce">
-          Shout
-        </h1>
-      </div>
+      {/* Titre animé */}
+      <h1 className="text-6xl md:text-7xl font-extrabold text-[#0D2D6B] mb-4 drop-shadow-lg animate-bounce">
+        Shout
+      </h1>
 
       {/* Sous-titre */}
       <p className="text-center text-lg md:text-xl text-gray-700 mb-10 max-w-xl animate-fadeIn">
@@ -51,7 +44,8 @@ const Welcome = () => {
 
       {/* Footer minimal */}
       <p className="text-gray-600 text-sm mt-10">
-        &copy; {new Date().getFullYear()} <span className="text-[#0D2D6B] font-semibold">Shout</span>. Tous droits réservés.
+        &copy; {new Date().getFullYear()}{" "}
+        <span className="text-[#0D2D6B] font-semibold">Shout</span>. Tous droits réservés.
       </p>
     </div>
   );
