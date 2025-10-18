@@ -154,15 +154,17 @@ function initializeSocket(server) {
           },
         });
 
-                emitToUser(otherUserId, "pairConfirmed", {
-          pair: {
-            user1Id: myId,
-            user2Id: otherUserId,
-            username: waitingUsers.get(myId).username,
-            avatar: waitingUsers.get(myId).avatar || null,
-            roomId,
-          },
-        });
+            emitToUser(myId, "pairConfirmed", {
+            pair: {
+              user1Id: myId,
+              user2Id: otherUserId,
+              username: matched.username || "Anonyme",
+              avatar: matched.avatar || null,
+              roomId,
+              pairId: roomId  // ✅ ajoute ça
+            },
+          });
+
           console.log(`🔗 [7] Pair formé : ${myId} ↔ ${otherUserId} (room: ${roomId})`);
         } else {
           console.log(`⏳ [8] Aucun pair trouvé pour ${myId}`);
