@@ -145,23 +145,24 @@ function initializeSocket(server) {
 
           // Émet les confirmations
           emitToUser(myId, "pairConfirmed", {
-            pair: {
-              id: otherUserId,
-              username: matched.username || "Anonyme",
-              avatar: matched.avatar || null,
-              roomId,
-            },
-          });
+          pair: {
+            user1Id: myId,
+            user2Id: otherUserId,
+            username: matched.username || "Anonyme",
+            avatar: matched.avatar || null,
+            roomId,
+          },
+        });
 
-          emitToUser(otherUserId, "pairConfirmed", {
-            pair: {
-              id: myId,
-              username: waitingUsers.get(myId).username,
-              avatar: waitingUsers.get(myId).avatar || null,
-              roomId,
-            },
-          });
-
+                emitToUser(otherUserId, "pairConfirmed", {
+          pair: {
+            user1Id: myId,
+            user2Id: otherUserId,
+            username: waitingUsers.get(myId).username,
+            avatar: waitingUsers.get(myId).avatar || null,
+            roomId,
+          },
+        });
           console.log(`🔗 [7] Pair formé : ${myId} ↔ ${otherUserId} (room: ${roomId})`);
         } else {
           console.log(`⏳ [8] Aucun pair trouvé pour ${myId}`);

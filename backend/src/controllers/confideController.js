@@ -28,28 +28,18 @@ exports.connectToPair = async (req, res) => {
     console.log("🧠 emotion:", emotion, "preferredGender:", preferredGender);
 
     if (!emotion || !preferredGender) {
-      console.log("❌ Champ manquant: emotion ou preferredGender");
       return res.status(400).json({ success: false, message: "Émotion ou genre manquant." });
     }
 
     const user = await User.findById(userId);
-    if (!user) {
-      console.log("❌ Utilisateur introuvable:", userId);
-      return res.status(404).json({ success: false, message: "Utilisateur introuvable." });
-    }
-
-    console.log("✅ Utilisateur trouvé:", user.username);
-    console.log("🟢 user.pendingRequest:", user.pendingRequest);
+    if (!user) return res.status(404).json({ success: false, message: "Utilisateur introuvable." });
 
     if (user.pendingRequest) {
-      console.log("⚠️ Utilisateur a déjà une demande en attente:", user.pendingRequest);
       return res.status(400).json({ success: false, message: "Demande déjà en attente." });
     }
 
     const genderFilter = preferredGender !== "any" ? { gender: preferredGender } : {};
-    console.log("📋 Filtre appliqué:", genderFilter);
 
-    console.log("📡 Recherche d’un pair disponible...");
     const pair = await User.findOne({
       _id: { $ne: userId },
       pendingRequest: null,
@@ -57,29 +47,18 @@ exports.connectToPair = async (req, res) => {
       ...genderFilter,
     });
 
-    if (!pair) {
-      console.log("🚫 Aucun pair trouvé.");
-      console.log("🧾 Vérification de l’état global des utilisateurs en ligne...");
-      const online = await User.find({ isOnline: true }, "username gender pendingRequest");
-      console.log("🧍‍♂️ Utilisateurs en ligne:", online.length);
-      online.forEach(u => {
-        console.log(`- ${u.username} (${u.gender}) pendingRequest:`, u.pendingRequest);
-      });
-
-      return res.status(200).json({ success: false, message: "Aucun pair disponible." });
-    }
+    if (!pair) return res.status(200).json({ success: false, message: "Aucun pair disponible." });
 
     console.log("✅ Pair trouvé:", pair.username, pair._id);
 
+    // Mettre à jour pendingRequest
     pair.pendingRequest = userId;
     pair.pendingRequestAccepted = false;
     pair.pendingRequestRefused = false;
     await pair.save();
-    console.log("💾 Pair mis à jour avec pendingRequest:", userId);
 
+    // Notifier le pair via socket
     const pairSockets = onlineUsers.get(pair._id.toString());
-    console.log("🧩 pairSockets:", pairSockets);
-
     if (pairSockets) {
       for (const sid of pairSockets) {
         io.to(sid).emit("newPairRequest", {
@@ -89,15 +68,18 @@ exports.connectToPair = async (req, res) => {
           emotion,
         });
       }
-      console.log("📨 newPairRequest envoyé via Socket.io");
-    } else {
-      console.log("⚠️ Aucun socket actif pour le pair trouvé.");
     }
 
     return res.status(200).json({
       success: true,
       message: "Demande envoyée.",
-      pair: { id: pair._id, username: pair.username, avatar: pair.avatar },
+      pair: {
+        user1Id: userId,
+        user2Id: pair._id,
+        username: pair.username,
+        avatar: pair.avatar,
+        roomId: null,
+      },
     });
   } catch (error) {
     console.error("🔥 connectToPair error:", error);
@@ -136,31 +118,50 @@ exports.respondToRequest = async (req, res) => {
 
     if (!accept) return res.json({ success: true, message: "Demande refusée." });
 
-    // Création du roomId pour la conversation
+    // Création du roomId
     const roomId = `${senderId}_${currentUser._id}_${Date.now()}`;
 
-    // Notifier le pair et le user
+    // Notifier le pair et le user avec un objet pair complet
     const currentSockets = onlineUsers.get(currentUser._id.toString());
+
     if (senderSockets) {
-      for (const sid of senderSockets)
+      for (const sid of senderSockets) {
         io.to(sid).emit("pairConfirmed", {
-          pair: { id: currentUser._id, username: currentUser.username, avatar: currentUser.avatar },
-          roomId,
+          pair: {
+            user1Id: sender._id,
+            user2Id: currentUser._id,
+            username: sender.username,
+            avatar: sender.avatar,
+            roomId,
+          },
         });
+      }
     }
+
     if (currentSockets) {
-      for (const sid of currentSockets)
+      for (const sid of currentSockets) {
         io.to(sid).emit("pairConfirmed", {
-          pair: { id: sender._id, username: sender.username, avatar: sender.avatar },
-          roomId,
+          pair: {
+            user1Id: currentUser._id,
+            user2Id: sender._id,
+            username: currentUser.username,
+            avatar: currentUser.avatar,
+            roomId,
+          },
         });
+      }
     }
 
     return res.json({
       success: true,
       message: "Demande acceptée.",
-      pair: { id: sender._id, username: sender.username, avatar: sender.avatar },
-      roomId,
+      pair: {
+        user1Id: sender._id,
+        user2Id: currentUser._id,
+        username: sender.username,
+        avatar: sender.avatar,
+        roomId,
+      },
     });
   } catch (error) {
     console.error("respondToRequest:", error);
@@ -209,7 +210,6 @@ exports.sendMessage = async (req, res) => {
       return res.status(400).json({ success: false, message: "Texte ou destinataire manquant." });
     }
 
-    // Crée le message
     const message = new ConfideMessage({
       senderId,
       receiverId,
@@ -218,33 +218,28 @@ exports.sendMessage = async (req, res) => {
       roomId: roomId || null,
     });
 
-    await message.save();
+    try {
+      await message.save(); // catch spécifique pour erreurs Mongoose
+    } catch (saveErr) {
+      console.error("Erreur lors de l'enregistrement du message:", saveErr);
+      return res.status(500).json({ success: false, message: "Impossible d'enregistrer le message." });
+    }
 
-    // Normalise pour envoyer via socket
-    const normalizedMsg = {
-      _id: message._id.toString(),
-      text: message.text,
-      senderId: message.senderId._id.toString(),
-      receiverId: message.receiverId._id.toString(),
-      createdAt: message.createdAt,
-      roomId: message.roomId,
-      anonymityRequested: message.anonymityRequested,
-      anonymityRevealed: message.anonymityRevealed,
-    };
-
-    // Émission via Socket.io
+    const normalizedMsg = normalizeMessage(message, senderId);
     const io = getIo();
     const onlineUsers = getOnlineUsers();
-    const senderSockets = onlineUsers.get(senderId.toString());
-    const receiverSockets = onlineUsers.get(receiverId.toString());
 
-    [senderSockets, receiverSockets].forEach((sockets) => {
-      if (sockets) sockets.forEach((sid) => io.to(sid).emit("newMessage", normalizedMsg));
+    // Émission sur les sockets si elles existent
+    const senderSockets = onlineUsers.get(senderId.toString()) || [];
+    const receiverSockets = onlineUsers.get(receiverId.toString()) || [];
+
+    [...senderSockets, ...receiverSockets].forEach((sid) => {
+      io.to(sid).emit("newMessage", normalizedMsg);
     });
 
-    return res.status(201).json(normalizedMsg);
+    return res.status(201).json({ success: true, message: normalizedMsg });
   } catch (error) {
-    console.error("sendMessage error:", error);
+    console.error("🔥 sendMessage error:", error);
     return res.status(500).json({ success: false, message: "Erreur lors de l'envoi du message." });
   }
 };
