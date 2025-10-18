@@ -4,12 +4,8 @@ const multer = require("multer");
 const streamifier = require("streamifier");
 const cloudinary = require("../config/cloudinary");
 const { protect } = require("../middleware/authMiddleware");
-const {
-  createShout,
-  getShouts,
-  getUserShouts,
-  reactToShout,
-} = require("../controllers/shoutController");
+const { createShout, getShouts, getUserShouts, reactToShout } = require("../controllers/shoutController");
+const { getIo } = require("../socket"); // 🔹 Pour Socket.IO
 
 // -------------------- MULTER --------------------
 const storage = multer.memoryStorage();
@@ -45,13 +41,12 @@ const upload = multer({
 router.post("/", protect, upload.single("audio"), async (req, res) => {
   try {
     console.log("✅ req.body:", req.body);
-    console.log("✅ req.file:", req.file); // 🔹 Pour debug
+    console.log("✅ req.file:", req.file);
 
     const { content, emotion, category } = req.body;
     const userId = req.user.id;
     let audioUrl = null;
 
-    // Si audio uploadé, envoie vers Cloudinary
     if (req.file) {
       audioUrl = await new Promise((resolve, reject) => {
         const uploadStream = cloudinary.uploader.upload_stream(
@@ -69,7 +64,6 @@ router.post("/", protect, upload.single("audio"), async (req, res) => {
       });
     }
 
-    // Création du shout
     const newShout = await createShout({
       content: content || "",
       emotion: emotion || "autre",
@@ -77,6 +71,22 @@ router.post("/", protect, upload.single("audio"), async (req, res) => {
       audio: audioUrl,
       user: userId,
     });
+
+    // 🔹 Émission du shout à tous les utilisateurs connectés
+    try {
+      const io = getIo();
+      io.emit("newShout", {
+        ...newShout.toObject(),
+        user: {
+          id: req.user.id,
+          username: req.user.username,
+          avatar: req.user.avatar || null,
+        },
+      });
+      console.log("📡 Nouveau shout émis via Socket.IO");
+    } catch (err) {
+      console.error("❌ Erreur Socket.IO:", err);
+    }
 
     res.status(201).json(newShout);
   } catch (error) {
