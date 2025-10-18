@@ -205,38 +205,50 @@ exports.sendMessage = async (req, res) => {
     const { receiverId, text, anonymityRequested, roomId } = req.body;
     const senderId = req.user.id;
 
-    console.log("📩 sendMessage called");
-    console.log("senderId:", senderId, "receiverId:", receiverId, "text:", text, "anonymityRequested:", anonymityRequested, "roomId:", roomId);
-
     if (!receiverId || !text?.trim()) {
-      console.log("❌ sendMessage aborted: missing receiverId or text");
       return res.status(400).json({ success: false, message: "Texte ou destinataire manquant." });
     }
 
-    const message = new ConfideMessage({ senderId, receiverId, text, anonymityRequested: !!anonymityRequested, roomId: roomId || null });
+    // Crée le message
+    const message = new ConfideMessage({
+      senderId,
+      receiverId,
+      text,
+      anonymityRequested: !!anonymityRequested,
+      roomId: roomId || null,
+    });
+
     await message.save();
-    console.log("✅ message saved:", message);
 
-    const normalizedMsg = normalizeMessage(message, senderId);
-    console.log("normalizedMsg:", normalizedMsg);
+    // Normalise pour envoyer via socket
+    const normalizedMsg = {
+      _id: message._id.toString(),
+      text: message.text,
+      senderId: message.senderId._id.toString(),
+      receiverId: message.receiverId._id.toString(),
+      createdAt: message.createdAt,
+      roomId: message.roomId,
+      anonymityRequested: message.anonymityRequested,
+      anonymityRevealed: message.anonymityRevealed,
+    };
 
+    // Émission via Socket.io
     const io = getIo();
     const onlineUsers = getOnlineUsers();
     const senderSockets = onlineUsers.get(senderId.toString());
     const receiverSockets = onlineUsers.get(receiverId.toString());
 
-    console.log("senderSockets:", senderSockets, "receiverSockets:", receiverSockets);
-
     [senderSockets, receiverSockets].forEach((sockets) => {
       if (sockets) sockets.forEach((sid) => io.to(sid).emit("newMessage", normalizedMsg));
     });
 
-    return res.status(201).json({ success: true, message: normalizedMsg });
+    return res.status(201).json(normalizedMsg);
   } catch (error) {
-    console.error("🔥 sendMessage error:", error);
+    console.error("sendMessage error:", error);
     return res.status(500).json({ success: false, message: "Erreur lors de l'envoi du message." });
   }
 };
+
 
 // -------------------- ANONYMITY REQUEST --------------------
 exports.requestAnonymity = async (req, res) => {

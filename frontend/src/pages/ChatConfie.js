@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { AiOutlineArrowLeft, AiOutlineSend } from "react-icons/ai";
 import { FaUserSecret, FaUserCheck } from "react-icons/fa";
@@ -32,6 +32,13 @@ const ChatConfie = () => {
 
   const messagesEndRef = useRef(null);
 
+  // --- Scroll automatique ---
+  const scrollToBottom = useCallback(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, []);
+
+  useEffect(() => scrollToBottom(), [messages, scrollToBottom]);
+
   // --- Connexion socket ---
   useEffect(() => {
     if (!user?.id || !socket) return;
@@ -51,11 +58,9 @@ const ChatConfie = () => {
     };
   }, [user, connectUser, disconnectUser, socket, roomId]);
 
-  // --- Écoute des événements socket ---
-  useEffect(() => {
-    if (!socket) return;
-
-    const handleNewMessage = (msg) => {
+  // --- Gestion des événements socket ---
+  const handleNewMessage = useCallback(
+    (msg) => {
       if (!msg || msg.roomId !== roomId) return;
       const normalized = {
         _id: msg._id || msg.id || Date.now(),
@@ -64,21 +69,30 @@ const ChatConfie = () => {
         createdAt: msg.createdAt || new Date().toISOString(),
       };
       setMessages((prev) => [...prev, normalized]);
-    };
+    },
+    [roomId, user.id]
+  );
 
-    const handlePairConfirmed = ({ pair: peerUser, roomId: newRoomId }) => {
+  const handlePairConfirmed = useCallback(
+    ({ pair: peerUser, roomId: newRoomId }) => {
       setPair({ ...peerUser, roomId: newRoomId });
       setRoomId(newRoomId);
       socket.emit("joinRoom", newRoomId);
-    };
+    },
+    [socket]
+  );
 
-    const handleAnonymityRequest = ({ senderId, senderName, receiverId }) => {
+  const handleAnonymityRequest = useCallback(
+    ({ senderId, senderName, receiverId }) => {
       if (receiverId === user.id) {
         toast.info(`${senderName} a demandé à rester anonyme.`);
       }
-    };
+    },
+    [user.id]
+  );
 
-    const handleAnonymityRevealed = ({ senderId, senderName, senderAvatar, receiverId }) => {
+  const handleAnonymityRevealed = useCallback(
+    ({ senderId, senderName, senderAvatar, receiverId }) => {
       if (receiverId === user.id && pair?.id === senderId) {
         setAnonymityRevealed(true);
         setPair((prev) => ({
@@ -88,7 +102,12 @@ const ChatConfie = () => {
         }));
         toast.success(`${senderName} a levé l'anonymat !`);
       }
-    };
+    },
+    [user.id, pair?.id]
+  );
+
+  useEffect(() => {
+    if (!socket) return;
 
     socket.on("newMessage", handleNewMessage);
     socket.on("pairConfirmed", handlePairConfirmed);
@@ -101,7 +120,13 @@ const ChatConfie = () => {
       socket.off("anonymityRequested", handleAnonymityRequest);
       socket.off("anonymityRevealed", handleAnonymityRevealed);
     };
-  }, [socket, roomId, pair?.id, user.id]);
+  }, [
+    socket,
+    handleNewMessage,
+    handlePairConfirmed,
+    handleAnonymityRequest,
+    handleAnonymityRevealed,
+  ]);
 
   // --- Chargement initial des messages ---
   useEffect(() => {
@@ -123,20 +148,11 @@ const ChatConfie = () => {
       }
     };
     loadMessages();
-  }, [pair, user.token, user.id]);
-
-  // --- Scroll automatique ---
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [pair?.id, user.token, user.id]);
 
   // --- Envoi de message ---
   const handleSend = async () => {
-    if (!input.trim()) return;
-    if (!pair?.id || !roomId) {
-      toast.error("Impossible d’envoyer le message : pair ou room manquant");
-      return;
-    }
+    if (!input.trim() || !pair?.id || !roomId) return;
 
     const textToSend = input.trim();
     const tempId = `tmp-${Date.now()}`;
@@ -147,7 +163,12 @@ const ChatConfie = () => {
     setInput("");
 
     try {
-      const saved = await sendMessageToPeer(user.token, { receiverId: pair.id, text: textToSend });
+      const saved = await sendMessageToPeer(user.token, {
+        receiverId: pair.id,
+        text: textToSend,
+        roomId,
+      });
+
       setMessages((prev) =>
         prev.map((m) => (m._id === tempId ? { ...m, _id: saved._id || saved.id } : m))
       );
@@ -168,10 +189,7 @@ const ChatConfie = () => {
 
   // --- Demande anonymat ---
   const requestAnonymity = async () => {
-    if (!pair?.id) {
-      toast.error("Impossible de demander anonymat : pair manquant");
-      return;
-    }
+    if (!pair?.id) return toast.error("Impossible de demander anonymat : pair manquant");
     try {
       await requestAnonymityAPI(user.token, pair.id);
       setAnonymityRequestSent(true);
@@ -189,10 +207,7 @@ const ChatConfie = () => {
 
   // --- Levée anonymat ---
   const revealAnonymity = async () => {
-    if (!pair?.id) {
-      toast.error("Impossible de lever anonymat : pair manquant");
-      return;
-    }
+    if (!pair?.id) return toast.error("Impossible de lever anonymat : pair manquant");
     try {
       const data = await revealAnonymityAPI(user.token, pair.id);
       setAnonymityRevealed(true);
@@ -254,10 +269,7 @@ const ChatConfie = () => {
               >
                 <FaUserSecret />
               </button>
-              <button
-                onClick={revealAnonymity}
-                className="p-2 rounded-full bg-green-600 text-white"
-              >
+              <button onClick={revealAnonymity} className="p-2 rounded-full bg-green-600 text-white">
                 <FaUserCheck />
               </button>
             </>
