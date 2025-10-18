@@ -129,26 +129,30 @@ const ChatConfie = () => {
   ]);
 
   // --- Chargement initial des messages ---
-  useEffect(() => {
-    const loadMessages = async () => {
-      if (!pair?.id) return;
-      try {
-        const data = await fetchMessages(user.token, pair.id);
-        const list = Array.isArray(data) ? data : data.messages || [];
-        const normalized = list.map((m) => ({
-          _id: m._id || m.id,
-          text: m.text,
-          sender: m.senderId === user.id ? "me" : "peer",
-          createdAt: m.createdAt,
-        }));
-        setMessages(normalized);
-      } catch (err) {
-        console.error("fetchMessages error:", err);
-        toast.error("Erreur lors du chargement des messages.");
-      }
-    };
-    loadMessages();
-  }, [pair?.id, user.token, user.id]);
+ // --- Chargement initial des messages après confirmation du pair ---
+useEffect(() => {
+  const loadMessages = async () => {
+    if (!pair?.id || !roomId) return; // on attend que le pair soit confirmé
+
+    try {
+      const data = await fetchMessages(user.token, pair.id);
+      const list = Array.isArray(data) ? data : data.messages || [];
+      const normalized = list.map((m) => ({
+        _id: m._id || m.id,
+        text: m.text,
+        sender: m.senderId === user.id ? "me" : "peer",
+        createdAt: m.createdAt,
+      }));
+      setMessages(normalized);
+    } catch (err) {
+      console.error("fetchMessages error:", err);
+      toast.error("Erreur lors du chargement des messages.");
+    }
+  };
+
+  loadMessages();
+}, [pair?.id, roomId, user.token, user.id]);
+
 
   // --- Envoi de message ---
   const handleSend = async () => {
@@ -304,21 +308,22 @@ const ChatConfie = () => {
       </div>
 
       {/* Input */}
-      <div className="flex items-center p-3 border-t border-gray-300 bg-white">
-        <input
-          type="text"
-          placeholder={`Exprime-toi (${emotion || "tes émotions"})...`}
-          className="flex-1 p-2 border rounded-xl focus:ring-2 focus:ring-blue-400 mr-2"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && handleSend()}
-        />
-        <button
-          onClick={handleSend}
-          className="bg-blue-600 text-white p-3 rounded-xl hover:bg-blue-700 transition"
-        >
-          <AiOutlineSend className="text-xl" />
-        </button>
+        <div className="flex items-center p-3 border-t border-gray-300 bg-white">
+              <input
+            type="text"
+            placeholder={`Exprime-toi (${emotion || "tes émotions"})...`}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && handleSend()}
+            disabled={!pair?.id || !roomId} // désactive tant que pair non confirmé
+          />
+          <button
+            onClick={handleSend}
+            disabled={!pair?.id || !roomId} // idem
+          >
+            <AiOutlineSend />
+          </button>
+
       </div>
     </div>
   );
