@@ -1,21 +1,21 @@
 /* eslint-disable no-restricted-globals */
-// Service Worker minimal pour PWA
+// Service Worker pour Shout PWA
 
-const CACHE_NAME = "shout-pwa-cache-v2"; // Nouvelle version pour forcer le refresh
+const CACHE_NAME = "shout-pwa-cache-v3"; // Incrémentez à chaque update
 const ASSETS_TO_CACHE = [
   "/",
   "/index.html",
   "/favicon.ico",
   "/manifest.json",
-  "/static/js/bundle.js",
-  "/static/js/main.chunk.js",
-  "/static/js/0.chunk.js",
-  "/static/css/main.chunk.css",
   "/Shout.ico",
   "/Shout192.png",
+  "/static/js/main.chunk.js",
+  "/static/js/bundle.js",
+  "/static/js/0.chunk.js",
+  "/static/css/main.chunk.css",
 ];
 
-// Installation du SW et mise en cache
+// --- Installation et mise en cache initiale ---
 self.addEventListener("install", (event) => {
   console.log("[SW] Installation...");
   event.waitUntil(
@@ -27,7 +27,7 @@ self.addEventListener("install", (event) => {
   self.skipWaiting();
 });
 
-// Activation du SW et nettoyage des anciens caches
+// --- Activation et nettoyage des anciens caches ---
 self.addEventListener("activate", (event) => {
   console.log("[SW] Activation...");
   event.waitUntil(
@@ -45,25 +45,34 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
-// Interception des requêtes GET pour les fichiers statiques uniquement
+// --- Interception des requêtes GET ---
 self.addEventListener("fetch", (event) => {
-  // Ignore toutes les requêtes vers API ou websocket
-  if (event.request.url.includes("/api") || event.request.url.includes("socket.io")) {
-    return;
-  }
+  if (event.request.method !== "GET") return;
 
-  // Seules les requêtes GET pour les fichiers statiques passent
-  if (event.request.method === "GET") {
-    event.respondWith(
-      caches.match(event.request).then((cachedResponse) => {
-        if (cachedResponse) {
-          console.log(`[SW] ⚡ Réponse depuis le cache : ${event.request.url}`);
-          return cachedResponse;
-        }
-        return fetch(event.request)
-          .then((networkResponse) => networkResponse)
-          .catch(() => caches.match("/")); // fallback vers index.html
-      })
-    );
-  }
+  // Ignorer les requêtes API et websocket
+  if (event.request.url.includes("/api") || event.request.url.includes("socket.io")) return;
+
+  const isHtmlRequest = event.request.headers.get("accept")?.includes("text/html");
+
+  event.respondWith(
+    caches.match(event.request).then((cachedResponse) => {
+      if (cachedResponse) {
+        console.log(`[SW] ⚡ Cache hit: ${event.request.url}`);
+        return cachedResponse;
+      }
+
+      return fetch(event.request)
+        .then((networkResponse) => {
+          // Optionnel: on peut ajouter les nouveaux assets au cache
+          return networkResponse;
+        })
+        .catch(() => {
+          if (isHtmlRequest) {
+            // fallback uniquement pour les routes React
+            return caches.match("/index.html");
+          }
+          // Sinon, ne rien retourner pour JS/CSS non trouvés
+        });
+    })
+  );
 });
