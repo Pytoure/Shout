@@ -26,40 +26,63 @@ const MeConfier = () => {
   }, [emotion]);
 
   // --- Init Socket.IO et reconnexion automatique ---
-  useEffect(() => {
+ useEffect(() => {
   if (!userId || !socket) return;
 
-  console.log("⚡ useEffect MeConfier: socket init, userId =", userId);
-  
+  console.log("⚡ MeConfier initialisation socket pour", userId);
 
-    // ⚡ Se reconnecter si nécessaire
-    if (!socket.connected) {
-      connectUser({ id: userId, username });
+  if (!socket.connected) {
+    connectUser({ id: userId, username });
+  }
+
+  const handlePairConfirmed = (payload) => {
+    console.log("✅ Pair confirmé reçu :", payload);
+
+    if (!payload?.pair) {
+      console.error("❌ Aucun pair dans payload :", payload);
+      setError("Erreur de création du pair. Veuillez réessayer.");
+      setLoading(false);
+      return;
     }
 
-    // --- Listener unique pour la paire ---
-    const handlePairConfirmed = (payload) => {
-      if (payload?.pair) {
-        setLoading(false);
-        navigate("/ChatConfie", { state: { pair: payload.pair, emotion: emotionRef.current } });
-      }
-    };
+    const pair = payload.pair;
+    const pairId = pair._id || pair.id || pair.pairId;
 
-    const handleNewPairRequest = () => {
-      setPendingRequestCount((prev) => prev + 1);
-    };
+    // ✅ Déterminer le receiverId
+    const receiverId =
+      pair.user1Id === userId ? pair.user2Id : pair.user1Id;
 
-    socket.off("pairConfirmed"); // évite les doublons
-    socket.off("newPairRequest");
+    if (!pairId || !receiverId) {
+      console.error("❌ Données incomplètes pour ChatConfie :", { pairId, receiverId });
+      setError("Impossible d'initialiser le chat. Données manquantes.");
+      setLoading(false);
+      return;
+    }
 
-    socket.on("pairConfirmed", handlePairConfirmed);
-    socket.on("newPairRequest", handleNewPairRequest);
+    console.log("🚀 Redirection vers ChatConfie avec :", { pairId, receiverId });
 
-    return () => {
-      socket.off("pairConfirmed", handlePairConfirmed);
-      socket.off("newPairRequest", handleNewPairRequest);
-    };
-  }, [userId, username, socket, navigate, connectUser]);
+    navigate("/ChatConfie", {
+      state: {
+        pairId,
+        receiverId,
+        emotion: emotionRef.current,
+      },
+    });
+  };
+
+  const handleNewPairRequest = () => setPendingRequestCount((prev) => prev + 1);
+
+  socket.off("pairConfirmed");
+  socket.off("newPairRequest");
+
+  socket.on("pairConfirmed", handlePairConfirmed);
+  socket.on("newPairRequest", handleNewPairRequest);
+
+  return () => {
+    socket.off("pairConfirmed", handlePairConfirmed);
+    socket.off("newPairRequest", handleNewPairRequest);
+  };
+}, [userId, username, socket, navigate, connectUser]);
 
   // --- Handle connect via Socket.IO ---
     const handleConnect = () => {
