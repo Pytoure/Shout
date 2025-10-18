@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { AiOutlineArrowLeft, AiOutlineSend } from "react-icons/ai";
 import { FaUserSecret, FaUserCheck } from "react-icons/fa";
@@ -32,18 +32,11 @@ const ChatConfie = () => {
 
   const messagesEndRef = useRef(null);
 
-  // --- Scroll automatique ---
-  const scrollToBottom = useCallback(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, []);
-
-  useEffect(() => scrollToBottom(), [messages, scrollToBottom]);
-
   // --- Connexion socket ---
   useEffect(() => {
     if (!user?.id || !socket) return;
 
-    connectUser(user);
+    connectUser({ id: user.id, username: user.username });
     console.log("💡 ChatConfie: utilisateur connecté via socket", user.id);
 
     if (roomId) {
@@ -58,9 +51,11 @@ const ChatConfie = () => {
     };
   }, [user, connectUser, disconnectUser, socket, roomId]);
 
-  // --- Gestion des événements socket ---
-  const handleNewMessage = useCallback(
-    (msg) => {
+  // --- Écoute des événements socket ---
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleNewMessage = (msg) => {
       if (!msg || msg.roomId !== roomId) return;
       const normalized = {
         _id: msg._id || msg.id || Date.now(),
@@ -69,30 +64,21 @@ const ChatConfie = () => {
         createdAt: msg.createdAt || new Date().toISOString(),
       };
       setMessages((prev) => [...prev, normalized]);
-    },
-    [roomId, user.id]
-  );
+    };
 
-  const handlePairConfirmed = useCallback(
-    ({ pair: peerUser, roomId: newRoomId }) => {
+    const handlePairConfirmed = ({ pair: peerUser, roomId: newRoomId }) => {
       setPair({ ...peerUser, roomId: newRoomId });
       setRoomId(newRoomId);
       socket.emit("joinRoom", newRoomId);
-    },
-    [socket]
-  );
+    };
 
-  const handleAnonymityRequest = useCallback(
-    ({ senderId, senderName, receiverId }) => {
+    const handleAnonymityRequest = ({ senderId, senderName, receiverId }) => {
       if (receiverId === user.id) {
         toast.info(`${senderName} a demandé à rester anonyme.`);
       }
-    },
-    [user.id]
-  );
+    };
 
-  const handleAnonymityRevealed = useCallback(
-    ({ senderId, senderName, senderAvatar, receiverId }) => {
+    const handleAnonymityRevealed = ({ senderId, senderName, senderAvatar, receiverId }) => {
       if (receiverId === user.id && pair?.id === senderId) {
         setAnonymityRevealed(true);
         setPair((prev) => ({
@@ -102,12 +88,7 @@ const ChatConfie = () => {
         }));
         toast.success(`${senderName} a levé l'anonymat !`);
       }
-    },
-    [user.id, pair?.id]
-  );
-
-  useEffect(() => {
-    if (!socket) return;
+    };
 
     socket.on("newMessage", handleNewMessage);
     socket.on("pairConfirmed", handlePairConfirmed);
@@ -120,43 +101,40 @@ const ChatConfie = () => {
       socket.off("anonymityRequested", handleAnonymityRequest);
       socket.off("anonymityRevealed", handleAnonymityRevealed);
     };
-  }, [
-    socket,
-    handleNewMessage,
-    handlePairConfirmed,
-    handleAnonymityRequest,
-    handleAnonymityRevealed,
-  ]);
+  }, [socket, roomId, pair?.id, user.id]);
 
   // --- Chargement initial des messages ---
- // --- Chargement initial des messages après confirmation du pair ---
-useEffect(() => {
-  const loadMessages = async () => {
-    if (!pair?.id || !roomId) return; // on attend que le pair soit confirmé
+  useEffect(() => {
+    const loadMessages = async () => {
+      if (!pair?.id || !user?.token) return;
 
-    try {
-      const data = await fetchMessages(user.token, pair.id);
-      const list = Array.isArray(data) ? data : data.messages || [];
-      const normalized = list.map((m) => ({
-        _id: m._id || m.id,
-        text: m.text,
-        sender: m.senderId === user.id ? "me" : "peer",
-        createdAt: m.createdAt,
-      }));
-      setMessages(normalized);
-    } catch (err) {
-      console.error("fetchMessages error:", err);
-      toast.error("Erreur lors du chargement des messages.");
-    }
-  };
+      try {
+        const data = await fetchMessages(user.token, pair.id);
+        console.log("💬 Messages chargés:", data);
+        const normalized = (data || []).map((m) => ({
+          _id: m._id || m.id,
+          text: m.text,
+          sender: m.senderId === user.id ? "me" : "peer",
+          createdAt: m.createdAt,
+        }));
+        setMessages(normalized);
+      } catch (err) {
+        console.error("fetchMessages error:", err);
+        toast.error("Erreur lors du chargement des messages.");
+      }
+    };
 
-  loadMessages();
-}, [pair?.id, roomId, user.token, user.id]);
+    loadMessages();
+  }, [pair, user.token, user.id]);
 
+  // --- Scroll automatique ---
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
 
   // --- Envoi de message ---
   const handleSend = async () => {
-    if (!input.trim() || !pair?.id || !roomId) return;
+    if (!input.trim() || !pair?.id || !user?.token) return;
 
     const textToSend = input.trim();
     const tempId = `tmp-${Date.now()}`;
@@ -170,21 +148,11 @@ useEffect(() => {
       const saved = await sendMessageToPeer(user.token, {
         receiverId: pair.id,
         text: textToSend,
-        roomId,
       });
 
       setMessages((prev) =>
-        prev.map((m) => (m._id === tempId ? { ...m, _id: saved._id || saved.id } : m))
+        prev.map((m) => (m._id === tempId ? { ...m, _id: saved._id } : m))
       );
-
-      socket.emit("sendMessage", {
-        senderId: user.id,
-        receiverId: pair.id,
-        text: textToSend,
-        createdAt: saved.createdAt || new Date().toISOString(),
-        _id: saved._id || saved.id,
-        roomId,
-      });
     } catch (err) {
       console.error("sendMessageToPeer error:", err);
       toast.error("Erreur lors de l'envoi du message.");
@@ -193,9 +161,12 @@ useEffect(() => {
 
   // --- Demande anonymat ---
   const requestAnonymity = async () => {
-    if (!pair?.id) return toast.error("Impossible de demander anonymat : pair manquant");
+    if (!pair?.roomId || !user?.token) {
+      toast.error("Impossible de demander anonymat : données manquantes");
+      return;
+    }
     try {
-      await requestAnonymityAPI(user.token, pair.id);
+      await requestAnonymityAPI(user.token, pair.roomId);
       setAnonymityRequestSent(true);
       socket.emit("anonymityRequested", {
         senderId: user.id,
@@ -211,9 +182,12 @@ useEffect(() => {
 
   // --- Levée anonymat ---
   const revealAnonymity = async () => {
-    if (!pair?.id) return toast.error("Impossible de lever anonymat : pair manquant");
+    if (!pair?.roomId || !user?.token) {
+      toast.error("Impossible de lever anonymat : données manquantes");
+      return;
+    }
     try {
-      const data = await revealAnonymityAPI(user.token, pair.id);
+      const data = await revealAnonymityAPI(user.token, pair.roomId);
       setAnonymityRevealed(true);
       setPair((prev) => ({
         ...prev,
@@ -273,7 +247,10 @@ useEffect(() => {
               >
                 <FaUserSecret />
               </button>
-              <button onClick={revealAnonymity} className="p-2 rounded-full bg-green-600 text-white">
+              <button
+                onClick={revealAnonymity}
+                className="p-2 rounded-full bg-green-600 text-white"
+              >
                 <FaUserCheck />
               </button>
             </>
@@ -308,22 +285,21 @@ useEffect(() => {
       </div>
 
       {/* Input */}
-        <div className="flex items-center p-3 border-t border-gray-300 bg-white">
-              <input
-            type="text"
-            placeholder={`Exprime-toi (${emotion || "tes émotions"})...`}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleSend()}
-            disabled={!pair?.id || !roomId} // désactive tant que pair non confirmé
-          />
-          <button
-            onClick={handleSend}
-            disabled={!pair?.id || !roomId} // idem
-          >
-            <AiOutlineSend />
-          </button>
-
+      <div className="flex items-center p-3 border-t border-gray-300 bg-white">
+        <input
+          type="text"
+          placeholder={`Exprime-toi (${emotion || "tes émotions"})...`}
+          className="flex-1 p-2 border rounded-xl focus:ring-2 focus:ring-blue-400 mr-2"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && handleSend()}
+        />
+        <button
+          onClick={handleSend}
+          className="bg-blue-600 text-white p-3 rounded-xl hover:bg-blue-700 transition"
+        >
+          <AiOutlineSend className="text-xl" />
+        </button>
       </div>
     </div>
   );
