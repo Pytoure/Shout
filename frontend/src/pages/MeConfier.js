@@ -27,7 +27,10 @@ const MeConfier = () => {
 
   // --- Init Socket.IO et reconnexion automatique ---
   useEffect(() => {
-    if (!userId || !socket) return;
+  if (!userId || !socket) return;
+
+  console.log("⚡ useEffect MeConfier: socket init, userId =", userId);
+  
 
     // ⚡ Se reconnecter si nécessaire
     if (!socket.connected) {
@@ -59,12 +62,12 @@ const MeConfier = () => {
   }, [userId, username, socket, navigate, connectUser]);
 
   // --- Handle connect via Socket.IO ---
-  const handleConnect = () => {
-    if (!userId || !socket.connected) {
+    const handleConnect = () => {
+    if (!userId || !socket) {
       setError("Impossible de se connecter : socket non disponible");
+      console.log("❌ handleConnect aborted : socket ou userId manquant");
       return;
     }
-
     setLoading(true);
     setError("");
     setStatus("🔎 Recherche d'un pair...");
