@@ -40,37 +40,64 @@ const Videos = () => {
   }, []);
 
   // --- Récupération des posts ---
-  useEffect(() => {
-    if (!token) return;
-    const fetchPosts = async () => {
-      try {
-        setLoading(true);
-        const data = await getPosts(token);
-        if (!Array.isArray(data)) throw new Error("Réponse invalide");
-        const validPosts = data.filter(p => p?._id && p?.mediaUrl);
-        setPosts(validPosts);
-        setFilteredPosts(validPosts);
+useEffect(() => {
+  if (!token) return;
+  const fetchPosts = async () => {
+    try {
+      setLoading(true);
+      const data = await getPosts(token);
+      if (!Array.isArray(data)) throw new Error("Réponse invalide");
+      const validPosts = data.filter(p => p?._id && p?.mediaUrl);
+      setPosts(validPosts);
+      setFilteredPosts(validPosts);
 
-        const initialReactions = {};
-        const initialUserReactions = {};
-        const initialFollowing = {};
-        validPosts.forEach(p => {
-          initialReactions[p._id] = p.reactionCounts || {};
-          initialUserReactions[p._id] = p.userReaction || {};
-          if (p.user?._id) initialFollowing[p.user._id] = !!p.user.isFollowed;
-        });
-        setReactionsCount(initialReactions);
-        setUserReactions(initialUserReactions);
-        setFollowingUsers(initialFollowing);
-      } catch (err) {
-        console.error("Erreur fetchPosts :", err);
-        setErrorMsg("Impossible de récupérer les posts.");
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchPosts();
-  }, [token]);
+      const initialReactions = {};
+      const initialUserReactions = {};
+      const initialFollowing = {};
+      validPosts.forEach(p => {
+        initialReactions[p._id] = p.reactionCounts || {};
+        initialUserReactions[p._id] = p.userReaction || {};
+        if (p.user?._id) initialFollowing[p.user._id] = !!p.user.isFollowed;
+      });
+      setReactionsCount(initialReactions);
+      setUserReactions(initialUserReactions);
+      setFollowingUsers(initialFollowing);
+    } catch (err) {
+      console.error("Erreur fetchPosts :", err);
+      setErrorMsg("Impossible de récupérer les posts.");
+    } finally {
+      setLoading(false);
+    }
+  };
+  fetchPosts();
+}, [token]);
+
+// --- Nouvelle fonction pour refresh le feed ---
+//eslint-disable-next-line no-unused-vars
+const refreshPosts = async () => {
+  if (!token) return;
+  try {
+    const data = await getPosts(token);
+    if (!Array.isArray(data)) throw new Error("Réponse invalide");
+    const validPosts = data.filter(p => p?._id && p?.mediaUrl);
+    setPosts(validPosts);
+    setFilteredPosts(validPosts);
+
+    const initialReactions = {};
+    const initialUserReactions = {};
+    const initialFollowing = {};
+    validPosts.forEach(p => {
+      initialReactions[p._id] = p.reactionCounts || {};
+      initialUserReactions[p._id] = p.userReaction || {};
+      if (p.user?._id) initialFollowing[p.user._id] = !!p.user.isFollowed;
+    });
+    setReactionsCount(initialReactions);
+    setUserReactions(initialUserReactions);
+    setFollowingUsers(initialFollowing);
+  } catch (err) {
+    console.error("Erreur refreshPosts :", err);
+  }
+};
 
   // --- Auto-play (IntersectionObserver) ---
   useEffect(() => {
@@ -205,7 +232,8 @@ const Videos = () => {
 
   // --- Rendu principal ---
   return (
-    <div className="flex flex-col w-full bg-black" style={{ height: screenHeight }}>
+     <div className="flex flex-col w-full bg-black" style={{ height: screenHeight }}>
+
 
       {/* Barre recherche */}
       <div className="fixed top-0 w-full z-50 flex justify-center items-center p-2">
@@ -227,35 +255,37 @@ const Videos = () => {
         )}
       </div>
 
-      {/* Contenu scrollable */}
-      <div className="overflow-y-scroll snap-y snap-mandatory flex flex-col w-full" style={{ height: screenHeight }}>
-        {filteredPosts.map((post, index) => {
-          const isPaused = pausedVideos[index] || false;
-          const isMuted = mutedVideos[index] || false;
-          const isExpanded = expandedCaptions[post._id] || false;
-          const isFollowing = followingUsers[post.user?._id] || false;
-          const isMobile = window.innerWidth < 768;
+   <div className="overflow-y-scroll snap-y snap-mandatory flex flex-col w-full" style={{ height: screenHeight }}>
+    {filteredPosts.map((post, index) => {
+      const isPaused = pausedVideos[index] || false;
+      const isMuted = mutedVideos[index] || false;
+      const isExpanded = expandedCaptions[post._id] || false;
+      const isFollowing = followingUsers[post.user?._id] || false;
+      const isMobile = window.innerWidth < 768;
 
-          return (
-            <div key={post._id || index} className={`snap-start relative w-full ${isMobile ? 'h-screen' : 'h-[70vh] flex justify-center items-center'}`}>
-              <div
-                className={`relative ${isMobile ? 'w-full h-full' : 'w-[50%] h-full flex justify-center items-center'} cursor-pointer overflow-hidden`}
-                onClick={() => handleVideoClick(index)}
-              >
-                {post.mediaType === "video" ? (
-                  <video
-                    ref={el => videoRefs.current[index] = el}
-                    src={post.mediaUrl}
-                    loop muted={isMuted}
-                    playsInline
-                    controls={false}
-                    autoPlay
-                    onTimeUpdate={() => handleTimeUpdate(index)}
-                    className="object-cover w-full h-full min-h-[100vh]"
-                  />
-                ) : (
-                  <img src={post.mediaUrl} alt="post" className="object-cover w-full h-full min-h-[100vh]" />
-                )}
+      // --- Ajout du cache-busting pour forcer le navigateur à prendre la nouvelle image ---
+      const mediaUrl = `${post.mediaUrl}?ts=${Date.now()}`;
+
+      return (
+        <div key={post._id || index} className={`snap-start relative w-full ${isMobile ? 'h-screen' : 'h-[70vh] flex justify-center items-center'}`}>
+          <div
+            className={`relative ${isMobile ? 'w-full h-full' : 'w-[50%] h-full flex justify-center items-center'} cursor-pointer overflow-hidden`}
+            onClick={() => handleVideoClick(index)}
+          >
+            {post.mediaType === "video" ? (
+              <video
+                ref={el => videoRefs.current[index] = el}
+                src={mediaUrl}
+                loop muted={isMuted}
+                playsInline
+                controls={false}
+                autoPlay
+                onTimeUpdate={() => handleTimeUpdate(index)}
+                className="object-cover w-full h-full min-h-[100vh]"
+              />
+            ) : (
+              <img src={mediaUrl} alt="post" className="object-cover w-full h-full min-h-[100vh]" />
+            )}
 
                 {/* Bouton mute */}
                 {post.mediaType === "video" && (
