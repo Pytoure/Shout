@@ -97,7 +97,7 @@ const MeConfier = () => {
     setStatus("🔎 Recherche d'un pair...");
 
     socket.emit("requestPair", {
-      id: userId,           // → id au lieu de userId
+      userId,           // → id au lieu de userId
       username,
       emotion,
       gender: user?.gender || "any",
