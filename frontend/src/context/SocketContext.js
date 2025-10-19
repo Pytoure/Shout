@@ -9,11 +9,11 @@ const SocketContext = createContext();
 
 // 🔹 Utilitaire pour normaliser l’utilisateur pour le serveur
 export const getSocketUser = (user) => ({
-  id: user._id,          // ✅ Serveur attend 'id'
+  id: user._id,       // Ajout de id
+  userId: user._id,
   username: user.username,
   gender: user.gender,
   emotion: user.emotion || null,
-  avatar: user.avatar || null,
 });
 
 export const SocketProvider = ({ children }) => {
