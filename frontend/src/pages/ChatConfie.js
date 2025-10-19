@@ -133,6 +133,7 @@ const ChatConfie = () => {
   }, [messages]);
 
  const handleSend = async () => {
+  console.log("💬 Envoi message", { input, pair, userId: user.id });
  if (!input.trim() || !pair || !user?.token) return;
 
   const textToSend = input.trim();
@@ -145,6 +146,7 @@ const ChatConfie = () => {
 
   // Trouver l'ID du destinataire
  const receiverId = pair.user1Id === user.id ? pair.user2Id : pair.user1Id;
+ console.log("💬 receiverId calculé:", receiverId, "roomId:", pair.roomId);
 
   try {
     const saved = await sendMessageToPeer(user.token, {
