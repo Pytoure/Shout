@@ -33,7 +33,7 @@ exports.protect = async (req, res, next) => {
 
     // Injection dans req.user
     req.user = {
-      id: user._id,
+      _id: user._id,
       username: user.username,
       avatar: user.avatar,
       email: user.email,
