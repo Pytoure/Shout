@@ -142,6 +142,7 @@ const ChatConfie = () => {
   }, [messages]);
 
 const handleSend = async () => {
+   console.log("handleSend déclenché", input);
   if (!input.trim() || !pair || !user?.token) return;
 
   const textToSend = input.trim();

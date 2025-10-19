@@ -159,6 +159,7 @@ function initializeSocket(server) {
 
     // --- Messages ---
     socket.on("sendMessage", async (payload) => {
+      console.log("Message reçu côté serveur :", data);
       console.log("💬 [10] sendMessage reçu :", payload);
       try {
         if (!payload?.receiverId || !payload?.text) {
