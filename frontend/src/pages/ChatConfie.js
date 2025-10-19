@@ -139,78 +139,94 @@ const ChatConfie = () => {
   }, [messages]);
 
   // --- Envoi de message ---
-  const handleSend = async () => {
-    console.log("🟢 handleSend déclenché :", {
-  input,
-  pair,
-  user,
-  token: user?.token,
-  roomId: pair?.roomId,
-});
-    if (!input.trim() || !pair || !user?.token) return;
+ const handleSend = async () => {
+  console.log("🟢 handleSend déclenché :", {
+    input,
+    pair,
+    user,
+    token: user?.token,
+    roomId: pair?.roomId,
+  });
 
-    const textToSend = input.trim();
-    const tempId = `tmp-${Date.now()}`;
+  // 🔹 Validation de base
+  if (!input.trim()) {
+    console.warn("⚠️ Message vide, envoi annulé");
+    return;
+  }
+  if (!pair) {
+    console.warn("⚠️ Aucune pair active, impossible d’envoyer");
+    return;
+  }
 
-    // 🔹 Ajout du message local temporaire
-    setMessages((prev) => [
-      ...prev,
-      {
-        _id: tempId,
-        text: textToSend,
-        sender: "me",
-        createdAt: new Date().toISOString(),
-      },
-    ]);
-    setInput("");
+  const textToSend = input.trim();
+  const tempId = `tmp-${Date.now()}`;
 
-    const receiverId = pair.user1Id === user._id ? pair.user2Id : pair.user1Id;
-    const currentRoom = pair?.roomId || pair?.pairId;
+  // 🔹 Ajout du message local temporaire
+  setMessages((prev) => [
+    ...prev,
+    {
+      _id: tempId,
+      text: textToSend,
+      sender: "me",
+      createdAt: new Date().toISOString(),
+    },
+  ]);
+  setInput("");
 
-    if (!currentRoom) {
-      toast.error("Impossible d’envoyer le message : roomId introuvable.");
-      console.error("❌ RoomId manquant pour l'envoi du message", pair);
-      return;
+  // 🔹 Identification du destinataire et de la room
+  const receiverId =
+    pair.user1Id === user._id ? pair.user2Id : pair.user1Id;
+  const currentRoom = pair?.roomId || pair?.pairId;
+
+  if (!currentRoom) {
+    toast.error("Impossible d’envoyer le message : roomId introuvable.");
+    console.error("❌ RoomId manquant pour l'envoi du message", pair);
+    return;
+  }
+
+  try {
+    // 🔹 Tentative d’enregistrement via API (si token dispo)
+    let saved = null;
+    if (user?.token) {
+      try {
+        saved = await sendMessageToPeer(user.token, {
+          receiverId,
+          text: textToSend,
+        });
+      } catch (apiErr) {
+        console.warn("⚠️ Erreur API, on continue via socket :", apiErr);
+      }
     }
 
-    try {
-      // 🔹 Sauvegarde côté API
-      const saved = await sendMessageToPeer(user.token, {
-        receiverId,
-        text: textToSend,
-      });
-
+    // 🔹 Mise à jour du message local si sauvegardé côté API
+    if (saved?._id) {
       setMessages((prev) =>
         prev.map((m) => (m._id === tempId ? { ...m, _id: saved._id } : m))
       );
-
-    
-      // 🔹 Émission socket
-      console.log("🚀 Envoi socket :", {
-        currentRoom,
-        receiverId,
-        textToSend,
-        senderId: user._id,
-      });
-
-      socket.emit("sendMessage", {
-        roomId: currentRoom,
-        text: textToSend,
-        senderId: user._id,
-        receiverId,
-        anonymityRequested: false,
-      });
-
-      console.log("💬 Message envoyé via socket :", {
-        roomId: currentRoom,
-        receiverId,
-        textToSend,
-      });
-    } catch (err) {
-      console.error("❌ sendMessageToPeer error:", err);
-      toast.error("Erreur lors de l'envoi du message.");
     }
-  };
+
+    // 🔹 Émission via socket
+    const messageData = {
+      roomId: currentRoom,
+      text: textToSend,
+      senderId: user._id,
+      receiverId,
+      anonymityRequested: false,
+    };
+
+    console.log("🚀 Envoi socket :", messageData);
+    socket.emit("sendMessage", messageData);
+
+    console.log("💬 Message envoyé via socket :", {
+      roomId: currentRoom,
+      receiverId,
+      textToSend,
+    });
+  } catch (err) {
+    console.error("❌ Erreur lors de l'envoi :", err);
+    toast.error("Erreur lors de l'envoi du message.");
+  }
+};
 
   // --- Demande anonymat ---
   const requestAnonymity = async () => {
