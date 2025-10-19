@@ -4,12 +4,11 @@ import { io } from "socket.io-client";
 import { useAuth } from "./AuthContext";
 
 const BACKEND_BASE = process.env.REACT_APP_BACKEND_URL || "https://shout-backend.onrender.com";
-
 const SocketContext = createContext();
 
-// 🔹 Utilitaire pour normaliser l’utilisateur pour le serveur
+// 🔹 Normalisation de l’utilisateur
 export const getSocketUser = (user) => ({
-  id: user._id,       // Ajout de id
+  id: user._id,
   userId: user._id,
   username: user.username,
   gender: user.gender,
@@ -35,13 +34,14 @@ export const SocketProvider = ({ children }) => {
 
     const socket = socketRef.current;
 
-    // --- Handlers ---
     const handleConnect = () => {
       console.log("✅ Socket connecté ! ID:", socket.id);
       if (user) {
         const localUser = getSocketUser(user);
         socket.__localUser = localUser;
         socket.emit("userConnected", localUser);
+      } else {
+        console.warn("⚠️ Aucun user lors du connect initial");
       }
     };
 
@@ -75,36 +75,53 @@ export const SocketProvider = ({ children }) => {
 
   const socket = socketRef.current;
 
-  // --- Méthodes utilitaires ---
+  // --- Méthode connectUser ---
   const connectUser = useCallback(
     (u) => {
-      if (!u || !socket) return;
-      const mappedUser = { ...u, id: u._id }; // ⚠️ garantir id côté serveur
+      if (!u) return;
+      if (!socketRef.current) {
+        console.warn("⚠️ Socket non initialisé au moment de connectUser");
+        return;
+      }
+      const socket = socketRef.current;
+
+      const mappedUser = {
+        ...u,
+        id: u.id || u._id || u.userId,
+        userId: u.userId || u._id || u.id,
+      };
+
       socket.__localUser = mappedUser;
+      console.log("🧩 Données envoyées à userConnected :", mappedUser);
+
       if (!socket.connected) socket.connect();
       socket.emit("userConnected", mappedUser);
     },
-    [socket]
+    []
   );
+
+  // 🔁 Reconnecter dès que user change
+  useEffect(() => {
+    if (user && socketRef.current) connectUser(user);
+  }, [user, connectUser]);
 
   const disconnectUser = useCallback(
     (u) => {
-      if (!u || !socket) return;
+      if (!u || !socketRef.current) return;
+      const socket = socketRef.current;
       const userId = u.id || u._id;
       socket.emit("userDisconnected", userId);
     },
-    [socket]
+    []
   );
 
-  const emit = useCallback((event, payload) => socket?.emit(event, payload), [socket]);
-  const on = useCallback(
-    (event, cb) => {
-      if (!socket) return;
-      socket.on(event, cb);
-      return () => socket.off(event, cb);
-    },
-    [socket]
-  );
+  const emit = useCallback((event, payload) => socketRef.current?.emit(event, payload), []);
+  const on = useCallback((event, cb) => {
+    if (!socketRef.current) return;
+    const socket = socketRef.current;
+    socket.on(event, cb);
+    return () => socket.off(event, cb);
+  }, []);
 
   return (
     <SocketContext.Provider
