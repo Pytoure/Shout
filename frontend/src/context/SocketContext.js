@@ -7,8 +7,12 @@ const BACKEND_BASE = process.env.REACT_APP_BACKEND_URL || "https://shout-backend
 
 const SocketContext = createContext();
 
-export const getSocketUser = (user) => ({ ...user, id: user._id });
-
+export const getSocketUser = (user) => ({ 
+  userId: user._id, 
+  username: user.username, 
+  gender: user.gender,
+  emotion: user.emotion || null
+});
 
 export const SocketProvider = ({ children }) => {
   const { user } = useAuth();
