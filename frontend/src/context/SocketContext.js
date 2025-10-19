@@ -7,26 +7,19 @@ const BACKEND_BASE = process.env.REACT_APP_BACKEND_URL || "https://shout-backend
 
 const SocketContext = createContext();
 
-export const getSocketUser = (user) => ({ 
-  userId: user._id, 
-  username: user.username, 
+export const getSocketUser = (user) => ({
+  userId: user._id,
+  username: user.username,
   gender: user.gender,
-  emotion: user.emotion || null
+  emotion: user.emotion || null,
 });
 
 export const SocketProvider = ({ children }) => {
   const { user } = useAuth();
   const socketRef = useRef(null);
 
+  // --- Connexion persistante unique ---
   useEffect(() => {
-    if (!user) {
-      if (socketRef.current) {
-        socketRef.current.disconnect();
-        socketRef.current = null;
-      }
-      return;
-    }
-
     if (!socketRef.current) {
       socketRef.current = io(BACKEND_BASE, {
         path: "/socket.io",
@@ -40,19 +33,17 @@ export const SocketProvider = ({ children }) => {
 
     const socket = socketRef.current;
 
-    // --- Mapping _id → id pour le socket ---
-    const localUser = getSocketUser(user);
-    socket.__localUser = localUser;
-    window.socket = socket; // debug
-
     // --- Event handlers ---
     const handleConnect = () => {
       console.log("✅ Socket connecté ! ID:", socket.id);
-      socket.emit("userConnected", localUser);
+      if (user) {
+        const localUser = getSocketUser(user);
+        socket.__localUser = localUser;
+        socket.emit("userConnected", localUser);
+      }
     };
-    const handleDisconnect = (reason) => {
-      console.log("🔴 Socket déconnecté :", reason);
-    };
+
+    const handleDisconnect = (reason) => console.log("🔴 Socket déconnecté :", reason);
     const handleError = (err) => console.warn("⚠️ Socket error:", err?.message || err);
     const handleReconnectAttempt = (n) => console.log(`🔄 Tentative de reconnexion #${n}`);
 
@@ -72,19 +63,18 @@ export const SocketProvider = ({ children }) => {
     }, 2000);
 
     return () => {
-      socket.emit("userDisconnected", localUser.id);
       socket.off("connect", handleConnect);
       socket.off("disconnect", handleDisconnect);
       socket.off("connect_error", handleError);
       socket.off("reconnect_attempt", handleReconnectAttempt);
       clearInterval(interval);
-      socket.disconnect();
+      // ⚠️ Ne pas déconnecter ici pour garder la connexion persistante
     };
   }, [user]);
 
   const socket = socketRef.current;
 
-  // --- Méthodes simplifiées ---
+  // --- Méthodes utilitaires ---
   const connectUser = useCallback(
     (u) => {
       if (!u || !socket) return;
@@ -98,30 +88,22 @@ export const SocketProvider = ({ children }) => {
 
   const disconnectUser = useCallback(
     (u) => {
-      if (socket && u) {
-        const userId = u.id || u._id;
-        socket.emit("userDisconnected", userId);
-      }
+      if (!u || !socket) return;
+      const userId = u.id || u._id;
+      socket.emit("userDisconnected", userId);
     },
     [socket]
   );
 
   const emit = useCallback(
-    (event, payload) => {
-      console.log("📤 Emit", event, payload);
-      socket?.emit(event, payload);
-    },
+    (event, payload) => socket?.emit(event, payload),
     [socket]
   );
 
   const on = useCallback(
     (event, cb) => {
       if (!socket) return;
-      console.log("📥 Listening to", event);
-      socket.on(event, (data) => {
-        console.log("📩 Received", event, data);
-        cb(data);
-      });
+      socket.on(event, cb);
       return () => socket.off(event, cb);
     },
     [socket]
