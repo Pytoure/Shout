@@ -79,17 +79,22 @@ const ChatConfie = () => {
       }
     };
 
-    const handleAnonymityRevealed = ({ senderId, senderName, senderAvatar, receiverId }) => {
-      if (receiverId === user._id && pair?.pairId === senderId) {
-        setAnonymityRevealed(true);
-        setPair((prev) => ({
-          ...prev,
-          username: senderName,
-          avatar: senderAvatar || null,
-        }));
-        toast.success(`${senderName} a levé l'anonymat !`);
-      }
-    };
+  const handleAnonymityRevealed = ({ senderId, senderName, senderAvatar, receiverId }) => {
+  const isForThisChat =
+    receiverId === user._id &&
+    (pair.user1Id === senderId || pair.user2Id === senderId);
+
+  if (!isForThisChat) return;
+
+  setAnonymityRevealed(true);
+  setPair((prev) => ({
+    ...prev,
+    username: senderName,
+    avatar: senderAvatar || null,
+  }));
+  toast.success(`${senderName} a levé l'anonymat !`);
+};
+
 
     socket.on("newMessage", handleNewMessage);
     socket.on("pairConfirmed", handlePairConfirmed);
@@ -102,6 +107,7 @@ const ChatConfie = () => {
       socket.off("anonymityRequested", handleAnonymityRequest);
       socket.off("anonymityRevealed", handleAnonymityRevealed);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [socket, roomId, pair?.pairId, user._id]);
 
   // --- Chargement initial des messages ---
@@ -144,80 +150,95 @@ const handleSend = async () => {
   ]);
   setInput("");
 
-  // Trouver l'ID du destinataire
+  // 🔹 Trouver le bon destinataire
   const receiverId = pair.user1Id === user._id ? pair.user2Id : pair.user1Id;
 
   try {
+    // 🔹 Sauvegarde côté API
     const saved = await sendMessageToPeer(user.token, {
-      receiverId, // <- ID réel du peer
+      receiverId,
       text: textToSend,
     });
 
+    // 🔹 Met à jour l’ID du message temporaire avec celui du serveur
     setMessages((prev) =>
       prev.map((m) => (m._id === tempId ? { ...m, _id: saved._id } : m))
     );
 
-    // Émettre sur socket pour que l'autre reçoive instantanément
+    // 🔹 Émission socket pour actualisation en temps réel
     socket.emit("newMessage", {
       roomId: pair.roomId,
       text: textToSend,
       senderId: user._id,
       receiverId,
+      createdAt: new Date().toISOString(),
     });
+
+    console.log("💬 Message envoyé via socket :", { receiverId, textToSend });
   } catch (err) {
     console.error("sendMessageToPeer error:", err);
     toast.error("Erreur lors de l'envoi du message.");
   }
 };
 
-
   // --- Demande anonymat ---
-  const requestAnonymity = async () => {
-    if (!pair?.roomId || !user?.token) {
-      toast.error("Impossible de demander anonymat : données manquantes");
-      return;
-    }
-    try {
-      await requestAnonymityAPI(user.token, pair.roomId);
-      setAnonymityRequestSent(true);
-      socket.emit("anonymityRequested", {
-        senderId: user._id,
-        senderName: user.username,
-        receiverId: pair.pairId,
-      });
-      toast.success("Demande d'anonymat envoyée.");
-    } catch (err) {
-      console.error("requestAnonymity error:", err);
-      toast.error("Erreur lors de la demande d'anonymat.");
-    }
-  };
+const requestAnonymity = async () => {
+  if (!pair?.roomId || !user?.token) {
+    toast.error("Impossible de demander anonymat : données manquantes");
+    return;
+  }
+
+  const receiverId = pair.user1Id === user._id ? pair.user2Id : pair.user1Id;
+
+  try {
+    await requestAnonymityAPI(user.token, pair.roomId);
+    setAnonymityRequestSent(true);
+
+    socket.emit("anonymityRequested", {
+      senderId: user._id,
+      senderName: user.username,
+      receiverId,
+    });
+
+    toast.success("Demande d'anonymat envoyée.");
+  } catch (err) {
+    console.error("requestAnonymity error:", err);
+    toast.error("Erreur lors de la demande d'anonymat.");
+  }
+};
 
   // --- Levée anonymat ---
-  const revealAnonymity = async () => {
-    if (!pair?.roomId || !user?.token) {
-      toast.error("Impossible de lever anonymat : données manquantes");
-      return;
-    }
-    try {
-      const data = await revealAnonymityAPI(user.token, pair.roomId);
-      setAnonymityRevealed(true);
-      setPair((prev) => ({
-        ...prev,
-        username: data.senderName || user.username,
-        avatar: data.senderAvatar || null,
-      }));
-      socket.emit("anonymityRevealed", {
-        senderId: user._id,
-        senderName: data.senderName || user.username,
-        senderAvatar: data.senderAvatar || null,
-        receiverId: pair.pairId,
-      });
-      toast.success("Anonymat levé !");
-    } catch (err) {
-      console.error("revealAnonymity error:", err);
-      toast.error("Erreur lors de la levée d'anonymat.");
-    }
-  };
+ const revealAnonymity = async () => {
+  if (!pair?.roomId || !user?.token) {
+    toast.error("Impossible de lever anonymat : données manquantes");
+    return;
+  }
+
+  const receiverId = pair.user1Id === user._id ? pair.user2Id : pair.user1Id;
+
+  try {
+    const data = await revealAnonymityAPI(user.token, pair.roomId);
+    setAnonymityRevealed(true);
+    setPair((prev) => ({
+      ...prev,
+      username: data.senderName || user.username,
+      avatar: data.senderAvatar || null,
+    }));
+
+    socket.emit("anonymityRevealed", {
+      senderId: user._id,
+      senderName: data.senderName || user.username,
+      senderAvatar: data.senderAvatar || null,
+      receiverId,
+    });
+
+    toast.success("Anonymat levé !");
+  } catch (err) {
+    console.error("revealAnonymity error:", err);
+    toast.error("Erreur lors de la levée d'anonymat.");
+  }
+};
+
 
   if (!pair) {
     return (
