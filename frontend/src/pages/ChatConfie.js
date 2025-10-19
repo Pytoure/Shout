@@ -198,7 +198,7 @@ const ChatConfie = () => {
         senderId: user.id,
         senderName: data.senderName || user.username,
         senderAvatar: data.senderAvatar || null,
-        receiverId: pair.PairId,
+        receiverId: pair.pairId,
       });
       toast.success("Anonymat levé !");
     } catch (err) {
