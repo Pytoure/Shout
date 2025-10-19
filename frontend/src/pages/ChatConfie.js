@@ -167,6 +167,7 @@ const handleSend = async () => {
   if (!currentRoom) {
     toast.error("Impossible d’envoyer le message : roomId introuvable.");
     console.error("❌ RoomId manquant pour l'envoi du message", pair);
+    console.log("💡 handleSend pair:", pair, "roomId utilisé:", currentRoom);
     return;
   }
 
