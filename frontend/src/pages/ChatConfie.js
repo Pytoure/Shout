@@ -133,9 +133,8 @@ const ChatConfie = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
- const handleSend = async () => {
-  console.log("💬 Envoi message", { input, pair, userId: user.id });
- if (!input.trim() || !pair || !user?.token) return;
+const handleSend = async () => {
+  if (!input.trim() || !pair || !user?.token) return;
 
   const textToSend = input.trim();
   const tempId = `tmp-${Date.now()}`;
@@ -146,12 +145,11 @@ const ChatConfie = () => {
   setInput("");
 
   // Trouver l'ID du destinataire
- const receiverId = pair.user1Id === user.id ? pair.user2Id : pair.user1Id;
- console.log("💬 receiverId calculé:", receiverId, "roomId:", pair.roomId);
+  const receiverId = pair.user1Id === user._id ? pair.user2Id : pair.user1Id;
 
   try {
     const saved = await sendMessageToPeer(user.token, {
-      receiverId, // <- ici l'ID réel du peer
+      receiverId, // <- ID réel du peer
       text: textToSend,
     });
 
@@ -163,7 +161,7 @@ const ChatConfie = () => {
     socket.emit("newMessage", {
       roomId: pair.roomId,
       text: textToSend,
-      senderId: user.id,
+      senderId: user._id,
       receiverId,
     });
   } catch (err) {
@@ -171,6 +169,7 @@ const ChatConfie = () => {
     toast.error("Erreur lors de l'envoi du message.");
   }
 };
+
 
   // --- Demande anonymat ---
   const requestAnonymity = async () => {
