@@ -16,7 +16,7 @@ import { useAuth } from "../context/AuthContext";
 const ChatConfie = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const initialPair = location.state?.pair || null;
+  const initialPair = location.state || null;
   const initialEmotion = location.state?.emotion || null;
 
   const { socket, connectUser, disconnectUser } = useSocket();
