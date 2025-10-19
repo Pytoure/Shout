@@ -24,7 +24,7 @@ exports.protect = async (req, res, next) => {
     }
 
     // Récupération de l'utilisateur
-    const user = await User.findById(decoded.id).select(
+    const user = await User.findById(decoded._id).select(
       "_id username avatar email gender isOnline"
     );
     if (!user) {
