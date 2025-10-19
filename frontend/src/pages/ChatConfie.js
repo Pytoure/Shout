@@ -37,8 +37,8 @@ const ChatConfie = () => {
      console.log("🟢 User actuel :", user);
     if (!user?._id || !socket) return;
 
-    connectUser({ id: user._id, username: user.username });
-    console.log("💡 ChatConfie: utilisateur connecté via socket", user._id);
+    connectUser({ id: user.id, username: user.username });
+    console.log("💡 ChatConfie: utilisateur connecté via socket", user.id);
 
     if (roomId) {
       socket.emit("joinRoom", roomId);
@@ -48,7 +48,7 @@ const ChatConfie = () => {
     return () => {
       if (roomId) socket.emit("leaveRoom", roomId);
       disconnectUser(user._id);
-      console.log("💡 ChatConfie: utilisateur déconnecté", user._id);
+      console.log("💡 ChatConfie: utilisateur déconnecté", user.id);
     };
   }, [user, connectUser, disconnectUser, socket, roomId]);
 
@@ -61,7 +61,7 @@ const ChatConfie = () => {
       const normalized = {
         _id: msg._id || msg.id || Date.now(),
         text: msg.text,
-        sender: msg.senderId === user._id ? "me" : "peer",
+        sender: msg.senderId === user.id ? "me" : "peer",
         createdAt: msg.createdAt || new Date().toISOString(),
       };
       setMessages((prev) => [...prev, normalized]);
@@ -74,14 +74,14 @@ const ChatConfie = () => {
     };
 
     const handleAnonymityRequest = ({ senderId, senderName, receiverId }) => {
-      if (receiverId === user._id) {
+      if (receiverId === user.id) {
         toast.info(`${senderName} a demandé à rester anonyme.`);
       }
     };
 
   const handleAnonymityRevealed = ({ senderId, senderName, senderAvatar, receiverId }) => {
   const isForThisChat =
-    receiverId === user._id &&
+    receiverId === user.id &&
     (pair.user1Id === senderId || pair.user2Id === senderId);
 
   if (!isForThisChat) return;
@@ -108,7 +108,7 @@ const ChatConfie = () => {
       socket.off("anonymityRevealed", handleAnonymityRevealed);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [socket, roomId, pair?.pairId, user._id]);
+  }, [socket, roomId, pair?.pairId, user.id]);
 
   // --- Chargement initial des messages ---
  useEffect(() => {
@@ -121,7 +121,7 @@ const ChatConfie = () => {
       const normalized = (data || []).map((m) => ({
         _id: m._id || m.id,
         text: m.text,
-        sender: m.senderId === user._id ? "me" : "peer",
+        sender: m.senderId === user.id ? "me" : "peer",
         createdAt: m.createdAt,
       }));
       setMessages(normalized);
@@ -132,7 +132,7 @@ const ChatConfie = () => {
   };
 
   loadMessages();
-}, [pair, user.token, user._id]);
+}, [pair, user.token, user.id]);
 
   // --- Scroll automatique ---
   useEffect(() => {
@@ -158,7 +158,7 @@ const handleSend = async () => {
   setInput("");
 
   // 🔹 Déterminer le bon destinataire
-  const receiverId = pair.user1Id === user._id ? pair.user2Id : pair.user1Id;
+  const receiverId = pair.user1Id === user.id ? pair.user2Id : pair.user1Id;
 
   // 🔹 Déterminer le roomId correct
   const currentRoom = pair?.roomId || pair?.pairId;
@@ -184,7 +184,7 @@ const handleSend = async () => {
     socket.emit("sendMessage", {
       roomId: currentRoom,
       text: textToSend,
-      senderId: user._id,
+      senderId: user.id,
       receiverId,
       createdAt: new Date().toISOString(),
     });
@@ -208,14 +208,14 @@ const requestAnonymity = async () => {
     return;
   }
 
-  const receiverId = pair.user1Id === user._id ? pair.user2Id : pair.user1Id;
+  const receiverId = pair.user1Id === user.id ? pair.user2Id : pair.user1Id;
 
   try {
     await requestAnonymityAPI(user.token, pair.roomId);
     setAnonymityRequestSent(true);
 
     socket.emit("anonymityRequested", {
-      senderId: user._id,
+      senderId: user.id,
       senderName: user.username,
       receiverId,
     });
@@ -234,7 +234,7 @@ const requestAnonymity = async () => {
     return;
   }
 
-  const receiverId = pair.user1Id === user._id ? pair.user2Id : pair.user1Id;
+  const receiverId = pair.user1Id === user.id ? pair.user2Id : pair.user1Id;
 
   try {
     const data = await revealAnonymityAPI(user.token, pair.roomId);
@@ -246,7 +246,7 @@ const requestAnonymity = async () => {
     }));
 
     socket.emit("anonymityRevealed", {
-      senderId: user._id,
+      senderId: user.id,
       senderName: data.senderName || user.username,
       senderAvatar: data.senderAvatar || null,
       receiverId,

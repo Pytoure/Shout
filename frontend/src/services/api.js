@@ -13,7 +13,7 @@ const axiosInstance = axios.create({
   withCredentials: false,
 });
 
-// --- GESTION DES ERREURS --- 
+// --- GESTION DES ERREURS ---
 const handleError = (error, context = "") => {
   if (!error.response) {
     toast.error(`Erreur réseau (${context})`);
