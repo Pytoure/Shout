@@ -18,8 +18,9 @@ const MeConfier = () => {
   const [status, setStatus] = useState("");
   const [pendingRequestCount, setPendingRequestCount] = useState(0);
 
-  const userId = localStorage.getItem("userId");
-  const username = JSON.parse(localStorage.getItem("user") || "{}")?.username || "Anonyme";
+ const user = JSON.parse(localStorage.getItem("user") || "{}");
+  const userId = user?._id; // Mongo _id
+  const username = user?.username || "Anonyme";
 
   // 🔄 Garde la ref à jour pour la navigation
   useEffect(() => {
@@ -47,13 +48,8 @@ const MeConfier = () => {
         return;
       }
 
-      // 🧩 Structure complète du pair
-      console.log("🧩 Structure complète du payload.pair :", JSON.stringify(payload.pair, null, 2));
-
       const pair = payload.pair;
-      const pairId = pair._id || pair.id || pair.pairId;
-
-      // Déterminer le receiverId
+      const pairId = pair.pairId; // forcer pairId depuis payload
       const receiverId = pair.user1Id === userId ? pair.user2Id : pair.user1Id;
 
       if (!pairId || !receiverId) {
@@ -79,9 +75,6 @@ const MeConfier = () => {
     const handleNewPairRequest = () => setPendingRequestCount((prev) => prev + 1);
 
     // Cleanup listeners existants
-    socket.off("pairConfirmed");
-    socket.off("newPairRequest");
-
     socket.on("pairConfirmed", handlePairConfirmed);
     socket.on("newPairRequest", handleNewPairRequest);
 
@@ -104,15 +97,14 @@ const MeConfier = () => {
     setStatus("🔎 Recherche d'un pair...");
 
     socket.emit("requestPair", {
-      userId,
+      id: userId,           // → id au lieu de userId
       username,
       emotion,
-      gender: localStorage.getItem("gender") || "any",
+      gender: user?.gender || "any",
       preferredGender,
       autoConfirm: true,
     });
 
-    // Feedback immédiat
     socket.once("pairRequestDelivered", () => {
       setStatus("Pair trouvé : redirection imminente...");
     });

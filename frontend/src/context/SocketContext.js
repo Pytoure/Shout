@@ -32,18 +32,21 @@ export const SocketProvider = ({ children }) => {
     }
 
     const socket = socketRef.current;
-    socket.__localUser = user;
-    window.socket = socket; // pour debug
+
+    // --- Mapping _id → id pour le socket ---
+    const localUser = { ...user, id: user._id };
+    socket.__localUser = localUser;
+    window.socket = socket; // debug
 
     // --- Event handlers ---
     const handleConnect = () => {
       console.log("✅ Socket connecté ! ID:", socket.id);
-      socket.emit("userConnected", user);
+      socket.emit("userConnected", localUser);
     };
     const handleDisconnect = (reason) => {
       console.log("🔴 Socket déconnecté :", reason);
     };
-    const handleError = (err) => console.warn("⚠️ Socket error:", err.message);
+    const handleError = (err) => console.warn("⚠️ Socket error:", err?.message || err);
     const handleReconnectAttempt = (n) => console.log(`🔄 Tentative de reconnexion #${n}`);
 
     socket.on("connect", handleConnect);
@@ -62,7 +65,7 @@ export const SocketProvider = ({ children }) => {
     }, 2000);
 
     return () => {
-      socket.emit("userDisconnected", user.id);
+      socket.emit("userDisconnected", localUser.id);
       socket.off("connect", handleConnect);
       socket.off("disconnect", handleDisconnect);
       socket.off("connect_error", handleError);
@@ -77,22 +80,32 @@ export const SocketProvider = ({ children }) => {
   // --- Méthodes simplifiées ---
   const connectUser = useCallback(
     (u) => {
-      if (!u?.id || !socket) return;
-      socket.__localUser = u;
+      if (!u || !socket) return;
+      const mappedUser = { ...u, id: u._id };
+      socket.__localUser = mappedUser;
       if (!socket.connected) socket.connect();
-      socket.emit("userConnected", u);
+      socket.emit("userConnected", mappedUser);
     },
     [socket]
   );
 
-  const disconnectUser = useCallback((userId) => {
-    if (socket && userId) socket.emit("userDisconnected", userId);
-  }, [socket]);
+  const disconnectUser = useCallback(
+    (u) => {
+      if (socket && u) {
+        const userId = u.id || u._id;
+        socket.emit("userDisconnected", userId);
+      }
+    },
+    [socket]
+  );
 
-  const emit = useCallback((event, payload) => {
-    console.log("📤 Emit", event, payload);
-    socket?.emit(event, payload);
-  }, [socket]);
+  const emit = useCallback(
+    (event, payload) => {
+      console.log("📤 Emit", event, payload);
+      socket?.emit(event, payload);
+    },
+    [socket]
+  );
 
   const on = useCallback(
     (event, cb) => {
