@@ -12,6 +12,7 @@ import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { useSocket } from "../context/SocketContext";
 import { useAuth } from "../context/AuthContext";
+import { getSocketUser } from "../context/SocketContext";
 
 const ChatConfie = () => {
   const navigate = useNavigate();
@@ -36,8 +37,9 @@ const ChatConfie = () => {
   useEffect(() => {
      console.log("🟢 User actuel :", user);
     if (!user?._id || !socket) return;
+    
 
-    connectUser({ id: user._id, username: user.username });
+    connectUser(getSocketUser(user));
     console.log("💡 ChatConfie: utilisateur connecté via socket", user._id);
 
     if (roomId) {
@@ -181,13 +183,13 @@ const handleSend = async () => {
     );
 
     // 🔹 Émission socket via l’événement attendu par le serveur
-    socket.emit("sendMessage", {
+        socket.emit("sendMessage", {
       roomId: currentRoom,
       text: textToSend,
-      senderId: user._id,
+      sender: getSocketUser(user),
       receiverId,
       createdAt: new Date().toISOString(),
-    });
+        });
 
     console.log("💬 Message envoyé via socket :", {
       roomId: currentRoom,

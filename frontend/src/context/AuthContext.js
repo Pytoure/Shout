@@ -16,27 +16,34 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(() => localStorage.getItem("token") || null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const initAuth = async () => {
-      if (token) {
-        try {
-          const data = await getProfile(token);
-          if (data) setUser(data);
-        } catch (err) {
-          console.warn("Impossible de récupérer le profil :", err.message);
-        }
-      }
-      setLoading(false);
-    };
-    initAuth();
-  }, [token]);
+ const normalizeUser = (u) => ({
+  ...u,
+  id: u._id, // garantit que `user.id` existe
+});
 
-  const login = (userData, tokenData) => {
-    setUser(userData);
-    setToken(tokenData);
-    localStorage.setItem("user", JSON.stringify(userData));
-    localStorage.setItem("token", tokenData);
+useEffect(() => {
+  const initAuth = async () => {
+    if (token) {
+      try {
+        const data = await getProfile(token);
+        if (data) setUser(normalizeUser(data));
+      } catch (err) {
+        console.warn("Impossible de récupérer le profil :", err.message);
+      }
+    }
+    setLoading(false);
   };
+  initAuth();
+}, [token]);
+
+const login = (userData, tokenData) => {
+  const normalized = normalizeUser(userData);
+  setUser(normalized);
+  setToken(tokenData);
+  localStorage.setItem("user", JSON.stringify(normalized));
+  localStorage.setItem("token", tokenData);
+};
+
 
   const logout = () => {
     setUser(null);
