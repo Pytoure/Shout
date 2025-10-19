@@ -43,43 +43,33 @@ function initializeSocket(server) {
     };
 
     // --- Connexion utilisateur ---
-    socket.on("userConnected", (user) => {
-      if (!user?.id) {
-        console.warn("⚠️ [2] userConnected appelé sans user._id");
-        return;
-      }
+   socket.on("userConnected", (user) => {
+  if (!user || (!user._id && !user.id)) {
+    console.warn("⚠️ [2] userConnected appelé sans _id ou id :", user);
+    return;
+  }
 
-      const userId = user._id.toString();
-      if (!onlineUsers.has(userId)) onlineUsers.set(userId, new Set());
-      onlineUsers.get(userId).add(socket.id);
+  // On priorise _id, sinon on prend id
+  const userId = (user._id || user.id).toString();
 
-      waitingUsers.set(userId, {
-        socketIds: onlineUsers.get(userId),
-        userId,
-        username: user.username || "Anonyme",
-        emotion: user.emotion || null,
-        gender: user.gender || "any",
-        preferredGender: user.preferredGender || "any",
-        currentRoom: null,
-      });
+  if (!onlineUsers.has(userId)) onlineUsers.set(userId, new Set());
+  onlineUsers.get(userId).add(socket.id);
 
-      console.log(`✅ [3] Utilisateur ${userId} connecté (${user.username})`);
-      console.log("📊 [3.1] Utilisateurs en ligne :", Array.from(onlineUsers.keys()));
-      console.log("📋 [3.2] waitingUsers :", Array.from(waitingUsers.keys()));
-    });
+  waitingUsers.set(userId, {
+    socketIds: onlineUsers.get(userId),
+    userId,
+    username: user.username || "Anonyme",
+    emotion: user.emotion || null,
+    gender: user.gender || "any",
+    preferredGender: user.preferredGender || "any",
+    currentRoom: null,
+  });
 
-    // --- Rooms ---
-    socket.on("joinRoom", (roomId) => {
-      if (!roomId) return;
-      socket.join(roomId);
-      console.log(`🟢 [4] Socket ${socket.id} rejoint la room ${roomId}`);
-    });
+  console.log(`✅ [3] Utilisateur ${userId} connecté (${user.username || "Anonyme"})`);
+  console.log("📊 [3.1] Utilisateurs en ligne :", Array.from(onlineUsers.keys()));
+  console.log("📋 [3.2] waitingUsers :", Array.from(waitingUsers.keys()));
+});
 
-    socket.on("leaveRoom", (roomId) => {
-      if (!roomId) return;
-      socket.leave(roomId);
-      console.log(`🔴 [5] Socket ${socket.id} quitte la room ${roomId}`);
-    });
 
     // --- Demande de pair ---
  socket.on("requestPair", async (payload) => {
