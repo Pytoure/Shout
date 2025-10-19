@@ -94,25 +94,31 @@ const Landing = () => {
   const audioRefs = useRef({});
  const { socket } = useSocket();
   /* 🔌 Connexion socket & réception shouts / réactions */
-   useEffect(() => {
-    if (!userId) return;
-    socket.connect();
-    socket.emit("userConnected", userId);
+  useEffect(() => {
+  if (!socket || !userId) return;
 
-    socket.on("newShout", (newShout) => {
-      setShouts((prev) => [newShout, ...prev]);
-      if (newShout.user?._id) {
-        setFollowingUsers((prev) => ({ ...prev, [newShout.user._id]: !!newShout.user.isFollowed }));
-      }
-    });
+  socket.emit("userConnected", userId);
 
-    socket.on("updateReaction", ({ shoutId, reactions }) => {
-      setShouts((prev) => prev.map((s) => (s._id === shoutId ? { ...s, reactions } : s)));
-    });
+  const handleNewShout = (newShout) => {
+    setShouts((prev) => [newShout, ...prev]);
+    if (newShout.user?._id) {
+      setFollowingUsers((prev) => ({ ...prev, [newShout.user._id]: !!newShout.user.isFollowed }));
+    }
+  };
 
-    return () => socket.disconnect();
-  }, [userId, socket]);
+  const handleUpdateReaction = ({ shoutId, reactions }) => {
+    setShouts((prev) => prev.map((s) => (s._id === shoutId ? { ...s, reactions } : s)));
+  };
 
+  socket.on("newShout", handleNewShout);
+  socket.on("updateReaction", handleUpdateReaction);
+
+  // ✅ NE PAS déconnecter le socket ici
+  return () => {
+    socket.off("newShout", handleNewShout);
+    socket.off("updateReaction", handleUpdateReaction);
+  };
+}, [socket, userId]);
 
   /* 📥 Récupération shouts initiaux */
   useEffect(() => {
