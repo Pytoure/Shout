@@ -34,6 +34,7 @@ const ChatConfie = () => {
 
   // --- Connexion socket ---
   useEffect(() => {
+     console.log("🟢 User actuel :", user);
     if (!user?.id || !socket) return;
 
     connectUser({ id: user.id, username: user.username });
