@@ -174,15 +174,17 @@ const ChatConfie = () => {
   setInput("");
 
   // 🔹 Identification du destinataire et de la room
-  const receiverId =
-    pair.user1Id === user._id ? pair.user2Id : pair.user1Id;
-  const currentRoom = pair?.roomId || pair?.pairId;
+ // 🔹 Identification du destinataire et de la room
+const receiverId =
+  pair.receiverId || (pair.user1Id === user._id ? pair.user2Id : pair.user1Id);
 
-  if (!currentRoom) {
-    toast.error("Impossible d’envoyer le message : roomId introuvable.");
-    console.error("❌ RoomId manquant pour l'envoi du message", pair);
-    return;
-  }
+const currentRoom = pair?.roomId || pair?.pairId;
+
+if (!currentRoom) {
+  toast.error("Impossible d’envoyer le message : roomId introuvable.");
+  console.error("❌ RoomId manquant pour l'envoi du message", pair);
+  return;
+}
 
   try {
     // 🔹 Tentative d’enregistrement via API (si token dispo)
