@@ -7,11 +7,13 @@ const BACKEND_BASE = process.env.REACT_APP_BACKEND_URL || "https://shout-backend
 
 const SocketContext = createContext();
 
+// 🔹 Utilitaire pour normaliser l’utilisateur pour le serveur
 export const getSocketUser = (user) => ({
-  userId: user._id,
+  id: user._id,          // ✅ Serveur attend 'id'
   username: user.username,
   gender: user.gender,
   emotion: user.emotion || null,
+  avatar: user.avatar || null,
 });
 
 export const SocketProvider = ({ children }) => {
@@ -33,7 +35,7 @@ export const SocketProvider = ({ children }) => {
 
     const socket = socketRef.current;
 
-    // --- Event handlers ---
+    // --- Handlers ---
     const handleConnect = () => {
       console.log("✅ Socket connecté ! ID:", socket.id);
       if (user) {
@@ -68,7 +70,6 @@ export const SocketProvider = ({ children }) => {
       socket.off("connect_error", handleError);
       socket.off("reconnect_attempt", handleReconnectAttempt);
       clearInterval(interval);
-      // ⚠️ Ne pas déconnecter ici pour garder la connexion persistante
     };
   }, [user]);
 
@@ -78,7 +79,7 @@ export const SocketProvider = ({ children }) => {
   const connectUser = useCallback(
     (u) => {
       if (!u || !socket) return;
-      const mappedUser = { ...u, id: u._id };
+      const mappedUser = { ...u, id: u._id }; // ⚠️ garantir id côté serveur
       socket.__localUser = mappedUser;
       if (!socket.connected) socket.connect();
       socket.emit("userConnected", mappedUser);
@@ -95,11 +96,7 @@ export const SocketProvider = ({ children }) => {
     [socket]
   );
 
-  const emit = useCallback(
-    (event, payload) => socket?.emit(event, payload),
-    [socket]
-  );
-
+  const emit = useCallback((event, payload) => socket?.emit(event, payload), [socket]);
   const on = useCallback(
     (event, cb) => {
       if (!socket) return;
