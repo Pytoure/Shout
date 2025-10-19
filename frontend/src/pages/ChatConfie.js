@@ -144,14 +144,29 @@ const handleSend = async () => {
 
   const textToSend = input.trim();
   const tempId = `tmp-${Date.now()}`;
+
+  // 🔹 Ajout du message local temporaire
   setMessages((prev) => [
     ...prev,
-    { _id: tempId, text: textToSend, sender: "me", createdAt: new Date().toISOString() },
+    {
+      _id: tempId,
+      text: textToSend,
+      sender: "me",
+      createdAt: new Date().toISOString(),
+    },
   ]);
   setInput("");
 
-  // 🔹 Trouver le bon destinataire
+  // 🔹 Déterminer le bon destinataire
   const receiverId = pair.user1Id === user._id ? pair.user2Id : pair.user1Id;
+
+  // 🔹 Déterminer le roomId correct
+  const currentRoom = pair?.roomId || pair?.pairId;
+  if (!currentRoom) {
+    toast.error("Impossible d’envoyer le message : roomId introuvable.");
+    console.error("❌ RoomId manquant pour l'envoi du message", pair);
+    return;
+  }
 
   try {
     // 🔹 Sauvegarde côté API
@@ -160,26 +175,31 @@ const handleSend = async () => {
       text: textToSend,
     });
 
-    // 🔹 Met à jour l’ID du message temporaire avec celui du serveur
+    // 🔹 Mise à jour de l’ID du message temporaire
     setMessages((prev) =>
       prev.map((m) => (m._id === tempId ? { ...m, _id: saved._id } : m))
     );
 
-    // 🔹 Émission socket pour actualisation en temps réel
-    socket.emit("newMessage", {
-      roomId: pair.roomId,
+    // 🔹 Émission socket via l’événement attendu par le serveur
+    socket.emit("sendMessage", {
+      roomId: currentRoom,
       text: textToSend,
       senderId: user._id,
       receiverId,
       createdAt: new Date().toISOString(),
     });
 
-    console.log("💬 Message envoyé via socket :", { receiverId, textToSend });
+    console.log("💬 Message envoyé via socket :", {
+      roomId: currentRoom,
+      receiverId,
+      textToSend,
+    });
   } catch (err) {
-    console.error("sendMessageToPeer error:", err);
+    console.error("❌ sendMessageToPeer error:", err);
     toast.error("Erreur lors de l'envoi du message.");
   }
 };
+
 
   // --- Demande anonymat ---
 const requestAnonymity = async () => {
