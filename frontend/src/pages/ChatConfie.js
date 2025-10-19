@@ -140,6 +140,13 @@ const ChatConfie = () => {
 
   // --- Envoi de message ---
   const handleSend = async () => {
+    console.log("🟢 handleSend déclenché :", {
+  input,
+  pair,
+  user,
+  token: user?.token,
+  roomId: pair?.roomId,
+});
     if (!input.trim() || !pair || !user?.token) return;
 
     const textToSend = input.trim();
@@ -177,7 +184,15 @@ const ChatConfie = () => {
         prev.map((m) => (m._id === tempId ? { ...m, _id: saved._id } : m))
       );
 
+    
       // 🔹 Émission socket
+      console.log("🚀 Envoi socket :", {
+        currentRoom,
+        receiverId,
+        textToSend,
+        senderId: user._id,
+      });
+
       socket.emit("sendMessage", {
         roomId: currentRoom,
         text: textToSend,
