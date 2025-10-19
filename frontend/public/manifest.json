@@ -3,28 +3,36 @@
   "name": "Shout",
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#0D2D6B",        
-  "background_color": "#A0D8FF",   
+  "theme_color": "#0D2D6B",
+  "background_color": "#A0D8FF",
+  "orientation": "portrait-primary",
+  "scope": ".",
   "icons": [
     {
       "src": "Shout192.png",
-      "type": "image/png",
-      "sizes": "192x192"
+      "sizes": "192x192",
+      "type": "image/png"
     },
     {
       "src": "Shout256.png",
-      "type": "image/png",
-      "sizes": "256x256"
+      "sizes": "256x256",
+      "type": "image/png"
     },
     {
       "src": "Shout384.png",
-      "type": "image/png",
-      "sizes": "384x384"
+      "sizes": "384x384",
+      "type": "image/png"
     },
     {
       "src": "Shout512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "Shout-maskable.png",
+      "sizes": "512x512",
       "type": "image/png",
-      "sizes": "512x512"
+      "purpose": "maskable"
     }
   ]
 }
