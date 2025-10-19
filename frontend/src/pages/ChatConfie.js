@@ -132,32 +132,42 @@ const ChatConfie = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // --- Envoi de message ---
-  const handleSend = async () => {
-    if (!input.trim() || !pair?.pairId || !user?.token) return;
+ const handleSend = async () => {
+  if (!input.trim() || !pair || !user?.token) return;
 
-    const textToSend = input.trim();
-    const tempId = `tmp-${Date.now()}`;
-    setMessages((prev) => [
-      ...prev,
-      { _id: tempId, text: textToSend, sender: "me", createdAt: new Date().toISOString() },
-    ]);
-    setInput("");
+  const textToSend = input.trim();
+  const tempId = `tmp-${Date.now()}`;
+  setMessages((prev) => [
+    ...prev,
+    { _id: tempId, text: textToSend, sender: "me", createdAt: new Date().toISOString() },
+  ]);
+  setInput("");
 
-    try {
-      const saved = await sendMessageToPeer(user.token, {
-        receiverId: pair.pairId,
-        text: textToSend,
-      });
+  // Trouver l'ID du destinataire
+  const receiverId = pair.user1Id === user.id ? pair.user2Id : pair.user1Id;
 
-      setMessages((prev) =>
-        prev.map((m) => (m._id === tempId ? { ...m, _id: saved._id } : m))
-      );
-    } catch (err) {
-      console.error("sendMessageToPeer error:", err);
-      toast.error("Erreur lors de l'envoi du message.");
-    }
-  };
+  try {
+    const saved = await sendMessageToPeer(user.token, {
+      receiverId, // <- ici l'ID réel du peer
+      text: textToSend,
+    });
+
+    setMessages((prev) =>
+      prev.map((m) => (m._id === tempId ? { ...m, _id: saved._id } : m))
+    );
+
+    // Émettre sur socket pour que l'autre reçoive instantanément
+    socket.emit("newMessage", {
+      roomId: pair.roomId,
+      text: textToSend,
+      senderId: user.id,
+      receiverId,
+    });
+  } catch (err) {
+    console.error("sendMessageToPeer error:", err);
+    toast.error("Erreur lors de l'envoi du message.");
+  }
+};
 
   // --- Demande anonymat ---
   const requestAnonymity = async () => {
