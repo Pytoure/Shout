@@ -14,7 +14,7 @@ const normalizeMessage = (msg, userId) => ({
   roomId: msg.roomId || null,
 });
 
-// -------------------- CONNECT TO PAIR --------------------
+// -------------------- CONNECT TO PAIR -------------------- ._id
 // -------------------- CONNECT TO PAIR (debug version) --------------------
 exports.connectToPair = async (req, res) => {
   try {
