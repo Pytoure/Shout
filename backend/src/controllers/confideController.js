@@ -21,7 +21,7 @@ exports.connectToPair = async (req, res) => {
     const io = getIo();
     const onlineUsers = getOnlineUsers();
     const { emotion, preferredGender } = req.body;
-    const userId = req.user.id;
+    const userId = req.user._id;
 
     console.log("\n🔎 [connectToPair] Nouvelle tentative de connexion...");
     console.log("👤 userId:", userId);
@@ -94,7 +94,7 @@ exports.respondToRequest = async (req, res) => {
     const io = getIo();
     const onlineUsers = getOnlineUsers();
     const { senderId, accept } = req.body;
-    const currentUser = await User.findById(req.user.id);
+    const currentUser = await User.findById(req.user._id);
 
     if (!currentUser || !currentUser.pendingRequest || currentUser.pendingRequest.toString() !== senderId)
       return res.status(400).json({ success: false, message: "Aucune demande correspondante." });
@@ -172,7 +172,7 @@ exports.respondToRequest = async (req, res) => {
 // -------------------- GET PENDING REQUESTS --------------------
 exports.getPendingRequests = async (req, res) => {
   try {
-    const user = await User.findById(req.user.id);
+    const user = await User.findById(req.user._id);
     if (!user) return res.status(404).json({ success: false, message: "Utilisateur introuvable." });
 
     const pendingRequests = await User.find({ pendingRequest: user._id });
@@ -186,7 +186,7 @@ exports.getPendingRequests = async (req, res) => {
 // -------------------- CHECK PENDING STATUS --------------------
 exports.checkPendingStatus = async (req, res) => {
   try {
-    const user = await User.findById(req.user.id);
+    const user = await User.findById(req.user._id);
     if (!user) return res.status(404).json({ success: false, message: "Utilisateur introuvable." });
 
     res.json({
@@ -204,7 +204,7 @@ exports.checkPendingStatus = async (req, res) => {
 exports.sendMessage = async (req, res) => {
   try {
     const { receiverId, text, anonymityRequested, roomId } = req.body;
-    const senderId = req.user.id;
+    const senderId = req.user._id;
 
     if (!receiverId || !text?.trim()) {
       return res.status(400).json({ success: false, message: "Texte ou destinataire manquant." });
@@ -248,7 +248,7 @@ exports.sendMessage = async (req, res) => {
 // -------------------- ANONYMITY REQUEST --------------------
 exports.requestAnonymity = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user._id;
     const { pairId } = req.body;
     console.log("👤 requestAnonymity called", { userId, pairId });
 
@@ -284,7 +284,7 @@ exports.requestAnonymity = async (req, res) => {
 // -------------------- REVEAL ANONYMITY --------------------
 exports.revealAnonymity = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user._id;
     const { pairId } = req.body;
     console.log("🟢 revealAnonymity called", { userId, pairId });
 
@@ -324,7 +324,7 @@ exports.revealAnonymity = async (req, res) => {
 // -------------------- GET MESSAGES --------------------
 exports.getMessages = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user._id;
     const { pairId } = req.params;
 
     console.log("📥 getMessages called");

@@ -45,11 +45,11 @@ function initializeSocket(server) {
     // --- Connexion utilisateur ---
     socket.on("userConnected", (user) => {
       if (!user?.id) {
-        console.warn("⚠️ [2] userConnected appelé sans user.id");
+        console.warn("⚠️ [2] userConnected appelé sans user._id");
         return;
       }
 
-      const userId = user.id.toString();
+      const userId = user._id.toString();
       if (!onlineUsers.has(userId)) onlineUsers.set(userId, new Set());
       onlineUsers.get(userId).add(socket.id);
 
