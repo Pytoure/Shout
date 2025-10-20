@@ -3,23 +3,31 @@ import React, { createContext, useContext, useEffect, useRef, useCallback } from
 import { io } from "socket.io-client";
 import { useAuth } from "./AuthContext";
 
+// ===============================
+// 🔧 CONFIGURATION DE BASE
+// ===============================
 const BACKEND_BASE = process.env.REACT_APP_BACKEND_URL || "https://shout-backend.onrender.com";
 const SocketContext = createContext();
 
-// 🔹 Normalisation de l’utilisateur
+// 🔹 Fonction utilitaire pour normaliser un utilisateur
 export const getSocketUser = (user) => ({
-  id: user._id,
-  userId: user._id,
-  username: user.username,
-  gender: user.gender,
-  emotion: user.emotion || null,
+  id: user?._id,
+  userId: user?._id,
+  username: user?.username,
+  gender: user?.gender,
+  emotion: user?.emotion || null,
 });
 
+// ===============================
+// 🔌 SOCKET PROVIDER
+// ===============================
 export const SocketProvider = ({ children }) => {
   const { user } = useAuth();
   const socketRef = useRef(null);
 
-  // --- Connexion persistante unique ---
+  // -------------------------------
+  // 1️⃣ Initialisation du socket
+  // -------------------------------
   useEffect(() => {
     if (!socketRef.current) {
       socketRef.current = io(BACKEND_BASE, {
@@ -54,7 +62,7 @@ export const SocketProvider = ({ children }) => {
     socket.on("connect_error", handleError);
     socket.on("reconnect_attempt", handleReconnectAttempt);
 
-    // --- Debug status toutes les 2s ---
+    // --- Debug automatique (toutes les 2s)
     const interval = setInterval(() => {
       console.groupCollapsed("🟢 Socket Status");
       console.log("Socket ID:", socket.id);
@@ -75,7 +83,9 @@ export const SocketProvider = ({ children }) => {
 
   const socket = socketRef.current;
 
-  // --- Méthode connectUser ---
+  // -------------------------------
+  // 2️⃣ Fonctions utilitaires
+  // -------------------------------
   const connectUser = useCallback(
     (u) => {
       if (!u) return;
@@ -84,38 +94,43 @@ export const SocketProvider = ({ children }) => {
         return;
       }
       const socket = socketRef.current;
-
       const mappedUser = {
         ...u,
         id: u.id || u._id || u.userId,
         userId: u.userId || u._id || u.id,
       };
-
       socket.__localUser = mappedUser;
       console.log("🧩 Données envoyées à userConnected :", mappedUser);
-
       if (!socket.connected) socket.connect();
       socket.emit("userConnected", mappedUser);
     },
     []
   );
 
-  // 🔁 Reconnecter dès que user change
+  // 🔁 Reconnecte si le user change
   useEffect(() => {
     if (user && socketRef.current) connectUser(user);
   }, [user, connectUser]);
 
-  const disconnectUser = useCallback(
-    (u) => {
-      if (!u || !socketRef.current) return;
-      const socket = socketRef.current;
-      const userId = u.id || u._id;
-      socket.emit("userDisconnected", userId);
-    },
-    []
-  );
+  const disconnectUser = useCallback((u) => {
+    if (!u || !socketRef.current) return;
+    const socket = socketRef.current;
+    const userId = u.id || u._id;
+    socket.emit("userDisconnected", userId);
+  }, []);
 
-  const emit = useCallback((event, payload) => socketRef.current?.emit(event, payload), []);
+  // -------------------------------
+  // 3️⃣ Emission & Écoute
+  // -------------------------------
+  const emit = useCallback((event, payload) => {
+    if (!socketRef.current) {
+      console.error("❌ Tentative d'émission sans socket initialisé !");
+      return;
+    }
+    console.log(`🚀 Emission "${event}" :`, payload);
+    socketRef.current.emit(event, payload);
+  }, []);
+
   const on = useCallback((event, cb) => {
     if (!socketRef.current) return;
     const socket = socketRef.current;
@@ -123,12 +138,59 @@ export const SocketProvider = ({ children }) => {
     return () => socket.off(event, cb);
   }, []);
 
+  // -------------------------------
+  // 4️⃣ Gestion sons & notifications
+  // -------------------------------
+  const playSound = (fileName) => {
+    try {
+      const audio = new Audio(`/sounds/${fileName}`);
+      audio.volume = 0.8;
+      audio.play().catch(() => console.warn("🔇 Impossible de jouer le son :", fileName));
+    } catch (err) {
+      console.warn("⚠️ Erreur audio :", err);
+    }
+  };
+
+  const showNotification = (title, body, icon = "/icons/message.png", badge = "/icons/badge.png") => {
+    if (!("Notification" in window)) return;
+
+    if (Notification.permission === "granted") {
+      new Notification(title, { body, icon, badge });
+    } else if (Notification.permission !== "denied") {
+      Notification.requestPermission().then((perm) => {
+        if (perm === "granted") {
+          new Notification(title, { body, icon, badge });
+        }
+      });
+    }
+  };
+
+  // Écoute globale des nouveaux messages pour lecture audio + notif
+  useEffect(() => {
+    if (!socketRef.current) return;
+    const socket = socketRef.current;
+
+    const handleNewMessage = (msg) => {
+      console.log("💬 Nouveau message reçu :", msg);
+      playSound("message.mp3");
+      showNotification("Nouveau message", msg.text || "Quelqu’un t’a envoyé un message !");
+    };
+
+    socket.on("newMessage", handleNewMessage);
+    return () => socket.off("newMessage", handleNewMessage);
+  }, []);
+
+  // -------------------------------
+  // 5️⃣ Valeur du contexte
+  // -------------------------------
   return (
     <SocketContext.Provider
       value={{
         socket,
         connectUser,
         disconnectUser,
+        emit,
+        on,
         sendPairRequest: (p) => emit("requestPair", p),
         respondPairRequest: (p) => emit("respondToRequest", p),
         onNewPairRequest: (cb) => on("newPairRequest", cb),
@@ -142,6 +204,8 @@ export const SocketProvider = ({ children }) => {
         onAnonymityRevealed: (cb) => on("anonymityRevealed", cb),
         joinRoom: (roomId) => emit("joinRoom", roomId),
         leaveRoom: (roomId) => emit("leaveRoom", roomId),
+        playSound,
+        showNotification,
       }}
     >
       {children}
@@ -149,4 +213,7 @@ export const SocketProvider = ({ children }) => {
   );
 };
 
+// ===============================
+// 🔁 Hook d’accès
+// ===============================
 export const useSocket = () => useContext(SocketContext);

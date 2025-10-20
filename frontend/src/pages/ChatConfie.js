@@ -1,3 +1,4 @@
+// src/pages/ChatConfie.js
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { AiOutlineArrowLeft, AiOutlineSend } from "react-icons/ai";
@@ -13,13 +14,21 @@ import "react-toastify/dist/ReactToastify.css";
 import { useSocket, getSocketUser } from "../context/SocketContext";
 import { useAuth } from "../context/AuthContext";
 
+/**
+ * ChatConfie - composant de chat robuste
+ * - Affichage responsive
+ * - Envoi optimiste + socket
+ * - Normalisation / déduplication des messages
+ * - Notifications sonores (si présent)
+ */
+
 const ChatConfie = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const initialPair = location.state || null;
   const initialEmotion = location.state?.emotion || null;
 
-  const { socket, connectUser, disconnectUser } = useSocket();
+  const { socket, connectUser, disconnectUser, playSound } = useSocket();
   const { user } = useAuth();
 
   const [pair, setPair] = useState(initialPair);
@@ -28,65 +37,124 @@ const ChatConfie = () => {
   const [input, setInput] = useState("");
   const [anonymityRequestSent, setAnonymityRequestSent] = useState(false);
   const [anonymityRevealed, setAnonymityRevealed] = useState(false);
-  const [roomId, setRoomId] = useState(pair?.roomId || null);
+  const [roomId, setRoomId] = useState(initialPair?.roomId || initialPair?.pairId || null);
+  const [sending, setSending] = useState(false); // pour désactiver le bouton pendant l'envoi
+  const [loadingMessages, setLoadingMessages] = useState(false);
 
   const messagesEndRef = useRef(null);
 
-  // --- Normalisation des messages ---
+  // --- Helper: jouer son de notification (fallback local si useSocket ne l'expose pas) ---
+  const playMessageSound = useCallback(() => {
+    try {
+      if (typeof playSound === "function") {
+        playSound("message.mp3");
+        return;
+      }
+      const audio = new Audio("/sounds/message.mp3");
+      audio.volume = 0.6;
+      audio.play().catch(() => {});
+    } catch (err) {
+      console.warn("Impossible de jouer le son de message :", err);
+    }
+  }, [playSound]);
+
+  // --- Normalisation des messages entrants / locaux ---
   const normalizeMessage = useCallback(
     (msg) => {
       if (!msg) return null;
-      return {
-        _id: msg._id || msg.id || `tmp-${Date.now()}`,
-        text: typeof msg.text === "string" ? msg.text : "",
-        senderId: msg.senderId,
-        sender: msg.sender === "me" || msg.sender === "peer"
+      const id = msg._id || msg.id || msg._id?.toString() || `tmp-${Date.now()}-${Math.random()}`;
+      const text = typeof msg.text === "string" ? msg.text : String(msg.text || "");
+      const senderId = msg.senderId || msg.sender || msg.from || null;
+      const sender =
+        msg.sender === "me" || msg.sender === "peer"
           ? msg.sender
-          : msg.senderId === user._id
+          : senderId && user?._id && senderId.toString() === user._id.toString()
           ? "me"
-          : "peer",
-        createdAt: msg.createdAt || new Date().toISOString(),
-        anonymityRequested: msg.anonymityRequested || false,
-        anonymityRevealed: msg.anonymityRevealed || false,
+          : "peer";
+      const createdAt = msg.createdAt || new Date().toISOString();
+      return {
+        _id: id,
+        text,
+        senderId,
+        sender,
+        createdAt,
+        anonymityRequested: !!msg.anonymityRequested,
+        anonymityRevealed: !!msg.anonymityRevealed,
         roomId: msg.roomId || pair?.roomId || pair?.pairId || "unknown",
+        raw: msg,
       };
     },
-    [user._id, pair]
+    [user?._id, pair]
   );
 
-  // --- Connexion socket ---
+  // --- Déduplication : si message identique (text + createdAt) existe, on ignore ---
+  const pushMessageIfUnique = useCallback((incoming) => {
+    if (!incoming) return;
+    setMessages((prev) => {
+      const exists = prev.some(
+        (m) =>
+          (m._id && incoming._id && m._id === incoming._id) ||
+          (m.text === incoming.text && Math.abs(new Date(m.createdAt) - new Date(incoming.createdAt)) < 2000)
+      );
+      if (exists) return prev;
+      return [...prev, incoming];
+    });
+  }, []);
+
+  // --- Scroll down helper (smooth, but fallback) ---
+  const scrollToBottom = useCallback(() => {
+    try {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    } catch {
+      messagesEndRef.current?.scrollIntoView();
+    }
+  }, []);
+
+  // --- Connexion socket initiale (pour envoyer userConnected & rejoindre la room) ---
   useEffect(() => {
     if (!user?._id || !socket) return;
 
     connectUser(getSocketUser(user));
-    console.log("💡 ChatConfie: utilisateur connecté via socket", user._id);
+    console.log("ChatConfie: utilisateur connecté via socket", user._id);
 
-    if (roomId) {
-      socket.emit("joinRoom", roomId);
-      console.log("💡 ChatConfie: joint la room", roomId);
+    // join if we already have roomId
+    const r = roomId || pair?.roomId || pair?.pairId;
+    if (r) {
+      socket.emit("joinRoom", r);
+      setRoomId(r);
+      console.log("ChatConfie: joint la room", r);
     }
 
     return () => {
-      if (roomId) socket.emit("leaveRoom", roomId);
+      const rLeave = roomId || pair?.roomId || pair?.pairId;
+      if (rLeave) socket.emit("leaveRoom", rLeave);
       disconnectUser(user._id);
-      console.log("💡 ChatConfie: utilisateur déconnecté", user._id);
+      console.log("ChatConfie: utilisateur déconnecté", user._id);
     };
-  }, [user, connectUser, disconnectUser, socket, roomId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, socket]);
 
-  // --- Écoute des événements socket ---
+  // --- Écoute des événements socket (newMessage, pairConfirmed, anonymity events) ---
   useEffect(() => {
     if (!socket) return;
 
     const handleNewMessage = (msg) => {
       const normalized = normalizeMessage(msg);
-      if (!normalized || normalized.roomId !== roomId) return;
-      setMessages((prev) => [...prev, normalized]);
+      if (!normalized) return;
+      // si room mismatch, ignore
+      if (roomId && normalized.roomId !== roomId) return;
+      pushMessageIfUnique(normalized);
+
+      // joue son si c'est peer (et pas le message qu'on vient d'envoyer nous-mêmes)
+      if (normalized.sender === "peer") playMessageSound();
     };
 
     const handlePairConfirmed = ({ pair: peerUser, roomId: newRoomId }) => {
-      setPair({ ...peerUser, roomId: newRoomId });
+      // set pair + room et rejoins room
+      setPair((prev) => ({ ...prev, ...peerUser, roomId: newRoomId }));
       setRoomId(newRoomId);
       socket.emit("joinRoom", newRoomId);
+      console.log("pairConfirmed:", peerUser, "room:", newRoomId);
     };
 
     const handleAnonymityRequest = ({ senderId, senderName, receiverId }) => {
@@ -98,7 +166,7 @@ const ChatConfie = () => {
     const handleAnonymityRevealed = ({ senderId, senderName, senderAvatar, receiverId }) => {
       const isForThisChat =
         receiverId === user._id &&
-        (pair?.user1Id === senderId || pair?.user2Id === senderId);
+        (pair?.user1Id === senderId || pair?.user2Id === senderId || pair?.receiverId === senderId);
 
       if (!isForThisChat) return;
 
@@ -122,102 +190,127 @@ const ChatConfie = () => {
       socket.off("anonymityRequested", handleAnonymityRequest);
       socket.off("anonymityRevealed", handleAnonymityRevealed);
     };
-  }, [socket, roomId, pair?.user1Id, pair?.user2Id, normalizeMessage, user._id]);
+  }, [socket, normalizeMessage, pushMessageIfUnique, roomId, pair, playMessageSound, user._id]);
 
-  // --- Chargement initial des messages ---
+  // --- Chargement initial des messages via API si pair.pairId disponible ---
   useEffect(() => {
     const loadMessages = async () => {
-      if (!pair?.pairId || !user?.token) return;
+      if (!pair?.pairId) return;
+      if (!user?.token) {
+        // on peut toujours afficher les messages via socket (historique côté serveur non accessible)
+        console.warn("Pas de token pour fetchMessages, affichage en temps réel uniquement.");
+        return;
+      }
 
+      setLoadingMessages(true);
       try {
         const data = await fetchMessages(user.token, pair.pairId);
-        const normalized = (data || []).map(normalizeMessage);
-        setMessages(normalized);
+        const normalized = (data || []).map(normalizeMessage).filter(Boolean);
+        // remplacer l'historique par l'historique serveur (déduplication simple)
+        setMessages((prev) => {
+          const merged = [...normalized];
+          // ajouter les messages locaux non sauvegardés (tmp-...) qui n'existent pas côté serveur
+          for (const m of prev) {
+            if (m._id?.toString().startsWith("tmp-")) {
+              const dup = merged.some((x) => x.text === m.text && Math.abs(new Date(x.createdAt) - new Date(m.createdAt)) < 2000);
+              if (!dup) merged.push(m);
+            }
+          }
+          return merged;
+        });
       } catch (err) {
         console.error("fetchMessages error:", err);
         toast.error("Erreur lors du chargement des messages.");
+      } finally {
+        setLoadingMessages(false);
       }
     };
 
     loadMessages();
-  }, [pair, user.token, normalizeMessage]);
+  }, [pair?.pairId, user?.token, normalizeMessage]);
 
-  // --- Scroll automatique ---
+  // --- Scroll automatique quand messages changent ---
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    scrollToBottom();
+  }, [messages, scrollToBottom]);
 
-  // --- Envoi de message ---
+  // --- Envoi de message (optimistic + socket) ---
   const handleSend = async () => {
-    if (!input.trim() || !pair) return;
+    if (!input.trim() || !pair || sending) return;
 
     const textToSend = input.trim();
     const tempId = `tmp-${Date.now()}`;
 
-    setMessages((prev) => [
-      ...prev,
-      {
-        _id: tempId,
-        text: textToSend,
-        sender: "me",
-        createdAt: new Date().toISOString(),
-      },
-    ]);
+    // Optimistic insert local
+    const optimistic = {
+      _id: tempId,
+      text: textToSend,
+      sender: "me",
+      senderId: user._id,
+      createdAt: new Date().toISOString(),
+      roomId: pair?.roomId || pair?.pairId,
+      pending: true,
+    };
+    setMessages((prev) => [...prev, optimistic]);
     setInput("");
+    setSending(true);
 
     const receiverId =
       pair.receiverId || (pair.user1Id === user._id ? pair.user2Id : pair.user1Id);
     const currentRoom = pair?.roomId || pair?.pairId;
 
-    if (!currentRoom) {
-      toast.error("Impossible d’envoyer le message : roomId introuvable.");
+    if (!currentRoom || !socket) {
+      toast.error("Impossible d’envoyer le message : connexion manquante ou room introuvable.");
+      setSending(false);
       return;
     }
 
+    // Try API save if token exists, but do not block socket emit on failure
+    let saved = null;
+    if (user?.token) {
+      try {
+        saved = await sendMessageToPeer(user.token, { receiverId, text: textToSend });
+      } catch (apiErr) {
+        console.warn("Erreur API sendMessageToPeer (on continue via socket) :", apiErr);
+      }
+    }
+
+    // Emit socket (server will save and broadcast)
     try {
-      let saved = null;
-      if (user?.token) {
-        try {
-          saved = await sendMessageToPeer(user.token, { receiverId, text: textToSend });
-        } catch (apiErr) {
-          console.warn("⚠️ Erreur API, on continue via socket :", apiErr);
-        }
-      }
-
-      if (saved?._id) {
-        setMessages((prev) =>
-          prev.map((m) => (m._id === tempId ? { ...m, _id: saved._id } : m))
-        );
-      }
-
-      socket.emit("sendMessage", {
+      const payload = {
         roomId: currentRoom,
         text: textToSend,
         senderId: user._id,
         receiverId,
         anonymityRequested: false,
-      });
+      };
+      socket.emit("sendMessage", payload);
+      // If API returned saved message with _id, swap optimistic ID
+      if (saved?._id) {
+        setMessages((prev) => prev.map((m) => (m._id === tempId ? { ...m, _id: saved._id, pending: false } : m)));
+      } else {
+        // leave optimistic id; backend will emit newMessage and de-duplication will avoid duplicates
+        setMessages((prev) => prev.map((m) => (m._id === tempId ? { ...m, pending: false } : m)));
+      }
     } catch (err) {
-      console.error("❌ Erreur lors de l'envoi :", err);
+      console.error("Erreur socket emit sendMessage :", err);
       toast.error("Erreur lors de l'envoi du message.");
+    } finally {
+      setSending(false);
     }
   };
 
   // --- Demande anonymat ---
   const requestAnonymity = async () => {
-    if (!pair?.roomId || !user?.token) return;
+    if (!pair?.roomId) {
+      toast.error("Données manquantes pour la demande d'anonymat.");
+      return;
+    }
     const receiverId = pair.user1Id === user._id ? pair.user2Id : pair.user1Id;
-
     try {
-      await requestAnonymityAPI(user.token, pair.roomId);
+      if (user?.token) await requestAnonymityAPI(user.token, pair.roomId);
       setAnonymityRequestSent(true);
-
-      socket.emit("requestAnonymity", {
-        senderId: user._id,
-        senderName: user.username,
-        receiverId,
-      });
-
+      socket?.emit("requestAnonymity", { senderId: user._id, senderName: user.username, receiverId });
       toast.success("Demande d'anonymat envoyée.");
     } catch (err) {
       console.error("requestAnonymity error:", err);
@@ -227,25 +320,16 @@ const ChatConfie = () => {
 
   // --- Levée anonymat ---
   const revealAnonymity = async () => {
-    if (!pair?.roomId || !user?.token) return;
+    if (!pair?.roomId) {
+      toast.error("Données manquantes pour lever l'anonymat.");
+      return;
+    }
     const receiverId = pair.user1Id === user._id ? pair.user2Id : pair.user1Id;
-
     try {
-      const data = await revealAnonymityAPI(user.token, pair.roomId);
+      const data = user?.token ? await revealAnonymityAPI(user.token, pair.roomId) : { senderName: user.username, senderAvatar: null };
       setAnonymityRevealed(true);
-      setPair((prev) => ({
-        ...prev,
-        username: data.senderName || user.username,
-        avatar: data.senderAvatar || null,
-      }));
-
-      socket.emit("revealAnonymity", {
-        senderId: user._id,
-        senderName: data.senderName || user.username,
-        senderAvatar: data.senderAvatar || null,
-        receiverId,
-      });
-
+      setPair((prev) => ({ ...prev, username: data.senderName || user.username, avatar: data.senderAvatar || null }));
+      socket?.emit("revealAnonymity", { senderId: user._id, senderName: data.senderName || user.username, senderAvatar: data.senderAvatar || null, receiverId });
       toast.success("Anonymat levé !");
     } catch (err) {
       console.error("revealAnonymity error:", err);
@@ -253,14 +337,38 @@ const ChatConfie = () => {
     }
   };
 
-  if (!pair) {
+  // --- UI: rendu d'un message (sécurisé) ---
+  const MessageBubble = ({ m }) => {
+    if (!m) return null;
+    const isMe = m.sender === "me";
     return (
-      <div className="min-h-screen flex items-center justify-center text-gray-500">
-        Aucun pair sélectionné. Retournez à Me confier.
+      <div
+        className={`flex items-end gap-2 ${isMe ? "justify-end" : "justify-start"}`}
+        aria-live="polite"
+      >
+        {!isMe && (
+          <div className="w-8 h-8 flex-shrink-0">
+            {anonymityRevealed && pair?.avatar ? (
+              <img src={pair.avatar} alt={pair.username || "Peer"} className="w-8 h-8 rounded-full object-cover" />
+            ) : (
+              <div className="w-8 h-8 rounded-full bg-gray-300 flex items-center justify-center text-xs text-white">A</div>
+            )}
+          </div>
+        )}
+        <div
+          className={`max-w-[80%] break-words p-3 rounded-2xl shadow-sm ${
+            isMe ? "bg-blue-100 self-end text-gray-800" : "bg-gray-200 self-start text-gray-800"
+          } ${isMe ? "rounded-br-none" : "rounded-bl-none"}`}
+        >
+          {!isMe && <div className="text-xs text-gray-600 mb-1 font-medium">{anonymityRevealed ? pair.username : "Anonyme"}</div>}
+          <div>{m.text}</div>
+          <div className="text-[10px] text-gray-500 mt-1 text-right">{new Date(m.createdAt).toLocaleTimeString()}</div>
+        </div>
       </div>
     );
-  }
+  };
 
+  // --- Render ---
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col pt-16">
       <ToastContainer position="top-right" autoClose={3000} />
@@ -271,6 +379,7 @@ const ChatConfie = () => {
           <button
             onClick={() => navigate(-1)}
             className="text-gray-700 hover:text-blue-600 flex items-center gap-2"
+            aria-label="Retour"
           >
             <AiOutlineArrowLeft className="text-2xl" />
           </button>
@@ -287,48 +396,35 @@ const ChatConfie = () => {
             <>
               <button
                 onClick={requestAnonymity}
-                className={`p-2 rounded-full ${
-                  anonymityRequestSent ? "bg-gray-200 text-gray-400" : "bg-blue-600 text-white"
-                }`}
+                className={`p-2 rounded-full ${anonymityRequestSent ? "bg-gray-200 text-gray-400" : "bg-blue-600 text-white"}`}
+                aria-label="Demander anonymat"
               >
                 <FaUserSecret />
               </button>
-              <button
-                onClick={revealAnonymity}
-                className="p-2 rounded-full bg-green-600 text-white"
-              >
+              <button onClick={revealAnonymity} className="p-2 rounded-full bg-green-600 text-white" aria-label="Lever anonymat">
                 <FaUserCheck />
               </button>
             </>
           )}
-          {anonymityRevealed && pair.avatar && (
+          {anonymityRevealed && pair?.avatar && (
             <img src={pair.avatar} alt={pair.username} className="w-10 h-10 rounded-full" />
           )}
         </div>
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 mt-20 space-y-3">
-        {messages.length === 0 && (
-          <p className="text-gray-400 text-center mt-10">
-            Commencez la conversation en toute confiance ! 🌟
-          </p>
+      <div className="flex-1 overflow-y-auto p-4 mt-20 space-y-3" role="log" aria-live="polite">
+        {loadingMessages && (
+          <div className="text-center text-gray-500 py-4">Chargement des messages…</div>
         )}
+        {!loadingMessages && messages.length === 0 && (
+          <p className="text-gray-400 text-center mt-10">Commencez la conversation en toute confiance ! 🌟</p>
+        )}
+
         {messages.map((msg) =>
-          msg?._id && typeof msg.text === "string" ? (
-            <div
-              key={msg._id}
-              className={`max-w-[70%] p-3 rounded-xl ${
-                msg.sender === "me" ? "bg-blue-100 self-end" : "bg-gray-200 self-start"
-              }`}
-            >
-              {msg.sender === "peer" && (
-                <strong>{anonymityRevealed ? `${pair.username}: ` : "Anonyme: "}</strong>
-              )}
-              {msg.text}
-            </div>
-          ) : null
+          msg?._id && typeof msg.text === "string" ? <MessageBubble key={msg._id} m={msg} /> : null
         )}
+
         <div ref={messagesEndRef} />
       </div>
 
@@ -340,11 +436,19 @@ const ChatConfie = () => {
           className="flex-1 p-2 border rounded-xl focus:ring-2 focus:ring-blue-400 mr-2"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && handleSend()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              handleSend();
+            }
+          }}
+          aria-label="Votre message"
         />
         <button
           onClick={handleSend}
-          className="bg-blue-600 text-white p-3 rounded-xl hover:bg-blue-700 transition"
+          disabled={sending || !input.trim()}
+          className={`p-3 rounded-xl transition ${sending || !input.trim() ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-blue-600 text-white hover:bg-blue-700"}`}
+          aria-label="Envoyer message"
         >
           <AiOutlineSend className="text-xl" />
         </button>

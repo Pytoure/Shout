@@ -24,11 +24,11 @@ const NotificationContext = createContext();
 
 export const NotificationProvider = ({ children }) => {
   const socketContext = useSocket();
-  const socket = socketContext?.socket; // ✅ sécurisation du socket
+  const socket = socketContext?.socket;
   const [list, setList] = useState([]);
   const token = localStorage.getItem("token");
 
-  // --- Marquer comme lu localement et côté backend ---
+  // --- Marquer comme lu ---
   const markNotificationReadAndLocal = useCallback(async (id) => {
     try {
       if (!token) return;
@@ -41,7 +41,7 @@ export const NotificationProvider = ({ children }) => {
     }
   }, [token]);
 
-  // --- Notifications push navigateur ---
+  // --- Gestion affichage et son ---
   const showPushNotification = useCallback((notif) => {
     if (!("Notification" in window)) return;
     if (Notification.permission === "default") {
@@ -52,38 +52,38 @@ export const NotificationProvider = ({ children }) => {
 
     let title = "";
     let icon = "/icons/notification.png";
-    let sound = null;
+    let sound = "/sounds/notification_default.mp3";
 
+    // 🔹 Attribution des icônes et sons selon le type
     switch (notif.type) {
       case "pair_request":
         title = notif.sender?.username
           ? `${notif.sender.username} veut se connecter`
           : "Nouvelle demande de pair";
-        icon = "/icons/pair_request.png";
-        sound = "/sounds/pair_request.mp3";
+        icon = "/icons/message.png"; // on peut mettre ton logo ici si tu veux
+        sound = "/sounds/message.mp3";
         break;
+
       case "message":
         title = notif.sender?.username || "Nouveau message";
         icon = "/icons/message.png";
         sound = "/sounds/message.mp3";
         break;
+
       case "shout":
         title = notif.sender?.username || "Nouveau shout";
-        icon = `/icons/shout_${notif.emotion || "default"}.png`;
-        switch (notif.emotion) {
-          case "happy": sound = "/sounds/happy.mp3"; break;
-          case "sad": sound = "/sounds/sad.mp3"; break;
-          case "angry": sound = "/sounds/angry.mp3"; break;
-          default: sound = "/sounds/notification_default.mp3"; break;
-        }
+        icon = "/icons/message.png";
+        sound = "/sounds/message.mp3";
         break;
+
       default:
         title = notif.sender || "Nouvelle notification";
-        icon = "/icons/notification.png";
-        sound = "/sounds/notification_default.mp3";
+        icon = "/icons/message.png";
+        sound = "/sounds/message.mp3";
         break;
     }
 
+    // --- Notification visuelle ---
     const options = {
       body: notif.content,
       icon,
@@ -93,11 +93,15 @@ export const NotificationProvider = ({ children }) => {
 
     const notification = new Notification(title, options);
 
-    if (sound) {
-      const audio = new Audio(sound);
-      audio.play().catch(() => {});
-    }
+    // --- Lecture du son avec gestion d’erreur ---
+    const audio = new Audio(sound);
+    audio.volume = 0.7;
+    audio
+      .play()
+      .then(() => console.log("🔔 Son de notification joué :", sound))
+      .catch((err) => console.warn("⚠️ Impossible de jouer le son :", err.message));
 
+    // --- Clic sur la notification ---
     notification.onclick = (e) => {
       e.preventDefault();
       window.focus();
@@ -107,7 +111,7 @@ export const NotificationProvider = ({ children }) => {
     };
   }, [markNotificationReadAndLocal]);
 
-  // --- Ajouter notification locale (évite doublons) ---
+  // --- Ajouter notification localement ---
   const addNotification = useCallback((notif) => {
     setList((prev) => {
       if (prev.some((n) => n._id === notif._id)) return prev;
@@ -116,7 +120,7 @@ export const NotificationProvider = ({ children }) => {
     });
   }, [showPushNotification]);
 
-  // --- Charger notifications initiales ---
+  // --- Chargement initial ---
   const fetchInitialNotifications = useCallback(async () => {
     if (!token) return;
     try {
@@ -137,19 +141,18 @@ export const NotificationProvider = ({ children }) => {
     }
   }, [token]);
 
-  // --- Gestion notifications socket ---
+  // --- Événements socket ---
   useEffect(() => {
-    if (!socket) return; // ⚡ sécurisation
+    if (!socket) return;
     fetchInitialNotifications();
 
     const handleNewNotification = (payload, type) => {
-      const id = payload._id || payload.messageId || type + payload.content;
+      const id = payload._id || payload.messageId || `${type}-${Date.now()}`;
       const notif = {
         _id: id,
         type,
         sender: payload.sender || payload.notification?.title || "Système",
         content: payload.text || payload.content || payload.notification?.body || "",
-        emotion: payload.emotion,
         payload: payload.link
           ? { link: payload.link }
           : payload.notification?.click_action
@@ -177,8 +180,8 @@ export const NotificationProvider = ({ children }) => {
 
     getToken(messaging, { vapidKey: process.env.REACT_APP_FIREBASE_VAPID_KEY })
       .then((currentToken) => {
-        if (currentToken) console.log("FCM Token:", currentToken);
-        else console.log("Pas de token FCM disponible");
+        if (currentToken) console.log("📲 FCM Token:", currentToken);
+        else console.log("⚠️ Pas de token FCM disponible");
       })
       .catch((err) => console.error("Erreur récupération FCM token:", err));
 
