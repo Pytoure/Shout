@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { AiOutlineArrowLeft, AiOutlineSend } from "react-icons/ai";
 import { FaUserSecret, FaUserCheck } from "react-icons/fa";
@@ -33,17 +33,26 @@ const ChatConfie = () => {
   const messagesEndRef = useRef(null);
 
   // --- Normalisation des messages ---
- const normalizeMessage = React.useCallback((msg) => ({
-  _id: msg._id || msg.id || Date.now(),
-  text: msg.text,
-  senderId: msg.senderId,
-  sender: msg.senderId === user._id ? "me" : "peer",
-  createdAt: msg.createdAt || new Date().toISOString(),
-  anonymityRequested: msg.anonymityRequested || false,
-  anonymityRevealed: msg.anonymityRevealed || false,
-  roomId: msg.roomId,
-}), [user._id]);
-
+  const normalizeMessage = useCallback(
+    (msg) => {
+      if (!msg) return null;
+      return {
+        _id: msg._id || msg.id || `tmp-${Date.now()}`,
+        text: typeof msg.text === "string" ? msg.text : "",
+        senderId: msg.senderId,
+        sender: msg.sender === "me" || msg.sender === "peer"
+          ? msg.sender
+          : msg.senderId === user._id
+          ? "me"
+          : "peer",
+        createdAt: msg.createdAt || new Date().toISOString(),
+        anonymityRequested: msg.anonymityRequested || false,
+        anonymityRevealed: msg.anonymityRevealed || false,
+        roomId: msg.roomId || pair?.roomId || pair?.pairId || "unknown",
+      };
+    },
+    [user._id, pair]
+  );
 
   // --- Connexion socket ---
   useEffect(() => {
@@ -66,72 +75,72 @@ const ChatConfie = () => {
 
   // --- Écoute des événements socket ---
   useEffect(() => {
-  if (!socket) return;
+    if (!socket) return;
 
-  const handleNewMessage = (msg) => {
-    if (!msg || msg.roomId !== roomId) return;
-    setMessages((prev) => [...prev, normalizeMessage(msg)]);
-  };
+    const handleNewMessage = (msg) => {
+      const normalized = normalizeMessage(msg);
+      if (!normalized || normalized.roomId !== roomId) return;
+      setMessages((prev) => [...prev, normalized]);
+    };
 
-  const handlePairConfirmed = ({ pair: peerUser, roomId: newRoomId }) => {
-    setPair({ ...peerUser, roomId: newRoomId });
-    setRoomId(newRoomId);
-    socket.emit("joinRoom", newRoomId);
-  };
+    const handlePairConfirmed = ({ pair: peerUser, roomId: newRoomId }) => {
+      setPair({ ...peerUser, roomId: newRoomId });
+      setRoomId(newRoomId);
+      socket.emit("joinRoom", newRoomId);
+    };
 
-  const handleAnonymityRequest = ({ senderId, senderName, receiverId }) => {
-    if (receiverId === user._id) {
-      toast.info(`${senderName} a demandé à rester anonyme.`);
-    }
-  };
+    const handleAnonymityRequest = ({ senderId, senderName, receiverId }) => {
+      if (receiverId === user._id) {
+        toast.info(`${senderName} a demandé à rester anonyme.`);
+      }
+    };
 
-  const handleAnonymityRevealed = ({ senderId, senderName, senderAvatar, receiverId }) => {
-    const isForThisChat =
-      receiverId === user._id &&
-      (pair?.user1Id === senderId || pair?.user2Id === senderId);
+    const handleAnonymityRevealed = ({ senderId, senderName, senderAvatar, receiverId }) => {
+      const isForThisChat =
+        receiverId === user._id &&
+        (pair?.user1Id === senderId || pair?.user2Id === senderId);
 
-    if (!isForThisChat) return;
+      if (!isForThisChat) return;
 
-    setAnonymityRevealed(true);
-    setPair((prev) => ({
-      ...prev,
-      username: senderName,
-      avatar: senderAvatar || null,
-    }));
-    toast.success(`${senderName} a levé l'anonymat !`);
-  };
+      setAnonymityRevealed(true);
+      setPair((prev) => ({
+        ...prev,
+        username: senderName,
+        avatar: senderAvatar || null,
+      }));
+      toast.success(`${senderName} a levé l'anonymat !`);
+    };
 
-  socket.on("newMessage", handleNewMessage);
-  socket.on("pairConfirmed", handlePairConfirmed);
-  socket.on("anonymityRequested", handleAnonymityRequest);
-  socket.on("anonymityRevealed", handleAnonymityRevealed);
+    socket.on("newMessage", handleNewMessage);
+    socket.on("pairConfirmed", handlePairConfirmed);
+    socket.on("anonymityRequested", handleAnonymityRequest);
+    socket.on("anonymityRevealed", handleAnonymityRevealed);
 
-  return () => {
-    socket.off("newMessage", handleNewMessage);
-    socket.off("pairConfirmed", handlePairConfirmed);
-    socket.off("anonymityRequested", handleAnonymityRequest);
-    socket.off("anonymityRevealed", handleAnonymityRevealed);
-  };
-}, [socket, roomId, pair?.user1Id, pair?.user2Id, normalizeMessage, user._id, anonymityRevealed]);
-
+    return () => {
+      socket.off("newMessage", handleNewMessage);
+      socket.off("pairConfirmed", handlePairConfirmed);
+      socket.off("anonymityRequested", handleAnonymityRequest);
+      socket.off("anonymityRevealed", handleAnonymityRevealed);
+    };
+  }, [socket, roomId, pair?.user1Id, pair?.user2Id, normalizeMessage, user._id]);
 
   // --- Chargement initial des messages ---
- useEffect(() => {
-  const loadMessages = async () => {
-    if (!pair?.pairId || !user?.token) return;
+  useEffect(() => {
+    const loadMessages = async () => {
+      if (!pair?.pairId || !user?.token) return;
 
-    try {
-      const data = await fetchMessages(user.token, pair.pairId);
-      const normalized = (data || []).map(normalizeMessage);
-      setMessages(normalized);
-    } catch (err) {
-      console.error("fetchMessages error:", err);
-      toast.error("Erreur lors du chargement des messages.");
-    }
-  };
+      try {
+        const data = await fetchMessages(user.token, pair.pairId);
+        const normalized = (data || []).map(normalizeMessage);
+        setMessages(normalized);
+      } catch (err) {
+        console.error("fetchMessages error:", err);
+        toast.error("Erreur lors du chargement des messages.");
+      }
+    };
 
-  loadMessages();
-}, [pair, user.token, normalizeMessage]);
+    loadMessages();
+  }, [pair, user.token, normalizeMessage]);
 
   // --- Scroll automatique ---
   useEffect(() => {
@@ -139,104 +148,64 @@ const ChatConfie = () => {
   }, [messages]);
 
   // --- Envoi de message ---
- const handleSend = async () => {
-  console.log("🟢 handleSend déclenché :", {
-    input,
-    pair,
-    user,
-    token: user?.token,
-    roomId: pair?.roomId,
-  });
+  const handleSend = async () => {
+    if (!input.trim() || !pair) return;
 
-  // 🔹 Validation de base
-  if (!input.trim()) {
-    console.warn("⚠️ Message vide, envoi annulé");
-    return;
-  }
-  if (!pair) {
-    console.warn("⚠️ Aucune pair active, impossible d’envoyer");
-    return;
-  }
+    const textToSend = input.trim();
+    const tempId = `tmp-${Date.now()}`;
 
-  const textToSend = input.trim();
-  const tempId = `tmp-${Date.now()}`;
+    setMessages((prev) => [
+      ...prev,
+      {
+        _id: tempId,
+        text: textToSend,
+        sender: "me",
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+    setInput("");
 
-  // 🔹 Ajout du message local temporaire
-  setMessages((prev) => [
-    ...prev,
-    {
-      _id: tempId,
-      text: textToSend,
-      sender: "me",
-      createdAt: new Date().toISOString(),
-    },
-  ]);
-  setInput("");
+    const receiverId =
+      pair.receiverId || (pair.user1Id === user._id ? pair.user2Id : pair.user1Id);
+    const currentRoom = pair?.roomId || pair?.pairId;
 
-  // 🔹 Identification du destinataire et de la room
- // 🔹 Identification du destinataire et de la room
-const receiverId =
-  pair.receiverId || (pair.user1Id === user._id ? pair.user2Id : pair.user1Id);
-
-const currentRoom = pair?.roomId || pair?.pairId;
-
-if (!currentRoom) {
-  toast.error("Impossible d’envoyer le message : roomId introuvable.");
-  console.error("❌ RoomId manquant pour l'envoi du message", pair);
-  return;
-}
-
-  try {
-    // 🔹 Tentative d’enregistrement via API (si token dispo)
-    let saved = null;
-    if (user?.token) {
-      try {
-        saved = await sendMessageToPeer(user.token, {
-          receiverId,
-          text: textToSend,
-        });
-      } catch (apiErr) {
-        console.warn("⚠️ Erreur API, on continue via socket :", apiErr);
-      }
-    }
-
-    // 🔹 Mise à jour du message local si sauvegardé côté API
-    if (saved?._id) {
-      setMessages((prev) =>
-        prev.map((m) => (m._id === tempId ? { ...m, _id: saved._id } : m))
-      );
-    }
-
-    // 🔹 Émission via socket
-    const messageData = {
-      roomId: currentRoom,
-      text: textToSend,
-      senderId: user._id,
-      receiverId,
-      anonymityRequested: false,
-    };
-
-    console.log("🚀 Envoi socket :", messageData);
-    socket.emit("sendMessage", messageData);
-
-    console.log("💬 Message envoyé via socket :", {
-      roomId: currentRoom,
-      receiverId,
-      textToSend,
-    });
-  } catch (err) {
-    console.error("❌ Erreur lors de l'envoi :", err);
-    toast.error("Erreur lors de l'envoi du message.");
-  }
-};
-
-  // --- Demande anonymat ---
-  const requestAnonymity = async () => {
-    if (!pair?.roomId || !user?.token) {
-      toast.error("Impossible de demander anonymat : données manquantes");
+    if (!currentRoom) {
+      toast.error("Impossible d’envoyer le message : roomId introuvable.");
       return;
     }
 
+    try {
+      let saved = null;
+      if (user?.token) {
+        try {
+          saved = await sendMessageToPeer(user.token, { receiverId, text: textToSend });
+        } catch (apiErr) {
+          console.warn("⚠️ Erreur API, on continue via socket :", apiErr);
+        }
+      }
+
+      if (saved?._id) {
+        setMessages((prev) =>
+          prev.map((m) => (m._id === tempId ? { ...m, _id: saved._id } : m))
+        );
+      }
+
+      socket.emit("sendMessage", {
+        roomId: currentRoom,
+        text: textToSend,
+        senderId: user._id,
+        receiverId,
+        anonymityRequested: false,
+      });
+    } catch (err) {
+      console.error("❌ Erreur lors de l'envoi :", err);
+      toast.error("Erreur lors de l'envoi du message.");
+    }
+  };
+
+  // --- Demande anonymat ---
+  const requestAnonymity = async () => {
+    if (!pair?.roomId || !user?.token) return;
     const receiverId = pair.user1Id === user._id ? pair.user2Id : pair.user1Id;
 
     try {
@@ -258,11 +227,7 @@ if (!currentRoom) {
 
   // --- Levée anonymat ---
   const revealAnonymity = async () => {
-    if (!pair?.roomId || !user?.token) {
-      toast.error("Impossible de lever anonymat : données manquantes");
-      return;
-    }
-
+    if (!pair?.roomId || !user?.token) return;
     const receiverId = pair.user1Id === user._id ? pair.user2Id : pair.user1Id;
 
     try {
@@ -349,19 +314,21 @@ if (!currentRoom) {
             Commencez la conversation en toute confiance ! 🌟
           </p>
         )}
-        {messages.map((msg) => (
-          <div
-            key={msg._id}
-            className={`max-w-[70%] p-3 rounded-xl ${
-              msg.sender === "me" ? "bg-blue-100 self-end" : "bg-gray-200 self-start"
-            }`}
-          >
-            {msg.sender === "peer" && (
-              <strong>{anonymityRevealed ? `${pair.username}: ` : "Anonyme: "}</strong>
-            )}
-            {msg.text}
-          </div>
-        ))}
+        {messages.map((msg) =>
+          msg?._id && typeof msg.text === "string" ? (
+            <div
+              key={msg._id}
+              className={`max-w-[70%] p-3 rounded-xl ${
+                msg.sender === "me" ? "bg-blue-100 self-end" : "bg-gray-200 self-start"
+              }`}
+            >
+              {msg.sender === "peer" && (
+                <strong>{anonymityRevealed ? `${pair.username}: ` : "Anonyme: "}</strong>
+              )}
+              {msg.text}
+            </div>
+          ) : null
+        )}
         <div ref={messagesEndRef} />
       </div>
 
