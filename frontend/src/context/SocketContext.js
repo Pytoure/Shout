@@ -48,6 +48,8 @@ export const SocketProvider = ({ children }) => {
         const localUser = getSocketUser(user);
         socket.__localUser = localUser;
         socket.emit("userConnected", localUser);
+      } else {
+        console.warn("⚠️ Aucun user lors du connect initial");
       }
     };
 
@@ -60,14 +62,15 @@ export const SocketProvider = ({ children }) => {
     socket.on("connect_error", handleError);
     socket.on("reconnect_attempt", handleReconnectAttempt);
 
-    // Debug toutes les 3s
+    // --- Debug automatique (toutes les 2s)
     const interval = setInterval(() => {
       console.groupCollapsed("🟢 Socket Status");
       console.log("Socket ID:", socket.id);
       console.log("Connecté :", socket.connected);
       console.log("Tentatives de reconnexion :", socket.io?.reconnectionAttempts || 0);
+      console.log("Reconnexion en cours :", socket.io?.reconnecting || false);
       console.groupEnd();
-    }, 3000);
+    }, 2000);
 
     return () => {
       socket.off("connect", handleConnect);
@@ -85,13 +88,18 @@ export const SocketProvider = ({ children }) => {
   // -------------------------------
   const connectUser = useCallback(
     (u) => {
-      if (!u || !socketRef.current) return;
+      if (!u) return;
+      if (!socketRef.current) {
+        console.warn("⚠️ Socket non initialisé au moment de connectUser");
+        return;
+      }
+      const socket = socketRef.current;
       const mappedUser = {
         ...u,
         id: u.id || u._id || u.userId,
         userId: u.userId || u._id || u.id,
       };
-      socketRef.current.__localUser = mappedUser;
+      socket.__localUser = mappedUser;
       console.log("🧩 Données envoyées à userConnected :", mappedUser);
       if (!socket.connected) socket.connect();
       socket.emit("userConnected", mappedUser);
@@ -99,21 +107,24 @@ export const SocketProvider = ({ children }) => {
     []
   );
 
+  // 🔁 Reconnecte si le user change
   useEffect(() => {
     if (user && socketRef.current) connectUser(user);
   }, [user, connectUser]);
 
   const disconnectUser = useCallback((u) => {
     if (!u || !socketRef.current) return;
-    socketRef.current.emit("userDisconnected", u.id || u._id);
+    const socket = socketRef.current;
+    const userId = u.id || u._id;
+    socket.emit("userDisconnected", userId);
   }, []);
 
   // -------------------------------
   // 3️⃣ Emission & Écoute
   // -------------------------------
   const emit = useCallback((event, payload) => {
-    if (!socketRef.current || !socketRef.current.connected) {
-      console.warn(`❌ Socket non connecté pour "${event}"`);
+    if (!socketRef.current) {
+      console.error("❌ Tentative d'émission sans socket initialisé !");
       return;
     }
     console.log(`🚀 Emission "${event}" :`, payload);
@@ -122,50 +133,51 @@ export const SocketProvider = ({ children }) => {
 
   const on = useCallback((event, cb) => {
     if (!socketRef.current) return;
-    socketRef.current.on(event, cb);
-    return () => socketRef.current.off(event, cb);
+    const socket = socketRef.current;
+    socket.on(event, cb);
+    return () => socket.off(event, cb);
   }, []);
 
   // -------------------------------
   // 4️⃣ Gestion sons & notifications
   // -------------------------------
-  const isMobile = /Mobi|Android/i.test(navigator.userAgent);
-
   const playSound = (fileName) => {
-    if (!fileName || isMobile) return; // ⚠️ Désactive audio auto sur mobile
     try {
       const audio = new Audio(`/sounds/${fileName}`);
       audio.volume = 0.8;
-      const playPromise = audio.play();
-      if (playPromise !== undefined) {
-        playPromise.catch(() => console.warn("🔇 Impossible de jouer le son :", fileName));
-      }
+      audio.play().catch(() => console.warn("🔇 Impossible de jouer le son :", fileName));
     } catch (err) {
       console.warn("⚠️ Erreur audio :", err);
     }
   };
 
   const showNotification = (title, body, icon = "/icons/message.png", badge = "/icons/badge.png") => {
-    if (!("Notification" in window) || isMobile) return; // ⚠️ Pas de notif sur mobile auto
+    if (!("Notification" in window)) return;
+
     if (Notification.permission === "granted") {
       new Notification(title, { body, icon, badge });
     } else if (Notification.permission !== "denied") {
       Notification.requestPermission().then((perm) => {
-        if (perm === "granted") new Notification(title, { body, icon, badge });
+        if (perm === "granted") {
+          new Notification(title, { body, icon, badge });
+        }
       });
     }
   };
 
-  // Écoute globale des messages
+  // Écoute globale des nouveaux messages pour lecture audio + notif
   useEffect(() => {
     if (!socketRef.current) return;
+    const socket = socketRef.current;
+
     const handleNewMessage = (msg) => {
       console.log("💬 Nouveau message reçu :", msg);
       playSound("message.mp3");
       showNotification("Nouveau message", msg.text || "Quelqu’un t’a envoyé un message !");
     };
-    socketRef.current.on("newMessage", handleNewMessage);
-    return () => socketRef.current.off("newMessage", handleNewMessage);
+
+    socket.on("newMessage", handleNewMessage);
+    return () => socket.off("newMessage", handleNewMessage);
   }, []);
 
   // -------------------------------
