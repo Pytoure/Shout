@@ -2,37 +2,52 @@
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 
-    <!-- Couleurs et thème -->
+    <!-- Titre et description -->
+    <title>Shout</title>
+    <meta name="description" content="Exprime-toi librement, reste anonyme et connecte-toi autrement avec Shout." />
+
+    <!-- Thème et couleur de fond -->
     <meta name="theme-color" content="#FFFFFF" />
     <meta name="background-color" content="#FFFFFF" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
-    <!-- Description -->
-    <meta name="description" content="Exprime-toi librement, reste anonyme et connecte-toi autrement avec Shout." />
-
     <!-- Favicon -->
     <link rel="icon" href="%PUBLIC_URL%/Shout192.png" />
 
-    <!-- Icône pour iOS -->
-    <link rel="apple-touch-icon" href="%PUBLIC_URL%/Shout192.png" />
+    <!-- Icônes iOS -->
+    <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/Shout192.png" />
 
-    <!-- Splash screens (optionnel mais prêts si tu veux les générer plus tard) -->
-    <!--
-    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/Shout-splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)">
-    -->
-
-    <!-- PWA Manifest -->
+    <!-- Manifest PWA -->
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
 
-    <!-- Titre -->
-    <title>Shout</title>
+    <!-- Splash screens iOS (exemple pour iPhone 13 / 14 Pro) -->
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/Shout-splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)">
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/Shout-splash-1284x2778.png" media="(device-width: 430px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)">
+    
+    <!-- CSS global -->
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        background-color: #FFFFFF;
+        font-family: sans-serif;
+        min-height: 100%;
+        -webkit-font-smoothing: antialiased;
+      }
+      #root {
+        min-height: 100vh;
+      }
+    </style>
   </head>
 
-  <body style="margin: 0; background-color: #FFFFFF;">
+  <body>
     <noscript>Activez JavaScript pour utiliser cette application.</noscript>
     <div id="root"></div>
+
+    <!-- Script principal -->
+    <script src="%PUBLIC_URL%/index.js"></script>
   </body>
 </html>
