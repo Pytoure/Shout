@@ -36,7 +36,7 @@ window.addEventListener("load", async () => {
 
   // ✅ Activer le SW uniquement en production
   if (process.env.NODE_ENV === "production") {
-    serviceWorkerRegistration.register({
+    serviceWorkerRegistration.unregister({
       onUpdate: (registration) => {
         console.log("Nouveau contenu disponible, rechargez la page !");
         // Tu peux forcer la mise à jour avec registration.waiting.postMessage({ type: 'SKIP_WAITING' });
