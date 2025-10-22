@@ -34,6 +34,8 @@ const ChatConfie = () => {
   const [loadingMessages, setLoadingMessages] = useState(false);
 
   const messagesEndRef = useRef(null);
+  const pendingJoinRef = useRef(null); // holds current pending room to join
+  const mountedRef = useRef(false);
 
   // --- Jouer son notification
   const playMessageSound = useCallback(() => {
@@ -98,25 +100,117 @@ const ChatConfie = () => {
     }
   }, []);
 
-  // --- Connexion socket initiale
-  useEffect(() => {
-    if (!user?._id || !socket) return;
-    connectUser(getSocketUser(user));
+  // --- Join room helper (tries to join only when socket.connected, else waits for connect)
+  const joinRoomSafely = useCallback(
+    (r) => {
+      if (!r || !socket) return;
+      pendingJoinRef.current = r;
 
-    const r = roomId || pair?.roomId || pair?.pairId;
-    if (r) {
-      socket.emit("joinRoom", r);
-      setRoomId(r);
+      const tryEmitJoin = () => {
+        if (!socket) return;
+        if (socket.connected) {
+          try {
+            socket.emit("joinRoom", r);
+            console.log("ChatConfie: joinRoom emitted ->", r);
+            pendingJoinRef.current = null;
+          } catch (e) {
+            console.warn("ChatConfie: joinRoom emit failed, retrying...", e);
+          }
+        } else {
+          // If not connected, wait one 'connect' event (or retry few times)
+          const onConnect = () => {
+            try {
+              socket.emit("joinRoom", r);
+              console.log("ChatConfie: joinRoom emitted after connect ->", r);
+              pendingJoinRef.current = null;
+            } catch (e) {
+              console.warn("ChatConfie: joinRoom emit failed after connect:", e);
+            } finally {
+              socket.off("connect", onConnect);
+            }
+          };
+          socket.on("connect", onConnect);
+          // also set a small retry in case connect didn't fire (defensive)
+          let tries = 0;
+          const retry = () => {
+            if (!pendingJoinRef.current) return;
+            if (socket.connected) {
+              tryEmitJoin();
+              return;
+            }
+            tries++;
+            if (tries <= 5) setTimeout(retry, 500);
+            else {
+              console.warn("ChatConfie: joinRoom retry exhausted for", r);
+              socket.off("connect", onConnect);
+            }
+          };
+          setTimeout(retry, 500);
+        }
+      };
+
+      tryEmitJoin();
+    },
+    [socket]
+  );
+
+  // --- Ensure rejoin on focus (mobile can lose socket on background)
+  useEffect(() => {
+    const onFocus = () => {
+      const r = roomId || pair?.roomId || pair?.pairId;
+      if (r) {
+        joinRoomSafely(r);
+      }
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [roomId, pair, joinRoomSafely]);
+
+  // --- Connexion socket initiale (ensures connect event used)
+  useEffect(() => {
+    mountedRef.current = true;
+    if (!user?._id || !socket) return;
+
+    // On connect: register user and join room if any
+    const onConnect = () => {
+      console.log("ChatConfie: socket connected:", socket.id);
+      connectUser(getSocketUser(user));
+      // join pending room or initial
+      const r = roomId || pair?.roomId || pair?.pairId;
+      if (r) joinRoomSafely(r);
+    };
+
+    const onDisconnect = (reason) => {
+      console.warn("ChatConfie: socket disconnected:", socket.id, "reason:", reason);
+    };
+
+    socket.on("connect", onConnect);
+    socket.on("disconnect", onDisconnect);
+
+    // If socket is already connected (rare), run immediately
+    if (socket.connected) {
+      onConnect();
     }
 
     return () => {
       const rLeave = roomId || pair?.roomId || pair?.pairId;
-      if (rLeave) socket.emit("leaveRoom", rLeave);
+      if (rLeave && socket && socket.connected) {
+        try {
+          socket.emit("leaveRoom", rLeave);
+          console.log("ChatConfie: leaveRoom emitted ->", rLeave);
+        } catch (e) {
+          console.warn("ChatConfie: leaveRoom emit failed", e);
+        }
+      }
+      socket.off("connect", onConnect);
+      socket.off("disconnect", onDisconnect);
       disconnectUser(user._id);
+      mountedRef.current = false;
     };
-  }, [user, socket]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, socket, joinRoomSafely]);
 
-  // --- Événements socket
+  // --- Événements socket (message, pairConfirmed, anonymat)
   useEffect(() => {
     if (!socket) return;
 
@@ -129,9 +223,11 @@ const ChatConfie = () => {
     };
 
     const handlePairConfirmed = ({ pair: peerUser, roomId: newRoomId }) => {
+      // set pair + room and ensure join via joinRoomSafely
       setPair((prev) => ({ ...prev, ...peerUser, roomId: newRoomId }));
       setRoomId(newRoomId);
-      socket.emit("joinRoom", newRoomId);
+      joinRoomSafely(newRoomId);
+      console.log("ChatConfie: pairConfirmed", peerUser, "room:", newRoomId);
     };
 
     const handleAnonymityRequest = ({ senderName, receiverId }) => {
@@ -164,7 +260,7 @@ const ChatConfie = () => {
       socket.off("anonymityRequested", handleAnonymityRequest);
       socket.off("anonymityRevealed", handleAnonymityRevealed);
     };
-  }, [socket, normalizeMessage, pushMessageIfUnique, roomId, pair, playMessageSound, user._id]);
+  }, [socket, normalizeMessage, pushMessageIfUnique, roomId, pair, playMessageSound, user._id, joinRoomSafely]);
 
   // --- Chargement initial messages via API
   useEffect(() => {
@@ -227,11 +323,21 @@ const ChatConfie = () => {
       return;
     }
 
+    // Ensure we are joined before sending (mobile edge-case)
+    if (!socket.connected) {
+      // try to rejoin then give a small delay before sending
+      joinRoomSafely(currentRoom);
+      // small wait (non-blocking UX), then send; we don't await connection here long
+      await new Promise((res) => setTimeout(res, 300));
+    }
+
     let saved = null;
     if (user?.token) {
       try {
         saved = await sendMessageToPeer(user.token, { receiverId, text: textToSend });
-      } catch {}
+      } catch (apiErr) {
+        console.warn("Erreur API sendMessageToPeer (on continue via socket) :", apiErr);
+      }
     }
 
     try {
