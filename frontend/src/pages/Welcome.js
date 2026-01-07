@@ -1,86 +1,97 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import { motion } from "framer-motion"; // Pour des animations fluides "Apple-style"
+import { motion } from "framer-motion";
 
 const Welcome = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="relative min-h-screen w-full flex items-center justify-center overflow-hidden bg-[#F0F7FF]">
-      {/* Background Éléments Organiques (Effet de profondeur) */}
-      <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-blue-200 rounded-full mix-blend-multiply filter blur-[120px] opacity-50 animate-blob"></div>
-      <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-sky-100 rounded-full mix-blend-multiply filter blur-[120px] opacity-50 animate-blob animation-delay-2000"></div>
+    // Utilisation de h-screen dynamique pour mobile (évite le bug de la barre d'adresse)
+    <div className="relative min-h-[100dvh] w-full flex items-center justify-center overflow-hidden bg-[#F0F7FF] py-12 lg:py-0">
+      
+      {/* Background : On réduit la taille des blobs sur mobile pour ne pas saturer l'écran */}
+      <div className="absolute top-[-5%] left-[-10%] w-[70%] lg:w-[50%] h-[40%] bg-blue-200 rounded-full mix-blend-multiply filter blur-[80px] lg:blur-[120px] opacity-40 animate-blob"></div>
+      <div className="absolute bottom-[-5%] right-[-10%] w-[70%] lg:w-[50%] h-[40%] bg-sky-100 rounded-full mix-blend-multiply filter blur-[80px] lg:blur-[120px] opacity-40 animate-blob animation-delay-2000"></div>
 
-      {/* Conteneur Principal */}
-      <main className="relative z-10 w-full max-w-7xl px-6 flex flex-col lg:flex-row items-center justify-between gap-12">
+      <main className="relative z-10 w-full max-w-7xl px-6 flex flex-col lg:flex-row items-center justify-center lg:justify-between gap-12 lg:gap-8">
         
-        {/* Section Texte & Vision */}
-        <div className="flex-1 text-center lg:text-left">
+        {/* Section Texte : Ajustement des tailles pour Mobile */}
+        <div className="flex-1 text-center lg:text-left order-2 lg:order-1">
           <motion.div 
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8 }}
           >
-            <span className="inline-block px-4 py-1.5 mb-6 text-sm font-medium tracking-wider text-blue-600 uppercase bg-blue-50 rounded-full border border-blue-100">
+            <span className="inline-block px-4 py-1.5 mb-4 lg:mb-6 text-[10px] lg:text-sm font-bold tracking-[0.2em] text-blue-600 uppercase bg-blue-50/50 backdrop-blur-sm rounded-full border border-blue-100">
               L'expression sans entraves
             </span>
-            <h1 className="text-7xl md:text-8xl lg:text-9xl font-black text-[#081C44] tracking-tighter leading-none mb-6">
+            
+            {/* Taille adaptative : text-6xl sur mobile, 9xl sur desktop */}
+            <h1 className="text-6xl md:text-8xl lg:text-9xl font-black text-[#081C44] tracking-tighter leading-[0.9] mb-6">
               Shout<span className="text-blue-500">.</span>
             </h1>
-            <p className="text-xl md:text-2xl text-slate-600 font-light max-w-2xl mx-auto lg:mx-0 leading-relaxed">
-              Un sanctuaire numérique pour votre esprit. Connectez-vous à l'essentiel, partagez sans peur, et retrouvez la sérénité du lien véritable.
+            
+            <p className="text-lg md:text-xl lg:text-2xl text-slate-600 font-light max-w-md md:max-w-xl mx-auto lg:mx-0 leading-relaxed mb-8 lg:mb-12">
+              Un sanctuaire numérique pour votre esprit. Partagez sans peur, et retrouvez la sérénité du lien véritable.
             </p>
           </motion.div>
 
-          {/* Boutons Premium */}
-          <div className="mt-12 flex flex-col sm:flex-row items-center gap-6 justify-center lg:justify-start">
+          {/* Boutons : Full width sur petit mobile pour une meilleure ergonomie (Thumb-friendly) */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 justify-center lg:justify-start">
             <button
               onClick={() => navigate("/register")}
-              className="group relative px-12 py-5 bg-[#081C44] text-white rounded-full font-bold overflow-hidden transition-all hover:shadow-[0_20px_40px_rgba(8,28,68,0.2)] active:scale-95"
+              className="group relative px-10 py-5 bg-[#081C44] text-white rounded-2xl lg:rounded-full font-bold transition-all hover:shadow-2xl active:scale-95 text-lg"
             >
               <span className="relative z-10">Commencer l'aventure</span>
-              <div className="absolute inset-0 bg-gradient-to-r from-blue-600 to-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity" />
+              <div className="absolute inset-0 bg-gradient-to-r from-blue-600 to-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity rounded-2xl lg:rounded-full" />
             </button>
 
             <button
               onClick={() => navigate("/login")}
-              className="px-12 py-5 bg-white/40 backdrop-blur-md border border-white/60 text-[#081C44] rounded-full font-bold hover:bg-white/60 transition-all active:scale-95"
+              className="px-10 py-5 bg-white/60 backdrop-blur-lg border border-white text-[#081C44] rounded-2xl lg:rounded-full font-bold hover:bg-white/80 transition-all active:scale-95 text-lg shadow-sm"
             >
               Se reconnecter
             </button>
           </div>
         </div>
 
-        {/* Section Visuelle (L'image générée ira ici) */}
+        {/* Section Visuelle : Mise en avant sur mobile */}
         <motion.div 
-          className="flex-1 relative w-full max-w-[500px] aspect-square"
-          initial={{ opacity: 0, scale: 0.8 }}
+          className="flex-1 relative w-full max-w-[320px] md:max-w-[450px] lg:max-w-[500px] aspect-square order-1 lg:order-2"
+          initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 1, ease: "easeOut" }}
+          transition={{ duration: 1 }}
         >
-          <div className="absolute inset-0 bg-gradient-to-tr from-blue-400/20 to-transparent rounded-[60px] transform rotate-6 border border-white/20 backdrop-blur-3xl"></div>
+          {/* L'effet de vitre arrière est réduit sur mobile pour plus de clarté */}
+          <div className="absolute inset-0 bg-gradient-to-tr from-blue-400/20 to-transparent rounded-[40px] lg:rounded-[60px] transform rotate-3 lg:rotate-6 border border-white/20 backdrop-blur-2xl"></div>
+          
           <img
             src="/shout.vision.png" 
             alt="Shout Vision"
-            className="relative z-10 w-full h-full object-cover rounded-[48px] shadow-2xl transform -rotate-3 hover:rotate-0 transition-transform duration-700"
+            className="relative z-10 w-full h-full object-cover rounded-[35px] lg:rounded-[48px] shadow-2xl transform -rotate-3 hover:rotate-0 transition-transform duration-1000"
           />
-          {/* Badge de bien-être */}
-          <div className="absolute -bottom-6 -left-6 z-20 bg-white p-6 rounded-3xl shadow-xl flex items-center gap-4 animate-bounce-slow">
-             <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center text-green-600">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" className="w-6 h-6"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+
+          {/* Badge : On le rend plus petit sur mobile */}
+          <motion.div 
+            className="absolute -bottom-4 -right-4 lg:-bottom-6 lg:-left-6 z-20 bg-white/90 backdrop-blur-md p-4 lg:p-6 rounded-2xl lg:rounded-3xl shadow-xl flex items-center gap-3 lg:gap-4"
+            animate={{ y: [0, -10, 0] }}
+            transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+          >
+             <div className="w-10 h-10 lg:w-12 lg:h-12 bg-green-100 rounded-full flex items-center justify-center text-green-600">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" className="w-5 h-5 lg:w-6 lg:h-6"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
              </div>
-             <div>
-               <p className="text-sm font-bold text-slate-800">100% Anonyme</p>
-               <p className="text-xs text-slate-500">Votre liberté est notre priorité.</p>
+             <div className="text-left">
+               <p className="text-xs lg:text-sm font-bold text-slate-800 uppercase tracking-tighter">100% Anonyme</p>
+               <p className="hidden md:block text-[10px] lg:text-xs text-slate-500">Liberté totale garantie.</p>
              </div>
-          </div>
+          </motion.div>
         </motion.div>
       </main>
 
-      {/* Footer Mobile-Optimized */}
-      <footer className="absolute bottom-8 w-full text-center px-6">
-        <p className="text-slate-400 text-sm tracking-widest uppercase">
-          &copy; {new Date().getFullYear()} — Designed for Human Connection
+      {/* Footer : Discret mais présent */}
+      <footer className="absolute bottom-6 w-full text-center px-6 opacity-40">
+        <p className="text-[10px] lg:text-xs font-semibold tracking-[0.3em] uppercase text-slate-500 italic">
+          Shout — Human First Social Media
         </p>
       </footer>
     </div>
