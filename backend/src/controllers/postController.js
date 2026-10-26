@@ -1,5 +1,5 @@
 const Post = require("../models/Post");
-const { uploadBuffer } = require("../config/cloudinary");
+const { uploadBuffer, signUpload, isOwnCloudinaryUrl } = require("../config/cloudinary");
 const { notify } = require("../utils/notify");
 const { asyncHandler, HttpError, isValidId, parsePagination } = require("../utils/http");
 
@@ -7,6 +7,7 @@ const { REACTIONS } = Post;
 
 const parseList = (value) => {
   if (!value) return [];
+  if (Array.isArray(value)) return value.map(String).map((s) => s.trim()).filter(Boolean).slice(0, 20);
   try {
     const parsed = JSON.parse(value);
     return Array.isArray(parsed) ? parsed.map(String).map((s) => s.trim()).filter(Boolean).slice(0, 20) : [];
@@ -41,30 +42,51 @@ const formatPost = (p, viewerId) => {
 
 const populateAuthor = (query) => query.populate("userId", "username avatar followers");
 
+// --- Signature pour l'envoi direct des médias vers Cloudinary ---
+exports.getUploadSignature = asyncHandler(async (req, res) => {
+  if (!process.env.CLOUD_API_SECRET) throw new HttpError(503, "Envoi de médias indisponible");
+  res.json(signUpload({ folder: "posts" }));
+});
+
 // --- Créer un ou plusieurs posts (un par média) ---
+// Deux modes : médias déjà envoyés à Cloudinary par le navigateur (JSON `media`),
+// ou fichiers multipart envoyés au serveur (petits fichiers, anciens clients).
 exports.createPost = asyncHandler(async (req, res) => {
-  if (!req.files?.length) throw new HttpError(400, "Aucun fichier envoyé");
+  let media = [];
+  if (Array.isArray(req.body.media)) {
+    media = req.body.media.slice(0, 10).map((m) => ({
+      url: m?.url,
+      type: m?.type === "video" ? "video" : "image",
+    }));
+    if (!media.length || media.some((m) => !isOwnCloudinaryUrl(m.url))) {
+      throw new HttpError(400, "Médias invalides");
+    }
+  } else if (req.files?.length) {
+    for (const file of req.files) {
+      const type = file.mimetype.startsWith("video") ? "video" : "image";
+      const uploaded = await uploadBuffer(file.buffer, { resource_type: type, folder: "posts" });
+      media.push({ url: uploaded.secure_url, type });
+    }
+  } else {
+    throw new HttpError(400, "Aucun fichier envoyé");
+  }
 
   const caption = (req.body.caption || "").trim().slice(0, 2200);
   const tags = parseList(req.body.tags).map((t) => ({ label: t.replace(/^#/, ""), relevance: 1 }));
   const emotions = parseList(req.body.emotions).map((e) => ({ type: e.replace(/^@/, ""), intensity: 0.5 }));
 
-  const created = [];
-  for (const [i, file] of req.files.entries()) {
-    const mediaType = file.mimetype.startsWith("video") ? "video" : "image";
-    const uploaded = await uploadBuffer(file.buffer, { resource_type: mediaType, folder: "posts" });
-    const post = await Post.create({
+  const created = await Post.insertMany(
+    media.map((m, i) => ({
       userId: req.user.id,
-      mediaUrl: uploaded.secure_url,
-      mediaType,
+      mediaUrl: m.url,
+      mediaType: m.type,
       caption: i === 0 ? caption : "",
       tags: i === 0 ? tags : [],
       emotions: i === 0 ? emotions : [],
-    });
-    created.push(post);
-  }
+    }))
+  );
 
-  const populated = await populateAuthor(Post.find({ _id: { $in: created.map((p) => p._id) } }));
+  const populated = await populateAuthor(Post.find({ _id: { $in: created.map((p) => p._id) } }).sort({ createdAt: 1 }));
   res.status(201).json(populated.map((p) => formatPost(p, req.user.id)));
 });
 

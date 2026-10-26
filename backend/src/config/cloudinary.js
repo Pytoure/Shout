@@ -20,5 +20,26 @@ const uploadBuffer = (buffer, options = {}) =>
     streamifier.createReadStream(buffer).pipe(stream);
   });
 
+/**
+ * Signature pour un envoi direct navigateur → Cloudinary (le fichier ne transite pas par le serveur).
+ * @param {object} params - paramètres d'upload à signer (folder…)
+ */
+const signUpload = (params = {}) => {
+  const timestamp = Math.round(Date.now() / 1000);
+  const toSign = { ...params, timestamp };
+  return {
+    ...toSign,
+    signature: cloudinary.utils.api_sign_request(toSign, process.env.CLOUD_API_SECRET),
+    apiKey: process.env.CLOUD_API_KEY,
+    cloudName: process.env.CLOUD_NAME,
+  };
+};
+
+// Vérifie qu'une URL désigne bien un média de notre compte Cloudinary.
+const isOwnCloudinaryUrl = (url = "") =>
+  typeof url === "string" && url.startsWith(`https://res.cloudinary.com/${process.env.CLOUD_NAME}/`);
+
 module.exports = cloudinary;
 module.exports.uploadBuffer = uploadBuffer;
+module.exports.signUpload = signUpload;
+module.exports.isOwnCloudinaryUrl = isOwnCloudinaryUrl;
