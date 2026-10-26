@@ -134,6 +134,7 @@ test("canModerate : personne ne se sanctionne, les modérateurs ne touchent pas 
 test("bootstrapAdmins lit ADMIN_EMAILS", () => {
   assert.deepEqual(bootstrapAdmins({ ADMIN_EMAILS: " Me@Shout.app , +221770000000 " }), ["me@shout.app", "+221770000000"]);
   assert.deepEqual(bootstrapAdmins({}), []);
+  assert.deepEqual(bootstrapAdmins({ ADMIN_EMAILS: "\"Toure@Gmail.com\"" }), ["toure@gmail.com"]);
 });
 
 test("statistiques admin : séries, variations, médiane, climat, masquage", () => {

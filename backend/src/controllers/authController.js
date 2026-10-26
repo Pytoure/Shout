@@ -9,7 +9,7 @@ const generateToken = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expires
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const sessionPayload = (user) => ({
-  user: { ...user.toPublic(user._id.toString()), emailOrPhone: user.emailOrPhone },
+  user: { ...user.toPublic(user._id.toString()), emailOrPhone: user.emailOrPhone, role: user.role },
   token: generateToken(user._id),
 });
 
@@ -69,9 +69,9 @@ exports.loginUser = asyncHandler(async (req, res) => {
   }
 
   // Premier accès à la console : les identifiants listés dans ADMIN_EMAILS deviennent admin.
-  if (user.role !== "admin" && bootstrapAdmins().includes(user.emailOrPhone)) {
+  if (user.role !== "admin" && bootstrapAdmins().includes((user.emailOrPhone || "").toLowerCase())) {
+    await User.updateOne({ _id: user._id }, { $set: { role: "admin" } });
     user.role = "admin";
-    await user.save();
   }
 
   res.json(sessionPayload(user));
