@@ -1,15 +1,9 @@
 // Notifications push (Firebase Cloud Messaging, Web Push).
 // La configuration web Firebase est publique ; seule la clé VAPID doit être fournie par l'environnement.
 import { usersApi } from "./api";
+import { getFirebaseApp } from "./firebaseApp";
 
-const config = {
-  apiKey: process.env.REACT_APP_FIREBASE_API_KEY || "AIzaSyAL_49ePsFhSvWbgq_kJuwMY0SHTgcFS48",
-  authDomain: process.env.REACT_APP_FIREBASE_AUTH_DOMAIN || "shout-40db8.firebaseapp.com",
-  projectId: process.env.REACT_APP_FIREBASE_PROJECT_ID || "shout-40db8",
-  storageBucket: process.env.REACT_APP_FIREBASE_STORAGE_BUCKET || "shout-40db8.appspot.com",
-  messagingSenderId: process.env.REACT_APP_FIREBASE_MESSAGING_SENDER_ID || "510513184215",
-  appId: process.env.REACT_APP_FIREBASE_APP_ID || "1:510513184215:web:eb961f90fd1e77ced55f92",
-};
+
 const vapidKey = process.env.REACT_APP_FIREBASE_VAPID_KEY;
 // Portée dédiée : ne doit pas entrer en conflit avec le service worker hors ligne (portée « / »).
 const SW_URL = "/firebase-messaging-sw.js";
@@ -40,9 +34,9 @@ let messagingPromise = null;
 async function getMessagingInstance() {
   if (!messagingPromise) {
     messagingPromise = (async () => {
-      const [{ initializeApp, getApps }, messagingMod] = await Promise.all([import("firebase/app"), import("firebase/messaging")]);
+      const messagingMod = await import("firebase/messaging");
       if (!(await messagingMod.isSupported())) return null;
-      const app = getApps()[0] || initializeApp(config);
+      const app = await getFirebaseApp();
       return { messaging: messagingMod.getMessaging(app), mod: messagingMod };
     })().catch(() => null);
   }

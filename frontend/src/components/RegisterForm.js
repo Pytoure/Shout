@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { authApi } from "../lib/api";
 import { GENDERS } from "../lib/constants";
+import GoogleSignIn, { OrDivider } from "./GoogleSignIn";
 import AuthLayout, { FormError, PasswordField } from "./AuthLayout";
 import Spinner from "./ui/Spinner";
 import { t } from "../i18n";
@@ -62,6 +63,8 @@ export default function RegisterForm() {
       footer={<>{t("Déjà membre ?")} <Link to="/login" className="font-semibold text-accent hover:underline">{t("Connecte-toi")}</Link></>}
     >
       <FormError>{error}</FormError>
+      <GoogleSignIn onError={setError} />
+      <OrDivider />
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <div>
           <label htmlFor="username" className="label">{t("Nom d'utilisateur")}</label>

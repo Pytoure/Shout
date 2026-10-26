@@ -16,6 +16,9 @@ const userSchema = new mongoose.Schema(
     avatar: { type: String, default: "" },
     bio: { type: String, trim: true, maxlength: 160, default: "" },
 
+    // Compte Google lié (identifiant Firebase), pour « Continuer avec Google ».
+    googleId: { type: String, default: undefined, index: { unique: true, sparse: true }, select: false },
+
     // Jetons FCM des appareils de l'utilisateur (notifications push)
     fcmTokens: { type: [String], default: [], select: false },
 

@@ -73,6 +73,7 @@ const qs = (params = {}) => {
 export const authApi = {
   register: (data) => http.post("/auth/register", { ...data, language: lang, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   login: (data) => http.post("/auth/login", data),
+  google: (data) => http.post("/auth/google", { ...data, language: lang, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   logout: (fcmToken) => http.post("/auth/logout", { fcmToken }),
 };
 

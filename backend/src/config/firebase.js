@@ -31,4 +31,5 @@ try {
   console.error("❌ Configuration Firebase invalide :", err.message);
 }
 
-module.exports = { admin, isPushEnabled: () => enabled };
+// Firebase Admin sert au push et à la vérification des connexions Google.
+module.exports = { admin, isPushEnabled: () => enabled, isFirebaseEnabled: () => enabled };

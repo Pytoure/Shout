@@ -914,6 +914,15 @@ const EN = {
   "Nuits sans sommeil": "Sleepless nights",
   "Premier job": "First job",
   "Deuil": "Grief",
+  "Continuer avec Google": "Continue with Google",
+  "Bienvenue sur Shout": "Welcome to Shout",
+  "Compte Google": "Google account",
+  "Encore deux infos pour créer ton compte. Ta date de naissance reste privée : elle sert à protéger les plus jeunes.": "Just two more details to create your account. Your birth date stays private: it helps protect younger members.",
+  "ou": "or",
+  "Ton navigateur a bloqué la fenêtre Google. Autorise les fenêtres pop-up puis réessaie.": "Your browser blocked the Google window. Allow pop-ups and try again.",
+  "Ce site n'est pas encore autorisé pour la connexion Google.": "This site isn't authorized for Google sign-in yet.",
+  "La connexion avec Google n'est pas encore disponible": "Sign in with Google isn't available yet",
+  "Connexion Google impossible, réessaie.": "Google sign-in failed, please try again.",
 };
 
 export default EN;
