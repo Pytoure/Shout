@@ -3,17 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "dependencies": {
-    "@react-native-firebase/app": "^23.4.0",
-    "@react-native-firebase/messaging": "^23.4.0",
-    "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.8.0",
     "@testing-library/react": "^16.3.0",
     "@testing-library/user-event": "^13.5.0",
-    "@tiptap/extension-bold": "^3.6.4",
-    "@tiptap/extension-italic": "^3.6.4",
     "@tiptap/extension-text-align": "^3.6.5",
-    "@tiptap/extension-text-style": "^3.6.5",
-    "@tiptap/extension-underline": "^3.6.4",
+    "@tiptap/extensions": "^3.6.4",
     "@tiptap/react": "^3.6.4",
     "@tiptap/starter-kit": "^3.6.4",
     "axios": "^1.12.0",
@@ -22,32 +16,23 @@
     "framer-motion": "^12.23.24",
     "html2canvas": "^1.4.1",
     "lucide-react": "^0.544.0",
-    "rc-slider": "^11.1.9",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
-    "react-easy-crop": "^5.5.2",
-    "react-icons": "^5.5.0",
-    "react-markdown": "^10.1.0",
     "react-router-dom": "^7.9.1",
     "react-scripts": "^5.0.1",
-    "react-swipeable": "^7.0.2",
     "react-toastify": "^11.0.5",
     "recharts": "^3.2.1",
-    "socket.io-client": "^4.8.1",
-    "web-vitals": "^2.1.4"
+    "socket.io-client": "^4.8.1"
   },
   "scripts": {
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
-    "eject": "react-scripts eject",
-    "predeploy": "npm run build",
-    "deploy": "gh-pages -d build"
+    "eject": "react-scripts eject"
   },
   "eslintConfig": {
     "extends": [
-      "react-app",
-      "react-app/jest"
+      "react-app"
     ]
   },
   "browserslist": {
@@ -66,8 +51,8 @@
     "ajv": "^8.12.0",
     "ajv-keywords": "^5.1.0",
     "autoprefixer": "^10.4.21",
-    "gh-pages": "^5.0.0",
     "postcss": "^8.5.6",
-    "tailwindcss": "^3.4.17"
+    "tailwindcss": "^3.4.17",
+    "@testing-library/dom": "^10.4.1"
   }
 }

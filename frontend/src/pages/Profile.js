@@ -1,338 +1,233 @@
-// src/pages/Profile.js
-import React, { useEffect, useState, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  AiFillHome,
-  AiOutlinePlus,
-  AiOutlineArrowLeft,
-  AiOutlineAreaChart,
-} from "react-icons/ai";
-import { FaPlayCircle } from "react-icons/fa";
-import { RiQuillPenLine } from "react-icons/ri";
-import { CgProfile, CgUser } from "react-icons/cg";
+import React, { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { motion } from "framer-motion";
+import { BellRing, CalendarDays, ChartSpline, Feather, Grid3x3, LogOut, Play, Settings, Share, UserRound } from "lucide-react";
+import { toast } from "react-toastify";
+import AppShell from "../components/layout/AppShell";
+import PageHeader from "../components/layout/PageHeader";
+import InfiniteSentinel from "../components/InfiniteSentinel";
+import ShoutCard, { shareLink } from "../components/shout/ShoutCard";
+import Avatar from "../components/ui/Avatar";
+import EmptyState from "../components/ui/EmptyState";
+import Sheet, { SheetAction } from "../components/ui/Sheet";
+import { ShoutSkeleton, Skeleton } from "../components/ui/Skeleton";
+import Spinner from "../components/ui/Spinner";
 import { useAuth } from "../context/AuthContext";
-import { getProfile, getUserPosts, getUserShouts } from "../services/api";
+import useInfiniteList from "../hooks/useInfiniteList";
+import useShoutActions from "../hooks/useShoutActions";
+import { postsApi, shoutsApi, usersApi } from "../lib/api";
+import { compactNumber, plural } from "../lib/format";
+import { enablePush, isPushConfigured } from "../lib/push";
 
-// 🎨 Couleurs des émotions
-const emotionColors = {
-  amour: "bg-pink-300 border-pink-400",
-  coeur_brise: "bg-red-300 border-red-400",
-  joie: "bg-yellow-300 border-yellow-400",
-  tristesse: "bg-blue-300 border-blue-400",
-  depression: "bg-indigo-300 border-indigo-400",
-  colere: "bg-orange-300 border-orange-400",
-  jalousie: "bg-fuchsia-300 border-fuchsia-400",
-  stress: "bg-purple-300 border-purple-400",
-  nostalgie: "bg-teal-300 border-teal-400",
-  solitude: "bg-gray-300 border-gray-400",
-  surprise: "bg-purple-300 border-purple-400",
-  humour: "bg-yellow-300 border-yellow-400",
-  peur: "bg-indigo-300 border-indigo-400",
-  degout: "bg-green-300 border-green-400",
-  autre: "bg-gray-300 border-gray-400",
-};
-
-// 🏷️ Labels des émotions
-const emotionLabels = {
-  amour: "Amour ❤️",
-  joie: "Joie 😊",
-  humour: "Humour 🤣",
-  coeur_brise: "Cœur brisé 💔",
-  tristesse: "Tristesse 😢",
-  depression: "Dépression 😔",
-  colere: "Colère 😡",
-  jalousie: "Jalousie 😠",
-  stress: "Stress 😖",
-  nostalgie: "Nostalgie 😌",
-  solitude: "Solitude 😔",
-  surprise: "Surprise 😲",
-  peur: "Peur 😨",
-  degout: "Dégoût 🤢",
-  autre: "Autre 🤷",
-};
-
-// ⚡ Icône de navigation bas
-const BottomIcon = ({ Icon, label, onClick, color = "text-gray-700", active = false }) => (
-  <button
-    onClick={onClick}
-    className="flex flex-col items-center justify-center focus:outline-none"
-    aria-label={label}
-    type="button"
-  >
-    <Icon className={`text-2xl ${active ? "text-blue-600" : color}`} />
-    <span className="text-[10px] text-gray-600 mt-1 hidden sm:block">{label}</span>
-  </button>
-);
-
-const Profile = () => {
-  const navigate = useNavigate();
-  const { user, token, logout } = useAuth();
-  const [profile, setProfile] = useState(null);
-  const [activeTab, setActiveTab] = useState("posts");
-  const [posts, setPosts] = useState([]);
-  const [shouts, setShouts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  // Pagination shouts
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
-  const ITEMS_PER_PAGE = 10;
-
-  // 🔄 Charger profil + posts + shouts
-  useEffect(() => {
-    if (!user || !token) return;
-    const fetchData = async () => {
-      try {
-        const [profileData, postsData, shoutsData] = await Promise.all([
-          getProfile(token),
-          getUserPosts(token, user._id),
-          getUserShouts(token, user._id, 1, ITEMS_PER_PAGE),
-        ]);
-        setProfile(profileData);
-        setPosts(postsData || []);
-        setShouts(shoutsData || []);
-        if (shoutsData.length < ITEMS_PER_PAGE) setHasMore(false);
-      } catch (err) {
-        console.error(err);
-        setError("Impossible de charger vos données.");
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, [user, token]);
-
-  // Charger plus de shouts
-  const loadMoreShouts = useCallback(async () => {
-    try {
-      const newShouts = await getUserShouts(token, user._id, page + 1, ITEMS_PER_PAGE);
-      if (newShouts.length === 0) setHasMore(false);
-      else {
-        setShouts((prev) => [...prev, ...newShouts]);
-        setPage((prev) => prev + 1);
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  }, [page, token, user._id]);
-
-  if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center h-screen gap-4 animate-pulse">
-        <div className="w-24 h-24 rounded-full bg-gray-200" />
-        <div className="w-32 h-4 bg-gray-200 rounded" />
-        <div className="w-48 h-3 bg-gray-200 rounded" />
-      </div>
-    );
-  }
-
-  if (!profile) {
-    return (
-      <div className="flex items-center justify-center h-screen text-gray-600">
-        Profil introuvable.
-      </div>
-    );
-  }
-
+function ProfileHeaderSkeleton() {
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col relative">
-      {/* Header */}
-      <header className="bg-white shadow-sm px-4 py-3 flex items-center justify-between sticky top-0 z-40">
-        <button
-          onClick={() => navigate(-1)}
-          className="text-gray-700 hover:text-blue-600 transition flex items-center gap-1"
-        >
-          <AiOutlineArrowLeft className="text-xl" />
-          <span className="hidden sm:block text-sm">Retour</span>
-        </button>
-        <h1 className="text-xl sm:text-2xl font-extrabold text-blue-600">Profil</h1>
-        <div className="w-8" />
-      </header>
-
-      <main className="flex-1 overflow-y-auto p-4 sm:p-6 pb-44">
-        <div className="max-w-md mx-auto flex flex-col items-center gap-6">
-          {/* Infos utilisateur */}
-          <div className="flex flex-col items-center bg-gradient-to-br from-blue-50 to-purple-50 rounded-2xl p-6 shadow-md w-full">
-            <div className="relative">
-              {profile.avatar ? (
-                <img
-                  src={profile.avatar}
-                  alt="Avatar utilisateur"
-                  className="w-24 h-24 rounded-full object-cover mb-3 border-4 border-blue-300"
-                />
-              ) : (
-                <CgUser className="text-blue-500 w-24 h-24 rounded-full p-4 bg-white shadow mb-3" />
-              )}
-            </div>
-
-            <h2 className="text-xl font-semibold text-gray-800">{profile?.username}</h2>
-            {profile?.bio && <p className="text-gray-500 text-sm">{profile.bio}</p>}
-
-            <div className="flex gap-6 mt-2 text-gray-600 text-sm">
-              <span>Posts: {posts.length}</span>
-              <span>Shouts: {shouts.length}</span>
-              <span>Abonnés: {profile?.followers?.length || 0}</span>
-              <span>Suivis: {profile?.following?.length || 0}</span>
-            </div>
-
-            <div className="flex gap-3 mt-4">
-              <button
-                onClick={() => navigate("/edit-profile")}
-                className="px-4 py-2 bg-blue-600 text-white rounded-full text-sm shadow hover:bg-blue-700 transition"
-              >
-                Modifier le profil
-              </button>
-              <button
-                onClick={() => navigate("/gem")}
-                className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-full text-sm shadow hover:opacity-90 transition"
-              >
-                <AiOutlineAreaChart className="text-lg" />
-                GEM
-              </button>
-            </div>
-          </div>
-
-          {error && <p className="text-red-500 text-center text-sm mt-2">{error}</p>}
-
-          {/* Onglets */}
-          <div className="flex border-b border-gray-300 w-full mt-4">
-            <button
-              className={`flex-1 py-3 ${
-                activeTab === "posts"
-                  ? "border-b-2 border-blue-600 font-bold text-blue-600"
-                  : "text-gray-400"
-              }`}
-              onClick={() => setActiveTab("posts")}
-            >
-              Posts
-            </button>
-            <button
-              className={`flex-1 py-3 ${
-                activeTab === "shouts"
-                  ? "border-b-2 border-blue-600 font-bold text-blue-600"
-                  : "text-gray-400"
-              }`}
-              onClick={() => setActiveTab("shouts")}
-            >
-              Shouts
-            </button>
-          </div>
-
-          <div className="w-full">
-            {/* Posts */}
-            {activeTab === "posts" &&
-              (posts.length > 0 ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
-                  {posts.map((post) => (
-                    <div
-                      key={post._id}
-                      className="relative aspect-square bg-gray-200 cursor-pointer"
-                      onClick={() => navigate(`/post/${post._id}`)}
-                    >
-                      {post.mediaUrl?.includes(".mp4") ? (
-                        <video
-                          src={post.mediaUrl}
-                          className="w-full h-full object-cover rounded"
-                          muted
-                          preload="metadata"
-                        />
-                      ) : (
-                        <img
-                          src={post.mediaUrl}
-                          alt="post"
-                          className="w-full h-full object-cover rounded"
-                          loading="lazy"
-                        />
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-gray-400 text-center py-8">Aucun post</p>
-              ))}
-
-            {/* Shouts */}
-            {activeTab === "shouts" &&
-              (shouts.length > 0 ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {shouts.map((shout) => (
-                    <div
-                      key={shout._id}
-                      className={`relative aspect-square rounded-lg shadow-sm hover:shadow-md transition cursor-pointer p-3 flex flex-col justify-between ${
-                        emotionColors[shout.emotion] || "bg-gray-100"
-                      }`}
-                      onClick={() => navigate(`/shout/${shout._id}`)}
-                    >
-                      <div className="absolute top-2 left-2 px-2 py-1 rounded-full text-xs font-semibold text-gray-800 border border-gray-300">
-                        {emotionLabels[shout.emotion] || "Autre 🤷"}
-                      </div>
-                     <div
-                        className="text-gray-800 text-sm line-clamp-3 overflow-hidden"
-                        dangerouslySetInnerHTML={{ __html: shout.content }}
-                      />
-
-                    </div>
-                  ))}
-
-                  {hasMore && (
-                    <button
-                      className="text-blue-600 text-center w-full py-3"
-                      onClick={loadMoreShouts}
-                    >
-                      Charger plus
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <p className="text-gray-400 text-center py-8">Aucun shout</p>
-              ))}
-          </div>
-        </div>
-      </main>
-
-      {/* Déconnexion */}
-      <button
-        onClick={logout}
-        className="fixed bottom-28 right-4 bg-red-500 text-white px-4 py-2 rounded-full text-xs sm:text-sm shadow-lg hover:bg-red-600 transition z-50"
-      >
-        Se déconnecter
-      </button>
-
-      {/* Navigation bas */}
-      <div className="fixed bottom-0 left-0 w-full z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 px-6 py-3 shadow-lg">
-        <div className="flex justify-around items-center">
-          <BottomIcon
-            Icon={AiFillHome}
-            label="Accueil"
-            onClick={() => navigate("/landing")}
-            color="text-blue-600"
-          />
-          <BottomIcon
-            Icon={FaPlayCircle}
-            label="Vidéos"
-            onClick={() => navigate("/videos")}
-            color="text-red-500"
-          />
-          <button
-            onClick={() => navigate("/Upload")}
-            className="bg-gradient-to-br from-pink-500 to-yellow-400 p-1 rounded-full shadow-2xl transform hover:scale-105 transition"
-            aria-label="Ajouter"
-            type="button"
-          >
-            <AiOutlinePlus className="text-white text-3xl" />
-          </button>
-          <BottomIcon
-            Icon={RiQuillPenLine}
-            label="Shouter"
-            onClick={() => navigate("/CreateShout")}
-            color="text-green-500"
-          />
-          <BottomIcon Icon={CgProfile} label="Profil" onClick={() => navigate("/profile")} active />
-        </div>
-      </div>
+    <div className="px-4 pb-4">
+      <Skeleton className="-mx-4 h-28 rounded-none sm:h-36" />
+      <Skeleton className="-mt-12 h-24 w-24 rounded-full ring-4 ring-bg" />
+      <Skeleton className="mt-4 h-5 w-40" />
+      <Skeleton className="mt-2 h-4 w-64" />
     </div>
   );
-};
+}
 
-export default Profile;
+function MediaGrid({ userId }) {
+  const [posts, setPosts] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    postsApi.byUser(userId).then((p) => alive && setPosts(p)).catch(() => alive && setPosts([]));
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+
+  if (!posts) return <div className="flex justify-center py-12 text-muted"><Spinner /></div>;
+  if (!posts.length) return <EmptyState emoji="📷" title="Aucune publication" description="Les photos et vidéos partagées apparaîtront ici." />;
+
+  return (
+    <div className="grid grid-cols-3 gap-0.5">
+      {posts.map((p) => (
+        <Link key={p._id} to={`/post/${p._id}`} className="group relative aspect-square overflow-hidden bg-surface-2">
+          {p.mediaType === "video" ? (
+            <>
+              <video src={`${p.mediaUrl}#t=0.1`} className="h-full w-full object-cover" muted preload="metadata" playsInline />
+              <Play size={18} className="absolute right-2 top-2 text-white drop-shadow" fill="currentColor" />
+            </>
+          ) : (
+            <img src={p.mediaUrl} alt={p.caption || ""} className="h-full w-full object-cover" loading="lazy" />
+          )}
+          <div className="absolute inset-0 bg-black/0 transition group-hover:bg-black/20" />
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+export default function Profile() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { user: me, logout, updateUser } = useAuth();
+  const isMe = !id || id === me?._id;
+  const profileId = isMe ? me?._id : id;
+
+  const [profile, setProfile] = useState(null);
+  const [error, setError] = useState(null);
+  const [tab, setTab] = useState("shouts");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [followBusy, setFollowBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    setProfile(null);
+    setError(null);
+    (isMe ? usersApi.me() : usersApi.get(id))
+      .then((p) => {
+        if (!alive) return;
+        setProfile(p);
+        if (isMe) updateUser(p);
+      })
+      .catch((err) => alive && setError(err));
+    return () => {
+      alive = false;
+    };
+  }, [id, isMe, updateUser]);
+
+  const fetchShouts = useCallback((before) => shoutsApi.byUser(profileId, { before }), [profileId]);
+  const shouts = useInfiniteList(fetchShouts, [profileId]);
+  const { react, remove } = useShoutActions(shouts.setItems, me?._id);
+
+  const toggleFollow = async () => {
+    if (followBusy) return;
+    setFollowBusy(true);
+    const was = profile.isFollowing;
+    setProfile((p) => ({ ...p, isFollowing: !was, followersCount: p.followersCount + (was ? -1 : 1) }));
+    try {
+      const res = await usersApi.toggleFollow(profile._id);
+      setProfile((p) => ({ ...p, isFollowing: res.following, followersCount: res.followersCount }));
+    } catch (err) {
+      setProfile((p) => ({ ...p, isFollowing: was, followersCount: p.followersCount + (was ? 1 : -1) }));
+      toast.error(err.message);
+    } finally {
+      setFollowBusy(false);
+    }
+  };
+
+  const turnOnPush = async () => {
+    setMenuOpen(false);
+    const token = await enablePush();
+    toast(token ? "Notifications activées 🔔" : "Impossible d'activer les notifications sur cet appareil");
+  };
+
+  if (error) {
+    return (
+      <AppShell>
+        <PageHeader title="Profil" />
+        <EmptyState icon={UserRound} title="Ce compte n'existe pas" description="Il a peut-être été supprimé ou le lien est incorrect." action={<Link to="/landing" className="btn btn-primary btn-md">Retour à l'accueil</Link>} />
+      </AppShell>
+    );
+  }
+
+  const joined = profile?.createdAt
+    ? new Date(profile.createdAt).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })
+    : null;
+
+  return (
+    <AppShell>
+      <PageHeader
+        title={profile?.username || "Profil"}
+        subtitle={shouts.loading ? undefined : shouts.hasMore ? `${shouts.items.length}+ shouts` : plural(shouts.items.length, "shout")}
+        back={!isMe}
+        right={
+          isMe ? (
+            <button className="icon-btn" onClick={() => setMenuOpen(true)} aria-label="Paramètres"><Settings size={21} /></button>
+          ) : (
+            <button className="icon-btn" onClick={() => shareLink(`/u/${id}`, profile?.username)} aria-label="Partager le profil"><Share size={20} /></button>
+          )
+        }
+      />
+
+      {!profile ? (
+        <ProfileHeaderSkeleton />
+      ) : (
+        <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="px-4 pb-1">
+          <div className="-mx-4 h-28 bg-gradient-to-br from-pink-500/30 via-orange-400/25 to-amber-300/30 sm:h-36" />
+          <div className="flex items-end justify-between">
+            <Avatar user={profile} size="2xl" className="-mt-12 ring-4 ring-bg sm:-mt-16" />
+            <div className="flex gap-2 pt-3">
+              {isMe ? (
+                <>
+                  <Link to="/gem" className="btn btn-outline btn-sm" aria-label="Mon GEM"><ChartSpline size={16} /> GEM</Link>
+                  <Link to="/edit-profile" className="btn btn-outline btn-sm">Éditer le profil</Link>
+                </>
+              ) : (
+                <button
+                  onClick={toggleFollow}
+                  className={`btn btn-sm min-w-[104px] ${profile.isFollowing ? "btn-outline" : "btn-primary"}`}
+                >
+                  {profile.isFollowing ? "Abonné" : "Suivre"}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <h2 className="mt-3 font-display text-[22px] font-extrabold leading-tight">{profile.username}</h2>
+          {profile.bio ? (
+            <p className="mt-2 whitespace-pre-line text-[15px]">{profile.bio}</p>
+          ) : (
+            isMe && <Link to="/edit-profile" className="mt-2 inline-block text-[15px] text-accent">+ Ajouter une bio</Link>
+          )}
+          {joined && (
+            <p className="mt-2 flex items-center gap-1.5 text-[14px] text-muted"><CalendarDays size={15} /> A rejoint Shout en {joined}</p>
+          )}
+          <div className="mt-3 flex gap-5 text-[14px]">
+            <span><b className="text-ink">{compactNumber(profile.followingCount || 0)}</b> <span className="text-muted">abonnements</span></span>
+            <span><b className="text-ink">{compactNumber(profile.followersCount || 0)}</b> <span className="text-muted">{profile.followersCount > 1 ? "abonnés" : "abonné"}</span></span>
+          </div>
+        </motion.section>
+      )}
+
+      <div className="glass sticky top-[53px] z-30 mt-3 flex border-b border-line" role="tablist">
+        {[
+          { key: "shouts", label: "Shouts", icon: Feather },
+          { key: "media", label: "Médias", icon: Grid3x3 },
+        ].map(({ key, label, icon: Icon }) => (
+          <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className="relative flex h-12 flex-1 items-center justify-center gap-2 text-[15px] hover:bg-surface-2/60">
+            <Icon size={17} className={tab === key ? "text-ink" : "text-muted"} />
+            <span className={tab === key ? "font-bold" : "font-medium text-muted"}>{label}</span>
+            {tab === key && <motion.span layoutId="profile-tab" className="absolute bottom-0 h-1 w-14 rounded-full bg-accent" />}
+          </button>
+        ))}
+      </div>
+
+      {tab === "shouts" ? (
+        <>
+          {shouts.loading ? (
+            Array.from({ length: 3 }, (_, i) => <ShoutSkeleton key={i} />)
+          ) : shouts.items.length === 0 ? (
+            <EmptyState
+              icon={Feather}
+              title={isMe ? "Tu n'as encore rien shouté" : "Aucun shout pour le moment"}
+              description={isMe ? "Ton premier shout n'attend que toi." : undefined}
+              action={isMe && <Link to="/createshout" className="btn btn-spark btn-md">Écrire mon premier shout</Link>}
+            />
+          ) : (
+            shouts.items.map((s) => <ShoutCard key={s._id} shout={s} currentUserId={me?._id} onReact={react} onDelete={remove} />)
+          )}
+          {!shouts.loading && (
+            <InfiniteSentinel onVisible={shouts.loadMore} loading={shouts.loadingMore} hasMore={shouts.hasMore} error={shouts.error} onRetry={shouts.loadMore} />
+          )}
+        </>
+      ) : (
+        profileId && <MediaGrid userId={profileId} />
+      )}
+
+      <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Paramètres">
+        <div className="pb-3">
+          <SheetAction icon={UserRound} label="Modifier le profil" onClick={() => { setMenuOpen(false); navigate("/edit-profile"); }} />
+          <SheetAction icon={ChartSpline} label="Mon GEM émotionnel" onClick={() => { setMenuOpen(false); navigate("/gem"); }} />
+          {isPushConfigured() && <SheetAction icon={BellRing} label="Activer les notifications push" onClick={turnOnPush} />}
+          <SheetAction icon={LogOut} label="Se déconnecter" danger onClick={() => { setMenuOpen(false); logout(); }} />
+        </div>
+      </Sheet>
+    </AppShell>
+  );
+}

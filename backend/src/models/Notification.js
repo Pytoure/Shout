@@ -2,38 +2,22 @@ const mongoose = require("mongoose");
 
 const notificationSchema = new mongoose.Schema(
   {
-    userId: { 
-      type: mongoose.Schema.Types.ObjectId, 
-      ref: "User", 
-      required: [true, "L'utilisateur destinataire est requis"] 
-    },
-    senderId: { 
-      type: mongoose.Schema.Types.ObjectId, 
-      ref: "User", 
-      default: null // peut être null si notification système
-    },
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    senderId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     type: {
       type: String,
-      enum: ["pair_request", "pair_accepted", "message", "reaction", "system"],
-      required: [true, "Le type de notification est requis"],
+      enum: ["pair_request", "pair_accepted", "message", "reaction", "follow", "system"],
+      required: true,
     },
-    content: { 
-      type: String, 
-      required: [true, "Le contenu de la notification est requis"], 
-      trim: true,
-      maxlength: [500, "Le contenu ne peut pas dépasser 500 caractères"]
-    },
-    isRead: { 
-      type: Boolean, 
-      default: false 
-    },
+    content: { type: String, required: true, trim: true, maxlength: 500 },
+    link: { type: String, default: null },
+    isRead: { type: Boolean, default: false },
   },
-  {
-    timestamps: { createdAt: true, updatedAt: false }, // conserve uniquement createdAt
-  }
+  { timestamps: { createdAt: true, updatedAt: false } }
 );
 
-// 🔹 Index pour optimiser la récupération par utilisateur
 notificationSchema.index({ userId: 1, createdAt: -1 });
+// Les notifications sont purgées automatiquement au bout de 60 jours.
+notificationSchema.index({ createdAt: 1 }, { expireAfterSeconds: 60 * 24 * 3600 });
 
 module.exports = mongoose.model("Notification", notificationSchema);

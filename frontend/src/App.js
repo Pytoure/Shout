@@ -1,106 +1,85 @@
-// src/App.js
-import React from "react";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import React, { Suspense, lazy } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Slide, ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+
 import { AuthProvider } from "./context/AuthContext";
 import { SocketProvider } from "./context/SocketContext";
 import { NotificationProvider } from "./context/NotificationContext";
-import ProtectedRoute from "./components/ProtectedRoute";
+import ErrorBoundary from "./components/ErrorBoundary";
+import ProtectedRoute, { PublicOnlyRoute } from "./components/ProtectedRoute";
+import Splash from "./components/Splash";
 
-// Pages
-import PostDetail from "./pages/PostDetail";
-import ShoutDetail from "./pages/ShoutDetail";
-import Welcome from "./pages/Welcome";
-import Landing from "./pages/Landing";
-import LoginForm from "./components/LoginForm";
-import RegisterForm from "./components/RegisterForm";
-import Profile from "./pages/Profile";
-import CreateShout from "./pages/CreateShout";
-import Videos from "./pages/Videos";
-import MeConfier from "./pages/MeConfier";
-import ChatConfie from "./pages/ChatConfie";
-import Upload from "./pages/Upload";
-import GEM from "./pages/GEM";
-import EditProfile from "./pages/EditProfile";
-import NotificationsPage from "./pages/NotificationsPage";
+// Découpage par page : chaque écran est chargé à la demande.
+const Welcome = lazy(() => import("./pages/Welcome"));
+const LoginForm = lazy(() => import("./components/LoginForm"));
+const RegisterForm = lazy(() => import("./components/RegisterForm"));
+const Landing = lazy(() => import("./pages/Landing"));
+const Videos = lazy(() => import("./pages/Videos"));
+const CreateShout = lazy(() => import("./pages/CreateShout"));
+const Upload = lazy(() => import("./pages/Upload"));
+const Profile = lazy(() => import("./pages/Profile"));
+const EditProfile = lazy(() => import("./pages/EditProfile"));
+const MeConfier = lazy(() => import("./pages/MeConfier"));
+const ChatConfie = lazy(() => import("./pages/ChatConfie"));
+const GEM = lazy(() => import("./pages/GEM"));
+const NotificationsPage = lazy(() => import("./pages/NotificationsPage"));
+const ShoutDetail = lazy(() => import("./pages/ShoutDetail"));
+const PostDetail = lazy(() => import("./pages/PostDetail"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 
-// ---------------------- ErrorBoundary ----------------------
-class ErrorBoundary extends React.Component {
-  constructor(props) {
-    super(props);
-    this.state = { hasError: false, error: null };
-  }
+const protectedRoutes = [
+  ["/landing", Landing],
+  ["/videos", Videos],
+  ["/createshout", CreateShout],
+  ["/upload", Upload],
+  ["/profile", Profile],
+  ["/u/:id", Profile],
+  ["/edit-profile", EditProfile],
+  ["/meconfier", MeConfier],
+  ["/chatconfie", ChatConfie],
+  ["/gem", GEM],
+  ["/notifications", NotificationsPage],
+];
 
-  static getDerivedStateFromError(error) {
-    return { hasError: true, error };
-  }
-
-  componentDidCatch(error, errorInfo) {
-    console.error("ErrorBoundary caught:", error, errorInfo);
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="flex items-center justify-center min-h-screen">
-          <h1 className="text-red-600 text-center text-lg">
-            😅 Oups, une erreur est survenue. Recharge la page si nécessaire.
-          </h1>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
-
-// ---------------------- App ----------------------
-function App() {
-  console.log("App render", new Date().toISOString());
-
+export default function App() {
   return (
-    <AuthProvider>
-      <SocketProvider>
-        <NotificationProvider>
-          <ErrorBoundary>
-            <Router>
-              <Routes>
-                {/* Pages publiques */}
-                <Route path="/" element={<Welcome />} />
-                <Route path="/welcome" element={<Welcome />} />
-                <Route path="/login" element={<LoginForm />} />
-                <Route path="/register" element={<RegisterForm />} />
-                <Route path="/post/:id" element={<PostDetail />} />
-                <Route path="/shout/:id" element={<ShoutDetail />} />
+    <ErrorBoundary>
+      <AuthProvider>
+        <SocketProvider>
+          <NotificationProvider>
+            <BrowserRouter>
+              <Suspense fallback={<Splash />}>
+                <Routes>
+                  <Route path="/" element={<PublicOnlyRoute><Welcome /></PublicOnlyRoute>} />
+                  <Route path="/welcome" element={<Navigate to="/" replace />} />
+                  <Route path="/login" element={<PublicOnlyRoute><LoginForm /></PublicOnlyRoute>} />
+                  <Route path="/register" element={<PublicOnlyRoute><RegisterForm /></PublicOnlyRoute>} />
 
-                {/* Pages protégées */}
-                {[
-                  { path: "/landing", Component: Landing },
-                  { path: "/profile", Component: Profile },
-                  { path: "/createshout", Component: CreateShout },
-                  { path: "/videos", Component: Videos },
-                  { path: "/meconfier", Component: MeConfier },
-                  { path: "/chatconfie", Component: ChatConfie },
-                  { path: "/upload", Component: Upload },
-                  { path: "/gem", Component: GEM },
-                  { path: "/edit-profile", Component: EditProfile },
-                  { path: "/notifications", Component: NotificationsPage },
-                ].map(({ path, Component }) => (
-                  <Route
-                    key={path}
-                    path={path}
-                    element={
-                      <ProtectedRoute>
-                        <Component />
-                      </ProtectedRoute>
-                    }
-                  />
-                ))}
-              </Routes>
-            </Router>
-          </ErrorBoundary>
-        </NotificationProvider>
-      </SocketProvider>
-    </AuthProvider>
+                  {/* Pages partageables, visibles sans compte */}
+                  <Route path="/shout/:id" element={<ShoutDetail />} />
+                  <Route path="/post/:id" element={<PostDetail />} />
+
+                  {protectedRoutes.map(([path, Page]) => (
+                    <Route key={path} path={path} element={<ProtectedRoute><Page /></ProtectedRoute>} />
+                  ))}
+
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </Suspense>
+            </BrowserRouter>
+            <ToastContainer
+              position="top-center"
+              autoClose={2800}
+              hideProgressBar
+              closeOnClick
+              newestOnTop
+              transition={Slide}
+              limit={3}
+            />
+          </NotificationProvider>
+        </SocketProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }
-
-export default App;

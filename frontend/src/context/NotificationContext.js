@@ -1,219 +1,93 @@
-// src/context/NotificationContext.js
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
-import { useSocket } from "./SocketContext";
-import { getPendingRequests, markNotificationRead } from "../services/api";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { toast } from "react-toastify";
+import { notificationsApi } from "../lib/api";
+import { resumePush } from "../lib/push";
+import { playSound } from "../lib/sound";
+import { useAuth } from "./AuthContext";
+import { useSocketEvent } from "./SocketContext";
 
-// Firebase
-import { initializeApp } from "firebase/app";
-import { getMessaging, getToken, onMessage } from "firebase/messaging";
-
-// --- Config Firebase ---
-const firebaseConfig = {
-  apiKey: process.env.REACT_APP_FIREBASE_API_KEY,
-  authDomain: process.env.REACT_APP_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.REACT_APP_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.REACT_APP_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.REACT_APP_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.REACT_APP_FIREBASE_APP_ID,
-};
-
-const firebaseApp = initializeApp(firebaseConfig);
-const messaging = getMessaging(firebaseApp);
-
-const NotificationContext = createContext();
+const NotificationContext = createContext(null);
 
 export const NotificationProvider = ({ children }) => {
-  const socketContext = useSocket();
-  const socket = socketContext?.socket;
+  const { isAuthenticated } = useAuth();
   const [list, setList] = useState([]);
-  const token = localStorage.getItem("token");
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [loading, setLoading] = useState(false);
 
-  // --- Marquer comme lu ---
-  const markNotificationReadAndLocal = useCallback(async (id) => {
+  const refresh = useCallback(async () => {
+    if (!isAuthenticated) return;
+    setLoading(true);
     try {
-      if (!token) return;
-      await markNotificationRead(id, token);
-      setList((prev) =>
-        prev.map((n) => (n._id === id ? { ...n, isRead: true } : n))
-      );
-    } catch (err) {
-      console.error("Erreur marquer notification lu:", err);
+      const data = await notificationsApi.list();
+      setList(data.notifications || []);
+      setUnreadCount(data.unreadCount || 0);
+    } catch {
+      /* silencieux : la cloche restera simplement vide */
+    } finally {
+      setLoading(false);
     }
-  }, [token]);
+  }, [isAuthenticated]);
 
-  // --- Gestion affichage et son ---
-  const showPushNotification = useCallback((notif) => {
-    if (!("Notification" in window)) return;
-    if (Notification.permission === "default") {
-      Notification.requestPermission();
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setList([]);
+      setUnreadCount(0);
       return;
     }
-    if (Notification.permission !== "granted") return;
+    refresh();
+    resumePush();
+  }, [isAuthenticated, refresh]);
 
-    let title = "";
-    let icon = "/icons/notification.png";
-    let sound = "/sounds/notification_default.mp3";
-
-    // 🔹 Attribution des icônes et sons selon le type
-    switch (notif.type) {
-      case "pair_request":
-        title = notif.sender?.username
-          ? `${notif.sender.username} veut se connecter`
-          : "Nouvelle demande de pair";
-        icon = "/icons/message.png"; // on peut mettre ton logo ici si tu veux
-        sound = "/sounds/message.mp3";
-        break;
-
-      case "message":
-        title = notif.sender?.username || "Nouveau message";
-        icon = "/icons/message.png";
-        sound = "/sounds/message.mp3";
-        break;
-
-      case "shout":
-        title = notif.sender?.username || "Nouveau shout";
-        icon = "/icons/message.png";
-        sound = "/sounds/message.mp3";
-        break;
-
-      default:
-        title = notif.sender || "Nouvelle notification";
-        icon = "/icons/message.png";
-        sound = "/sounds/message.mp3";
-        break;
-    }
-
-    // --- Notification visuelle ---
-    const options = {
-      body: notif.content,
-      icon,
-      badge: "/icons/badge.png",
-      data: notif.payload?.link || "/notifications",
-    };
-
-    const notification = new Notification(title, options);
-
-    // --- Lecture du son avec gestion d’erreur ---
-    const audio = new Audio(sound);
-    audio.volume = 0.7;
-    audio
-      .play()
-      .then(() => console.log("🔔 Son de notification joué :", sound))
-      .catch((err) => console.warn("⚠️ Impossible de jouer le son :", err.message));
-
-    // --- Clic sur la notification ---
-    notification.onclick = (e) => {
-      e.preventDefault();
-      window.focus();
-      if (notification.data) window.location.href = notification.data;
-      markNotificationReadAndLocal(notif._id);
-      notification.close();
-    };
-  }, [markNotificationReadAndLocal]);
-
-  // --- Ajouter notification localement ---
-  const addNotification = useCallback((notif) => {
-    setList((prev) => {
-      if (prev.some((n) => n._id === notif._id)) return prev;
-      showPushNotification(notif);
-      return [notif, ...prev];
-    });
-  }, [showPushNotification]);
-
-  // --- Chargement initial ---
-  const fetchInitialNotifications = useCallback(async () => {
-    if (!token) return;
-    try {
-      const pending = await getPendingRequests(token);
-      if (Array.isArray(pending?.requests) && pending.requests.length > 0) {
-        const notifs = pending.requests.map((req) => ({
-          _id: req._id,
-          type: "pair_request",
-          sender: req.sender,
-          content: "Nouvelle demande de pair",
-          payload: { link: "/notifications" },
-          isRead: false,
-        }));
-        setList(notifs);
+  // Notification temps réel.
+  useSocketEvent("notification", (notif) => {
+    setList((prev) => (prev.some((n) => n._id === notif._id) ? prev : [notif, ...prev]));
+    setUnreadCount((c) => c + 1);
+    playSound("message", 0.4);
+    if (document.visibilityState === "visible") {
+      toast(notif.content, { toastId: notif._id, autoClose: 3500 });
+    } else if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+      try {
+        const n = new Notification("Shout", { body: notif.content, icon: "/Shout192.png", badge: "/icons/badge.png" });
+        n.onclick = () => {
+          window.focus();
+          if (notif.link) window.location.assign(notif.link);
+        };
+      } catch {
+        /* certains navigateurs mobiles n'autorisent que le service worker */
       }
-    } catch (err) {
-      console.error("fetchInitialNotifications error:", err);
     }
-  }, [token]);
+  });
 
-  // --- Événements socket ---
-  useEffect(() => {
-    if (!socket) return;
-    fetchInitialNotifications();
+  const listRef = React.useRef(list);
+  listRef.current = list;
 
-    const handleNewNotification = (payload, type) => {
-      const id = payload._id || payload.messageId || `${type}-${Date.now()}`;
-      const notif = {
-        _id: id,
-        type,
-        sender: payload.sender || payload.notification?.title || "Système",
-        content: payload.text || payload.content || payload.notification?.body || "",
-        payload: payload.link
-          ? { link: payload.link }
-          : payload.notification?.click_action
-          ? { link: payload.notification.click_action }
-          : {},
-        isRead: false,
-      };
-      addNotification(notif);
-    };
+  const markRead = useCallback((id) => {
+    const target = listRef.current.find((n) => n._id === id);
+    if (!target || target.isRead) return;
+    setList((prev) => prev.map((n) => (n._id === id ? { ...n, isRead: true } : n)));
+    setUnreadCount((c) => Math.max(0, c - 1));
+    notificationsApi.markRead(id).catch(() => {});
+  }, []);
 
-    socket.on("newPairRequest", (payload) => handleNewNotification(payload, "pair_request"));
-    socket.on("newMessage", (payload) => handleNewNotification(payload, "message"));
-    socket.on("newShout", (payload) => handleNewNotification(payload, "shout"));
+  const markAllRead = useCallback(() => {
+    setList((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    setUnreadCount(0);
+    notificationsApi.markAllRead().catch(() => {});
+  }, []);
 
-    return () => {
-      socket.off("newPairRequest");
-      socket.off("newMessage");
-      socket.off("newShout");
-    };
-  }, [socket, fetchInitialNotifications, addNotification]);
+  const remove = useCallback((id) => {
+    const target = listRef.current.find((n) => n._id === id);
+    if (target && !target.isRead) setUnreadCount((c) => Math.max(0, c - 1));
+    setList((prev) => prev.filter((n) => n._id !== id));
+    notificationsApi.remove(id).catch(() => {});
+  }, []);
 
-  // --- Firebase Cloud Messaging ---
-  useEffect(() => {
-    if (!token) return;
-
-    getToken(messaging, { vapidKey: process.env.REACT_APP_FIREBASE_VAPID_KEY })
-      .then((currentToken) => {
-        if (currentToken) console.log("📲 FCM Token:", currentToken);
-        else console.log("⚠️ Pas de token FCM disponible");
-      })
-      .catch((err) => console.error("Erreur récupération FCM token:", err));
-
-    const unsubscribe = onMessage(messaging, (payload) => {
-      const notif = {
-        _id: payload?.messageId || Date.now().toString(),
-        type: "fcm",
-        sender: payload?.notification?.title || "Notification",
-        content: payload?.notification?.body || "",
-        payload: payload?.notification?.click_action
-          ? { link: payload.notification.click_action }
-          : {},
-        isRead: false,
-      };
-      addNotification(notif);
-    });
-
-    return () => unsubscribe();
-  }, [token, addNotification]);
-
-  return (
-    <NotificationContext.Provider
-      value={{
-        list,
-        addNotification,
-        markReadLocal: markNotificationReadAndLocal,
-        markNotificationReadAndLocal,
-      }}
-    >
-      {children}
-    </NotificationContext.Provider>
+  const value = useMemo(
+    () => ({ list, unreadCount, loading, refresh, markRead, markAllRead, remove }),
+    [list, unreadCount, loading, refresh, markRead, markAllRead, remove]
   );
+
+  return <NotificationContext.Provider value={value}>{children}</NotificationContext.Provider>;
 };
 
 export const useNotifications = () => useContext(NotificationContext);

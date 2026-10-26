@@ -1,66 +1,70 @@
-const User = require("../models/User");
 const jwt = require("jsonwebtoken");
+const User = require("../models/User");
+const { asyncHandler, HttpError } = require("../utils/http");
 
-const generateToken = (id) =>
-  jwt.sign({ id }, process.env.JWT_SECRET || "secretkey", { expiresIn: "30d" });
+const generateToken = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: "30d" });
+
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const sessionPayload = (user) => ({
+  user: { ...user.toPublic(user._id.toString()), emailOrPhone: user.emailOrPhone },
+  token: generateToken(user._id),
+});
 
 // -------------------- INSCRIPTION --------------------
-exports.registerUser = async (req, res) => {
-  try {
-    const { username, emailOrPhone, birthDate, gender, password } = req.body;
+exports.registerUser = asyncHandler(async (req, res) => {
+  const { username, emailOrPhone, birthDate, gender, password } = req.body;
 
-    const existingUser = await User.findOne({ emailOrPhone });
-    if (existingUser) return res.status(400).json({ message: "Utilisateur déjà existant" });
-
-    const user = await User.create({ username, emailOrPhone, birthDate, gender, password });
-    user.isOnline = true;
-    await user.save();
-
-    res.status(201).json({
-      user: { id: user._id, username: user.username, emailOrPhone: user.emailOrPhone, gender: user.gender },
-      token: generateToken(user._id),
-    });
-  } catch (error) {
-    res.status(500).json({ message: "Erreur serveur", error: error.message });
+  if (!username?.trim() || !emailOrPhone?.trim() || !password) {
+    throw new HttpError(400, "Nom d'utilisateur, identifiant et mot de passe sont requis");
   }
-};
+  if (password.length < 6) throw new HttpError(400, "Le mot de passe doit contenir au moins 6 caractères");
+
+  if (birthDate) {
+    const age = (Date.now() - new Date(birthDate).getTime()) / (365.25 * 24 * 3600 * 1000);
+    if (isNaN(age) || age < 13) throw new HttpError(400, "Tu dois avoir au moins 13 ans pour rejoindre Shout");
+  }
+
+  const identifier = emailOrPhone.trim().toLowerCase();
+  if (await User.exists({ emailOrPhone: identifier })) {
+    throw new HttpError(409, "Un compte existe déjà avec cet identifiant");
+  }
+
+  const user = await User.create({
+    username: username.trim(),
+    emailOrPhone: identifier,
+    birthDate: birthDate || undefined,
+    gender: User.GENDERS.includes(gender) ? gender : "autre",
+    password,
+  });
+
+  res.status(201).json(sessionPayload(user));
+});
 
 // -------------------- CONNEXION --------------------
-exports.loginUser = async (req, res) => {
-  try {
-    const { emailOrPhone, password } = req.body;
+exports.loginUser = asyncHandler(async (req, res) => {
+  const { emailOrPhone, password } = req.body;
+  if (!emailOrPhone?.trim() || !password) throw new HttpError(400, "Identifiant et mot de passe requis");
 
-    const user = await User.findOne({ emailOrPhone });
-    if (!user) return res.status(400).json({ message: "Utilisateur introuvable" });
+  const raw = emailOrPhone.trim();
+  // Les anciens comptes ont pu être créés avec des majuscules : repli insensible à la casse.
+  const user =
+    (await User.findOne({ emailOrPhone: raw.toLowerCase() }).select("+password")) ||
+    (await User.findOne({ emailOrPhone: { $regex: `^${escapeRegex(raw)}$`, $options: "i" } }).select(
+      "+password"
+    ));
 
-    const isMatch = await user.matchPassword(password);
-    if (!isMatch) return res.status(400).json({ message: "Mot de passe incorrect" });
-
-    // Met à jour le statut
-    user.isOnline = true;
-    await user.save();
-
-    res.status(200).json({
-      user: { id: user._id, username: user.username, emailOrPhone: user.emailOrPhone, gender: user.gender },
-      token: generateToken(user._id),
-    });
-  } catch (error) {
-    res.status(500).json({ message: "Erreur serveur", error: error.message });
+  // Message volontairement identique pour ne pas révéler l'existence d'un compte.
+  if (!user || !(await user.matchPassword(password))) {
+    throw new HttpError(401, "Identifiant ou mot de passe incorrect");
   }
-};
+
+  res.json(sessionPayload(user));
+});
 
 // -------------------- DÉCONNEXION --------------------
-exports.logoutUser = async (req, res) => {
-  try {
-    const user = await User.findById(req.user.id);
-    if (!user) return res.status(404).json({ message: "Utilisateur non trouvé" });
-
-    user.isOnline = false;
-    user.pendingRequest = null; // nettoie la demande éventuelle
-    await user.save();
-
-    res.status(200).json({ message: "Déconnexion réussie" });
-  } catch (error) {
-    res.status(500).json({ message: "Erreur serveur", error: error.message });
-  }
-};
+exports.logoutUser = asyncHandler(async (req, res) => {
+  const { fcmToken } = req.body || {};
+  if (fcmToken) await User.updateOne({ _id: req.user.id }, { $pull: { fcmTokens: fcmToken } });
+  res.json({ message: "Déconnexion réussie" });
+});

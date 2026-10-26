@@ -1,29 +1,34 @@
-// backend/config/firebase.js
+// Firebase Admin est optionnel : sans identifiants, les push sont simplement désactivés.
+const fs = require("fs");
 const admin = require("firebase-admin");
-const path = require("path");
 
-// ⚠️ Utiliser une variable d'environnement pour la clé si possible
-//    Cela évite de mettre le fichier JSON dans le dépôt
-const serviceAccountPath =
-  process.env.FIREBASE_SERVICE_ACCOUNT_PATH ||
-  path.join(__dirname, "serviceAccountKey.json");
+const loadServiceAccount = () => {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
+  if (raw) {
+    const json = raw.trim().startsWith("{") ? raw : Buffer.from(raw, "base64").toString("utf8");
+    return JSON.parse(json);
+  }
+  const filePath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH;
+  if (filePath && fs.existsSync(filePath)) {
+    return JSON.parse(fs.readFileSync(filePath, "utf8"));
+  }
+  return null;
+};
 
-let serviceAccount;
+let enabled = false;
 try {
-  serviceAccount = require(serviceAccountPath);
+  const serviceAccount = loadServiceAccount();
+  if (serviceAccount) {
+    if (!admin.apps.length) {
+      admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
+    }
+    enabled = true;
+    console.log("✅ Firebase Admin initialisé");
+  } else {
+    console.log("ℹ️  Firebase Admin non configuré : notifications push désactivées");
+  }
 } catch (err) {
-  console.error(
-    "❌ Impossible de charger le fichier serviceAccountKey.json pour Firebase.",
-    err
-  );
-  process.exit(1);
+  console.error("❌ Configuration Firebase invalide :", err.message);
 }
 
-if (!admin.apps.length) {
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount),
-  });
-  console.log("✅ Firebase Admin initialisé");
-}
-
-module.exports = admin;
+module.exports = { admin, isPushEnabled: () => enabled };

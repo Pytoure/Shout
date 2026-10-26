@@ -1,69 +1,101 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
-import { getProfile } from "../services/api";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { toast } from "react-toastify";
+import { authApi, tokenStore, usersApi } from "../lib/api";
 
-const AuthContext = createContext();
+const AuthContext = createContext(null);
+const USER_KEY = "user";
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(() => {
-    try {
-      const storedUser = localStorage.getItem("user");
-      return storedUser ? JSON.parse(storedUser) : null;
-    } catch {
-      return null;
-    }
-  });
+const normalizeUser = (u) => (u ? { ...u, _id: u._id || u.id, id: u._id || u.id } : null);
 
-  const [token, setToken] = useState(() => localStorage.getItem("token") || null);
-  const [loading, setLoading] = useState(true);
-
- const normalizeUser = (u) => ({
-  ...u,
-  id: u._id, // garantit que `user.id` existe
-});
-
-useEffect(() => {
-  const initAuth = async () => {
-    if (token) {
-      try {
-        const data = await getProfile(token);
-        if (data) setUser(normalizeUser(data));
-      } catch (err) {
-        console.warn("Impossible de récupérer le profil :", err.message);
-      }
-    }
-    setLoading(false);
-  };
-  initAuth();
-}, [token]);
-
-const login = (userData, tokenData) => {
-  const normalized = normalizeUser(userData);
-  setUser(normalized);
-  setToken(tokenData);
-  localStorage.setItem("user", JSON.stringify(normalized));
-  localStorage.setItem("token", tokenData);
+const readCachedUser = () => {
+  try {
+    return normalizeUser(JSON.parse(localStorage.getItem(USER_KEY)));
+  } catch {
+    return null;
+  }
 };
 
+export const AuthProvider = ({ children }) => {
+  const [token, setToken] = useState(() => tokenStore.get());
+  const [user, setUser] = useState(() => (tokenStore.get() ? readCachedUser() : null));
+  // On n'affiche l'écran de chargement que si l'on n'a aucun profil en cache.
+  const [loading, setLoading] = useState(() => Boolean(tokenStore.get() && !readCachedUser()));
 
-  const logout = () => {
-    setUser(null);
+  const persistUser = useCallback((u) => {
+    const normalized = normalizeUser(u);
+    setUser(normalized);
+    if (normalized) localStorage.setItem(USER_KEY, JSON.stringify(normalized));
+    else localStorage.removeItem(USER_KEY);
+    return normalized;
+  }, []);
+
+  const clearSession = useCallback(() => {
+    tokenStore.clear();
+    localStorage.removeItem(USER_KEY);
+    localStorage.removeItem("userId");
+    sessionStorage.removeItem("confideRoom");
     setToken(null);
-    localStorage.removeItem("user");
-    localStorage.removeItem("token");
-  };
+    setUser(null);
+  }, []);
 
-  return (
-    <AuthContext.Provider value={{ user, token, login, logout, loading }}>
-      {children}
-
-      {/* Overlay loader transparent */}
-      {loading && (
-        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-40 z-50 pointer-events-none">
-          <div className="w-12 h-12 border-4 border-white border-t-transparent rounded-full animate-spin"></div>
-        </div>
-      )}
-    </AuthContext.Provider>
+  const login = useCallback(
+    ({ user: u, token: t }) => {
+      tokenStore.set(t);
+      setToken(t);
+      persistUser(u);
+    },
+    [persistUser]
   );
+
+  const logout = useCallback(async () => {
+    const fcmToken = localStorage.getItem("fcmToken");
+    authApi.logout(fcmToken).catch(() => {});
+    localStorage.removeItem("fcmToken");
+    clearSession();
+  }, [clearSession]);
+
+  const updateUser = useCallback((patch) => setUser((prev) => {
+    const next = normalizeUser({ ...prev, ...patch });
+    localStorage.setItem(USER_KEY, JSON.stringify(next));
+    return next;
+  }), []);
+
+  // Rafraîchit le profil au démarrage / changement de session.
+  useEffect(() => {
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    usersApi
+      .me()
+      .then((me) => !cancelled && persistUser(me))
+      .catch((err) => {
+        if (!cancelled && err.status === 401) clearSession();
+      })
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [token, persistUser, clearSession]);
+
+  // Session expirée détectée par l'API.
+  useEffect(() => {
+    const onUnauthorized = () => {
+      if (!tokenStore.get()) return;
+      clearSession();
+      toast.info("Ta session a expiré, reconnecte-toi.", { toastId: "session-expired" });
+    };
+    window.addEventListener("shout:unauthorized", onUnauthorized);
+    return () => window.removeEventListener("shout:unauthorized", onUnauthorized);
+  }, [clearSession]);
+
+  const value = useMemo(
+    () => ({ user, token, loading, isAuthenticated: Boolean(token && user), login, logout, updateUser }),
+    [user, token, loading, login, logout, updateUser]
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = () => useContext(AuthContext);

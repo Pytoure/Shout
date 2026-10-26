@@ -1,99 +1,79 @@
 // backend/src/server.js
+const env = require("./config/env"); // doit être chargé en premier
 const express = require("express");
-const dotenv = require("dotenv");
 const helmet = require("helmet");
 const morgan = require("morgan");
+const cors = require("cors");
 const http = require("http");
-const path = require("path");
+const mongoose = require("mongoose");
+const multer = require("multer");
 const connectDB = require("./config/db");
-
-// Routes
-const authRoutes = require("./routes/authRoutes");
-const userRoutes = require("./routes/userRoutes");
-const shoutRoutes = require("./routes/shoutRoutes");
-const postRoutes = require("./routes/postRoutes");
-const confideRoutes = require("./routes/confideRoutes");
-const notificationRoutes = require("./routes/notificationRoutes");
-
 const { initializeSocket } = require("./socket");
-
-dotenv.config();
-
-// -------------------- CONNEXION DB --------------------
-connectDB();
 
 const app = express();
 const server = http.createServer(app);
 
+connectDB();
+initializeSocket(server);
+
 // -------------------- MIDDLEWARES --------------------
-app.use(helmet());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use(morgan("dev"));
-
-// -------------------- CORS --------------------
-const allowedOrigins = [
-  process.env.FRONTEND_URL || "https://shout-frontend-3xlt.onrender.com",
-  "http://localhost:3000",
-];
-
-app.use((req, res, next) => {
-  const origin = req.headers.origin;
-  if (allowedOrigins.includes(origin)) {
-    res.setHeader("Access-Control-Allow-Origin", origin);
-  }
-  res.setHeader(
-    "Access-Control-Allow-Methods",
-    "GET, POST, PUT, DELETE, OPTIONS"
-  );
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    "Content-Type, Authorization"
-  );
-  res.setHeader("Access-Control-Allow-Credentials", "true");
-
-  if (req.method === "OPTIONS") return res.sendStatus(200);
-  next();
-});
-
-// -------------------- DOSSIER AUDIO PUBLIC --------------------
-app.use("/uploads/audio", express.static(path.join(__dirname, "uploads/audio")));
+app.set("trust proxy", 1); // Render / reverse proxy
+app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
+app.use(
+  cors({
+    origin: (origin, cb) => cb(null, !origin || env.allowedOrigins.includes(origin.replace(/\/$/, ""))),
+    credentials: true,
+  })
+);
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+app.use(morgan(env.isProd ? "tiny" : "dev"));
 
 // -------------------- ROUTES API --------------------
-app.use("/api/auth", authRoutes);
-app.use("/api/users", userRoutes);
-app.use("/api/shouts", shoutRoutes);
-app.use("/api/posts", postRoutes);
-app.use("/api/confide", confideRoutes);
-app.use("/api/notifications", notificationRoutes);
+app.get("/", (req, res) => res.send("🚀 API Shout opérationnelle"));
+app.get("/api/health", (req, res) =>
+  res.json({ status: "ok", db: mongoose.connection.readyState === 1 ? "up" : "down" })
+);
 
-// -------------------- FRONTEND BUILD (Render) --------------------
-if (process.env.NODE_ENV === "production") {
-  const buildPath = path.join(__dirname, "../frontend/build");
-  app.use(express.static(buildPath));
+app.use("/api/auth", require("./routes/authRoutes"));
+app.use("/api/users", require("./routes/userRoutes"));
+app.use("/api/shouts", require("./routes/shoutRoutes"));
+app.use("/api/posts", require("./routes/postRoutes"));
+app.use("/api/confide", require("./routes/confideRoutes"));
+app.use("/api/notifications", require("./routes/notificationRoutes"));
 
-  app.get("*", (req, res) => {
-    res.sendFile(path.join(buildPath, "index.html"));
-  });
-}
-
-// -------------------- TEST ROUTE --------------------
-app.get("/", (req, res) => res.send("🚀 API Shout fonctionne avec Socket.IO !"));
-
-// -------------------- GESTION DES ERREURS --------------------
+// -------------------- ERREURS --------------------
 app.use((req, res) => res.status(404).json({ message: "Route introuvable" }));
+
+// eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
-  console.error("Erreur serveur:", err);
-  res.status(500).json({ message: "Erreur serveur", error: err.message });
+  let status = err.status || err.statusCode || 500;
+  let message = err.message;
+
+  if (err instanceof multer.MulterError) {
+    status = 400;
+    message = err.code === "LIMIT_FILE_SIZE" ? "Fichier trop volumineux" : "Fichier invalide";
+  } else if (err.name === "ValidationError") {
+    status = 400;
+    message = Object.values(err.errors)[0]?.message || "Données invalides";
+  } else if (err.name === "CastError") {
+    status = 404;
+    message = "Ressource introuvable";
+  } else if (err.code === 11000) {
+    status = 409;
+    message = "Cette valeur est déjà utilisée";
+  }
+
+  if (status >= 500) {
+    console.error("❌ Erreur serveur:", err);
+    message = "Une erreur est survenue, réessaie plus tard";
+  }
+  res.status(status).json({ message });
 });
 
-// -------------------- SOCKET.IO --------------------
-initializeSocket(server); // ✅ Initialise ton socket.js ici
-
-// -------------------- LANCEMENT SERVEUR --------------------
-const PORT = process.env.PORT || 5000;
-server.listen(PORT, "0.0.0.0", () => {
-  console.log(`🚀 Server + Socket.IO running on http://0.0.0.0:${PORT}`);
+// -------------------- LANCEMENT --------------------
+server.listen(env.port, "0.0.0.0", () => {
+  console.log(`🚀 Server + Socket.IO sur http://0.0.0.0:${env.port}`);
 });
 
 module.exports = { app, server };

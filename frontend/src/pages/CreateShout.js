@@ -1,259 +1,253 @@
-// src/pages/CreateShout.js
-import React, { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
-import { AiOutlineArrowLeft } from "react-icons/ai";
-import { createShout } from "../services/api";
-import BottomNav from "../components/BottomNav";
-
+import React, { useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import TextAlign from "@tiptap/extension-text-align";
-import { FontSize, TextStyle } from "@tiptap/extension-text-style";
+import { CharacterCount, Placeholder } from "@tiptap/extensions";
+import { AlignCenter, AlignLeft, AlignRight, Bold, Italic, Mic, RotateCcw, Square, Strikethrough, Trash2, X } from "lucide-react";
+import { toast } from "react-toastify";
+import AudioPlayer from "../components/shout/AudioPlayer";
+import Avatar from "../components/ui/Avatar";
+import Spinner from "../components/ui/Spinner";
+import { useAuth } from "../context/AuthContext";
+import useRecorder from "../hooks/useRecorder";
+import { shoutsApi } from "../lib/api";
+import { CATEGORIES, EMOTIONS, SHOUT_MAX_CHARS, getEmotion } from "../lib/constants";
+import { formatDuration } from "../lib/format";
 
-const emotionColors = {
-  amour: { gradient: "from-pink-300 to-red-400", font: "font-serif" },
-  coeur_brise: { gradient: "from-gray-300 to-gray-500", font: "font-sans" },
-  joie: { gradient: "from-yellow-200 to-yellow-400", font: "font-sans" },
-  tristesse: { gradient: "from-blue-200 to-blue-400", font: "font-serif" },
-  depression: { gradient: "from-gray-700 to-black", font: "font-mono" },
-  colere: { gradient: "from-red-400 to-red-600", font: "font-sans" },
-  jalousie: { gradient: "from-green-200 to-green-400", font: "font-sans" },
-  stress: { gradient: "from-purple-200 to-purple-400", font: "font-sans" },
-  nostalgie: { gradient: "from-pink-100 to-purple-200", font: "font-serif" },
-  solitude: { gradient: "from-gray-200 to-gray-400", font: "font-mono" },
-  surprise: { gradient: "from-orange-200 to-orange-400", font: "font-sans" },
-  humour: { gradient: "from-yellow-300 to-orange-300", font: "font-sans" },
-  peur: { gradient: "from-indigo-200 to-indigo-400", font: "font-mono" },
-  degout: { gradient: "from-green-300 to-green-500", font: "font-sans" },
-  autre: { gradient: "from-gray-100 to-gray-300", font: "font-sans" },
+const DRAFT_KEY = "shout:draft";
+const MAX_RECORD = 60;
+
+const readDraft = () => {
+  try {
+    return JSON.parse(localStorage.getItem(DRAFT_KEY)) || {};
+  } catch {
+    return {};
+  }
 };
 
-const emotions = [
-  { value: "amour", label: "❤️ Amour" },
-  { value: "coeur_brise", label: "💔 Cœur brisé" },
-  { value: "joie", label: "😂 Joie" },
-  { value: "tristesse", label: "😢 Tristesse" },
-  { value: "depression", label: "🖤 Dépression" },
-  { value: "colere", label: "😡 Colère" },
-  { value: "jalousie", label: "🟢 Jalousie" },
-  { value: "stress", label: "😰 Stress" },
-  { value: "nostalgie", label: "🥀 Nostalgie" },
-  { value: "solitude", label: "🌌 Solitude" },
-  { value: "surprise", label: "😲 Surprise" },
-  { value: "humour", label: "🤣 Humour" },
-  { value: "peur", label: "😱 Peur" },
-  { value: "degout", label: "🤢 Dégoût" },
-  { value: "autre", label: "✨ Autre" },
-];
+function CharRing({ count }) {
+  const ratio = Math.min(count / SHOUT_MAX_CHARS, 1);
+  const remaining = SHOUT_MAX_CHARS - count;
+  const r = 9;
+  const c = 2 * Math.PI * r;
+  const color = remaining < 0 ? "rgb(var(--danger))" : remaining < 100 ? "#f59e0b" : "rgb(var(--accent))";
+  if (!count) return null;
+  return (
+    <span className="flex items-center gap-1.5">
+      {remaining < 100 && <span className={`text-xs tabular-nums ${remaining < 0 ? "text-danger" : "text-muted"}`}>{remaining}</span>}
+      <svg width="24" height="24" viewBox="0 0 24 24" className="-rotate-90">
+        <circle cx="12" cy="12" r={r} fill="none" stroke="rgb(var(--line))" strokeWidth="2.5" />
+        <circle cx="12" cy="12" r={r} fill="none" stroke={color} strokeWidth="2.5" strokeDasharray={c} strokeDashoffset={c * (1 - ratio)} strokeLinecap="round" />
+      </svg>
+    </span>
+  );
+}
 
-const categories = [
-  { value: "confession", label: "🙏 Confession" },
-  { value: "campus life", label: "🏫 Campus" },
-  { value: "humour", label: "🤣 Humour" },
-  { value: "quotidien", label: "🌍 Quotidien" },
-  { value: "amitié", label: "🤝 Amitié" },
-];
+function ToolButton({ active, onClick, label, children }) {
+  return (
+    <button
+      type="button"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      aria-label={label}
+      aria-pressed={active}
+      className={`flex h-9 w-9 items-center justify-center rounded-full transition ${active ? "bg-accent/15 text-accent" : "text-muted hover:bg-surface-2"}`}
+    >
+      {children}
+    </button>
+  );
+}
 
-const fontSizes = ["14px", "16px", "18px", "20px", "24px", "30px"];
-const MAX_AUDIO_SIZE_MB = 50;
-const MAX_RECORD_DURATION = 60;
-
-const CreateShout = () => {
+export default function CreateShout() {
   const navigate = useNavigate();
-  const token = localStorage.getItem("token");
-
-  const [emotion, setEmotion] = useState("amour");
-  const [category, setCategory] = useState("confession");
-  const [fontSize, setFontSize] = useState("16px");
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const [bgGradient, setBgGradient] = useState(emotionColors[emotion].gradient);
-  const [fontClass, setFontClass] = useState(emotionColors[emotion].font);
-
-  const [recording, setRecording] = useState(false);
-  const [audioURL, setAudioURL] = useState(null);
-  const [audioBlob, setAudioBlob] = useState(null);
-  const [timer, setTimer] = useState(0);
-
-  const mediaRecorderRef = useRef(null);
-  const timerRef = useRef(null);
+  const location = useLocation();
+  const { user } = useAuth();
+  const draft = useMemo(readDraft, []);
+  const [emotion, setEmotion] = useState(draft.emotion || "");
+  const [category, setCategory] = useState(draft.category || "confession");
+  const [publishing, setPublishing] = useState(false);
+  const recorder = useRecorder({ maxSeconds: MAX_RECORD });
+  const wantsVoice = Boolean(location.state?.voice);
 
   const editor = useEditor({
     extensions: [
-      StarterKit,
-      TextAlign.configure({ types: ["heading", "paragraph"] }),
-      TextStyle,
-      FontSize.configure({ types: ["textStyle"], sizes: fontSizes }),
+      StarterKit.configure({ heading: false, code: false, codeBlock: false, horizontalRule: false, link: false }),
+      TextAlign.configure({ types: ["paragraph"] }),
+      Placeholder.configure({ placeholder: wantsVoice ? "Ajoute un mot à ton vocal (facultatif)…" : "Qu'est-ce que tu ressens ?" }),
+      CharacterCount,
     ],
-    content: "",
-    autofocus: "end",
+    content: draft.content || "",
+    autofocus: wantsVoice ? false : "end",
+    shouldRerenderOnTransaction: true,
+    editorProps: { attributes: { class: "rich-text text-[19px] leading-relaxed min-h-[140px]" } },
   });
 
+  const charCount = editor?.storage.characterCount?.characters() ?? 0;
+  const hasText = charCount > 0;
+  const hasAudio = Boolean(recorder.file);
+  const tooLong = charCount > SHOUT_MAX_CHARS;
+  const canPublish = (hasText || hasAudio) && emotion && !tooLong && !publishing && recorder.status !== "recording";
+  const current = emotion ? getEmotion(emotion) : null;
+
+  // Brouillon automatique (comme sur X).
   useEffect(() => {
-    setBgGradient(emotionColors[emotion].gradient);
-    setFontClass(emotionColors[emotion].font);
-  }, [emotion]);
+    if (!editor) return;
+    const save = () =>
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ content: editor.isEmpty ? "" : editor.getHTML(), emotion, category }));
+    save();
+    editor.on("update", save);
+    return () => editor.off("update", save);
+  }, [editor, emotion, category]);
 
-  useEffect(() => {
-    if (editor) {
-      try {
-        editor.chain().focus().setFontSize(fontSize).run();
-      } catch {}
-    }
-  }, [fontSize, editor]);
+  const close = () => (window.history.length > 1 ? navigate(-1) : navigate("/landing"));
 
-  const startRecording = async () => {
+  const publish = async () => {
+    if (!canPublish) return;
+    setPublishing(true);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mediaRecorder = new MediaRecorder(stream);
-      mediaRecorderRef.current = mediaRecorder;
-      const chunks = [];
-
-      mediaRecorder.ondataavailable = (e) => chunks.push(e.data);
-      mediaRecorder.onstop = () => {
-        const blob = new Blob(chunks, { type: "audio/webm; codecs=opus" });
-        if (blob.size / 1024 / 1024 > MAX_AUDIO_SIZE_MB) {
-          setError(`Audio trop lourd (> ${MAX_AUDIO_SIZE_MB} Mo)`);
-          return;
-        }
-        const file = new File([blob], "shout_audio.webm", { type: blob.type });
-        setAudioBlob(file);
-        setAudioURL(URL.createObjectURL(blob));
-      };
-
-      mediaRecorder.start();
-      setRecording(true);
-      setTimer(0);
-
-      timerRef.current = setInterval(() => {
-        setTimer((prev) => {
-          if (prev >= MAX_RECORD_DURATION - 1) stopRecording();
-          return prev + 1;
-        });
-      }, 1000);
-    } catch {
-      setError("Impossible d'accéder au micro");
-    }
-  };
-
-  const stopRecording = () => {
-    if (mediaRecorderRef.current && recording) {
-      mediaRecorderRef.current.stop();
-      mediaRecorderRef.current.stream.getTracks().forEach((track) => track.stop());
-    }
-    setRecording(false);
-    clearInterval(timerRef.current);
-  };
-
-  const deleteAudio = () => {
-    setAudioBlob(null);
-    setAudioURL(null);
-    setTimer(0);
-  };
-
-  const handleSubmit = async () => {
-    setError("");
-    setSuccess("");
-
-    if (!editor) return setError("Éditeur non disponible");
-
-    const contentHTML = editor.getHTML().replace(/<p><br><\/p>/g, "").trim(); 
-    const contentText = editor.getText().trim();
-
-    if (!contentText && !audioBlob) {
-      setError("Veuillez écrire ou enregistrer quelque chose avant de publier !");
-      return;
-    }
-
-    try {
-      const formData = new FormData();
-      formData.append("content", contentHTML || "");
-      formData.append("emotion", emotion);
-      formData.append("category", category);
-      if (audioBlob) formData.append("audio", audioBlob); // ✅ nom de champ "file" compatible backend
-
-      await createShout(token, formData);
-
-      setSuccess("✅ Shout publié avec succès !");
-      editor.commands.setContent("");
-      setEmotion("amour");
-      setCategory("confession");
-      setFontSize("16px");
-      deleteAudio();
+      const form = new FormData();
+      form.append("content", hasText ? editor.getHTML() : "");
+      form.append("emotion", emotion);
+      form.append("category", category);
+      if (recorder.file) form.append("audio", recorder.file);
+      await shoutsApi.create(form);
+      localStorage.removeItem(DRAFT_KEY);
+      toast("Ton shout est publié ✨");
+      navigate("/landing", { replace: true });
     } catch (err) {
-      setError(err.message || "Erreur serveur lors de la création du shout");
+      toast.error(err.message);
+      setPublishing(false);
     }
   };
-
-  const styleButtonClass = (isActive) =>
-    `px-2 py-1 border rounded text-sm font-semibold transition-colors ${
-      isActive ? "bg-gray-800 text-white" : "hover:bg-gray-200"
-    }`;
 
   return (
-    <div className={`flex flex-col min-h-screen bg-gradient-to-br ${bgGradient}`}>
-      <header className="fixed top-0 left-0 right-0 z-50 flex items-center gap-1 px-2 py-2 bg-white shadow-md overflow-x-auto">
-        <button onClick={() => navigate(-1)} className="p-1 rounded hover:bg-gray-200 flex-shrink-0">
-          <AiOutlineArrowLeft className="text-xl text-gray-700" />
-        </button>
-        <span className="text-xs sm:text-sm md:text-base font-bold text-blue-600 whitespace-nowrap truncate">
-          Shouter
-        </span>
-        <select value={emotion} onChange={(e) => setEmotion(e.target.value)} className="text-xs sm:text-sm md:text-base rounded border p-1">
-          {emotions.map((emo) => <option key={emo.value} value={emo.value}>{emo.label}</option>)}
-        </select>
-        <select value={category} onChange={(e) => setCategory(e.target.value)} className="text-xs sm:text-sm md:text-base rounded border p-1">
-          {categories.map((cat) => <option key={cat.value} value={cat.value}>{cat.label}</option>)}
-        </select>
-        <select value={fontSize} onChange={(e) => setFontSize(e.target.value)} className="text-xs sm:text-sm md:text-base rounded border p-1">
-          {fontSizes.map((size) => <option key={size} value={size}>{size}</option>)}
-        </select>
-      </header>
+    <div className="min-h-screen-d bg-bg sm:bg-surface-2/50 sm:py-10">
+      <div
+        className="relative mx-auto flex min-h-screen-d max-w-[640px] flex-col overflow-hidden bg-bg sm:min-h-0 sm:rounded-3xl sm:border sm:border-line sm:shadow-card"
+      >
+        {current && (
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-64 opacity-60 transition-colors duration-700"
+            style={{ background: `linear-gradient(180deg, ${current.color}26 0%, transparent 100%)` }}
+          />
+        )}
 
-      <main className="flex-1 pt-16 pb-24 px-2 sm:px-4 overflow-auto">
-        <div className={`flex flex-col h-full max-w-4xl mx-auto ${fontClass}`}>
-          {error && <p className="text-red-500 mb-2">{error}</p>}
-          {success && <p className="text-green-500 mb-2">{success}</p>}
+        <header className="relative z-10 flex h-14 items-center justify-between px-2 pt-safe sm:px-3">
+          <button className="icon-btn" onClick={close} aria-label="Fermer">
+            <X size={22} />
+          </button>
+          <span className="font-display text-[17px] font-bold">Nouveau shout</span>
+          <button className="btn btn-primary btn-sm mr-1 min-w-[84px]" disabled={!canPublish} onClick={publish}>
+            {publishing ? <Spinner size={16} /> : "Publier"}
+          </button>
+        </header>
 
-          <div className="flex gap-1 mb-2 sticky top-0 bg-white p-1 z-10 rounded-md shadow-sm flex-wrap overflow-x-auto">
-            <button onClick={() => editor?.chain().focus().toggleBold().run()} className={styleButtonClass(editor?.isActive("bold"))}><b>B</b></button>
-            <button onClick={() => editor?.chain().focus().toggleItalic().run()} className={styleButtonClass(editor?.isActive("italic"))}><em>I</em></button>
-            <button onClick={() => editor?.chain().focus().toggleStrike().run()} className={styleButtonClass(editor?.isActive("strike"))}>S</button>
-            <button onClick={() => editor?.chain().focus().setTextAlign("left").run()} className={styleButtonClass(editor?.isActive({ textAlign: "left" }))}>←</button>
-            <button onClick={() => editor?.chain().focus().setTextAlign("center").run()} className={styleButtonClass(editor?.isActive({ textAlign: "center" }))}>C</button>
-            <button onClick={() => editor?.chain().focus().setTextAlign("right").run()} className={styleButtonClass(editor?.isActive({ textAlign: "right" }))}>→</button>
+        <div className="relative z-10 flex flex-1 flex-col px-4 pb-6">
+          <div className="flex gap-3 pt-2">
+            <Avatar user={user} />
+            <div className="min-w-0 flex-1">
+              {current && (
+                <span className="mb-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ backgroundColor: `${current.color}1f`, color: current.color }}>
+                  {current.emoji} se sent {current.label.toLowerCase()}
+                </span>
+              )}
+              <EditorContent editor={editor} />
+            </div>
           </div>
 
-          <EditorContent editor={editor} className="flex-1 min-h-[50vh] md:min-h-[60vh] p-4 rounded-lg bg-white focus:outline-none text-xl md:text-2xl overflow-auto" />
-
-          <div className="mt-4 flex flex-col gap-2 bg-white p-2 rounded-lg shadow-sm">
-            {!recording && !audioURL && (
-              <button onClick={startRecording} className="py-2 px-4 bg-red-500 text-white rounded-lg hover:scale-105 transition-transform">🎤 Commencer l'enregistrement</button>
-            )}
-            {recording && (
-              <button onClick={stopRecording} className="py-2 px-4 bg-gray-800 text-white rounded-lg hover:scale-105 transition-transform">⏹ Arrêter ({timer}s / {MAX_RECORD_DURATION}s)</button>
-            )}
-            {audioURL && (
-              <div className="flex flex-col gap-2">
-                <audio controls src={audioURL} className="w-full" />
-                <div className="flex gap-2">
-                  <button onClick={startRecording} className="flex-1 py-2 px-4 bg-yellow-500 text-white rounded-lg hover:scale-105 transition-transform">🔄 Réenregistrer</button>
-                  <button onClick={deleteAudio} className="flex-1 py-2 px-4 bg-gray-300 text-gray-700 rounded-lg hover:scale-105 transition-transform">❌ Supprimer audio</button>
-                </div>
+          {/* Vocal */}
+          <div className="mt-4">
+            {recorder.status === "recording" && (
+              <div className="flex items-center gap-3 rounded-2xl border border-danger/30 bg-danger/5 p-3">
+                <span className="relative flex h-3 w-3">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-danger opacity-75" />
+                  <span className="relative inline-flex h-3 w-3 rounded-full bg-danger" />
+                </span>
+                <span className="flex-1 text-[15px] font-semibold tabular-nums">
+                  {formatDuration(recorder.seconds)} <span className="font-normal text-muted">/ {formatDuration(MAX_RECORD)}</span>
+                </span>
+                <button className="btn btn-danger btn-sm" onClick={recorder.stop}>
+                  <Square size={14} fill="currentColor" /> Arrêter
+                </button>
               </div>
             )}
+            {recorder.status === "done" && recorder.url && (
+              <div className="flex items-center gap-2">
+                <AudioPlayer src={recorder.url} accent={current?.color} className="flex-1" />
+                <button className="icon-btn text-muted" onClick={() => { recorder.reset(); recorder.start(); }} aria-label="Réenregistrer">
+                  <RotateCcw size={19} />
+                </button>
+                <button className="icon-btn text-danger" onClick={recorder.reset} aria-label="Supprimer le vocal">
+                  <Trash2 size={19} />
+                </button>
+              </div>
+            )}
+            {recorder.status === "idle" && wantsVoice && (
+              <button onClick={recorder.start} className="flex w-full items-center justify-center gap-3 rounded-2xl border border-dashed border-line py-6 text-[15px] font-semibold text-muted transition hover:border-accent hover:text-accent">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-danger text-white shadow-lg shadow-danger/30"><Mic size={22} /></span>
+                Appuie pour enregistrer (60 s max)
+              </button>
+            )}
+            {recorder.error && <p className="mt-2 text-sm text-danger">{recorder.error}</p>}
           </div>
 
-          <div className="flex gap-2 mt-4 flex-wrap">
-            <button onClick={handleSubmit} className="flex-1 py-3 rounded-2xl bg-gradient-to-br from-pink-500 to-yellow-400 text-white font-semibold hover:scale-105 transition-transform">🚀 Publier</button>
-            <button onClick={() => navigate("/profile")} className="flex-1 py-3 rounded-2xl bg-gray-200 text-gray-700 font-medium hover:bg-gray-300 transition">⬅️ Profil</button>
+          {/* Barre d'outils */}
+          <div className="mt-4 flex items-center justify-between border-y border-line py-1.5">
+            <div className="flex items-center">
+              <ToolButton label="Gras" active={editor?.isActive("bold")} onClick={() => editor?.chain().focus().toggleBold().run()}><Bold size={18} /></ToolButton>
+              <ToolButton label="Italique" active={editor?.isActive("italic")} onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic size={18} /></ToolButton>
+              <ToolButton label="Barré" active={editor?.isActive("strike")} onClick={() => editor?.chain().focus().toggleStrike().run()}><Strikethrough size={18} /></ToolButton>
+              <span className="mx-1 h-5 w-px bg-line" />
+              <ToolButton label="Aligner à gauche" active={editor?.isActive({ textAlign: "left" })} onClick={() => editor?.chain().focus().setTextAlign("left").run()}><AlignLeft size={18} /></ToolButton>
+              <ToolButton label="Centrer" active={editor?.isActive({ textAlign: "center" })} onClick={() => editor?.chain().focus().setTextAlign("center").run()}><AlignCenter size={18} /></ToolButton>
+              <ToolButton label="Aligner à droite" active={editor?.isActive({ textAlign: "right" })} onClick={() => editor?.chain().focus().setTextAlign("right").run()}><AlignRight size={18} /></ToolButton>
+              {recorder.status === "idle" && !wantsVoice && (
+                <>
+                  <span className="mx-1 h-5 w-px bg-line" />
+                  <ToolButton label="Enregistrer un vocal" onClick={recorder.start}><Mic size={18} /></ToolButton>
+                </>
+              )}
+            </div>
+            <CharRing count={charCount} />
           </div>
+
+          {/* Émotion */}
+          <section className="mt-5">
+            <h2 className="mb-2.5 text-[13px] font-semibold uppercase tracking-wide text-muted">
+              Ton émotion {!emotion && <span className="normal-case tracking-normal text-danger">· requis</span>}
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              {EMOTIONS.map((e) => {
+                const active = emotion === e.key;
+                return (
+                  <button
+                    key={e.key}
+                    onClick={() => setEmotion(e.key)}
+                    className="chip"
+                    style={active ? { backgroundColor: e.color, borderColor: e.color, color: "#fff" } : undefined}
+                    aria-pressed={active}
+                  >
+                    <span aria-hidden="true">{e.emoji}</span> {e.label}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Catégorie */}
+          <section className="mt-5">
+            <h2 className="mb-2.5 text-[13px] font-semibold uppercase tracking-wide text-muted">Catégorie</h2>
+            <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
+              {CATEGORIES.map((c) => (
+                <button key={c.key} onClick={() => setCategory(c.key)} className={`chip ${category === c.key ? "chip-active" : ""}`} aria-pressed={category === c.key}>
+                  <span aria-hidden="true">{c.emoji}</span> {c.label}
+                </button>
+              ))}
+            </div>
+          </section>
         </div>
-      </main>
-
-      <BottomNav active="create" />
+      </div>
     </div>
   );
-};
-
-export default CreateShout;
+}

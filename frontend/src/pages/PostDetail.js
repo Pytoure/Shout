@@ -1,159 +1,170 @@
-// src/pages/PostDetail.js
 import React, { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { AiOutlineArrowLeft } from "react-icons/ai";
-import { CgProfile } from "react-icons/cg";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { Ellipsis, ImageOff, Link2, Share, Trash2 } from "lucide-react";
+import { toast } from "react-toastify";
+import MaybeShell from "../components/layout/MaybeShell";
+import PageHeader from "../components/layout/PageHeader";
+import { ReactionSummary } from "../components/shout/ReactionButton";
+import { shareLink } from "../components/shout/ShoutCard";
+import Avatar from "../components/ui/Avatar";
+import Confirm from "../components/ui/Confirm";
+import EmptyState from "../components/ui/EmptyState";
+import Sheet, { SheetAction } from "../components/ui/Sheet";
+import { Skeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
-import { getPosts } from "../services/api";
+import { postsApi, usersApi } from "../lib/api";
+import { REACTIONS, getEmotion } from "../lib/constants";
+import { fullDate, timeAgo } from "../lib/format";
 
-const PostDetail = () => {
+export default function PostDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { token } = useAuth();
-  const [posts, setPosts] = useState([]);
-  const [currentIndex, setCurrentIndex] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const { user, isAuthenticated } = useAuth();
+  const [post, setPost] = useState(null);
+  const [error, setError] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   useEffect(() => {
-    const fetchPosts = async () => {
-      try {
-        const postsData = await getPosts(token);
-        setPosts(postsData || []);
-
-        // Trouver l’index du post actuel
-        const index = postsData.findIndex((p) => p._id === id);
-        setCurrentIndex(index !== -1 ? index : 0);
-      } catch (err) {
-        console.error("Erreur lors du chargement des posts:", err);
-      } finally {
-        setLoading(false);
-      }
+    let alive = true;
+    setPost(null);
+    setError(false);
+    postsApi.get(id).then((p) => alive && setPost(p)).catch(() => alive && setError(true));
+    return () => {
+      alive = false;
     };
+  }, [id]);
 
-    fetchPosts();
-  }, [id, token]);
+  const requireAuth = () => {
+    if (isAuthenticated) return true;
+    toast("Connecte-toi pour interagir");
+    navigate("/login", { state: { from: `/post/${id}` } });
+    return false;
+  };
 
-  const currentPost = currentIndex !== null ? posts[currentIndex] : null;
-
-  const handleNext = () => {
-    if (currentIndex < posts.length - 1) {
-      setCurrentIndex(currentIndex + 1);
+  const react = async (type) => {
+    if (!requireAuth()) return;
+    const before = post;
+    const prev = post.myReaction;
+    const next = prev === type ? null : type;
+    const counts = { ...post.reactionCounts };
+    if (prev) counts[prev] = Math.max(0, counts[prev] - 1);
+    if (next) counts[next] = (counts[next] || 0) + 1;
+    setPost({ ...post, myReaction: next, reactionCounts: counts });
+    try {
+      const res = await postsApi.react(post._id, type);
+      setPost((p) => ({ ...p, ...res }));
+    } catch (err) {
+      setPost(before);
+      toast.error(err.message);
     }
   };
 
-  const handlePrev = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex(currentIndex - 1);
+  const follow = async () => {
+    if (!requireAuth()) return;
+    const was = post.user.isFollowed;
+    setPost((p) => ({ ...p, user: { ...p.user, isFollowed: !was } }));
+    try {
+      const res = await usersApi.toggleFollow(post.user._id);
+      setPost((p) => ({ ...p, user: { ...p.user, isFollowed: res.following } }));
+    } catch (err) {
+      setPost((p) => ({ ...p, user: { ...p.user, isFollowed: was } }));
+      toast.error(err.message);
     }
   };
 
-  if (loading || !currentPost) {
-    return (
-      <div className="flex items-center justify-center h-screen text-gray-600">
-        Chargement...
-      </div>
-    );
-  }
+  const remove = async () => {
+    setConfirmOpen(false);
+    try {
+      await postsApi.remove(post._id);
+      toast("Publication supprimée");
+      navigate("/profile", { replace: true });
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const isMine = post && user?._id === post.user?._id;
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col relative">
-      {/* Header */}
-      <header className="bg-white shadow-sm px-4 py-3 flex items-center justify-between sticky top-0 z-40">
-        <button
-          onClick={() => navigate(-1)}
-          className="text-gray-700 hover:text-blue-600 transition flex items-center gap-1"
-        >
-          <AiOutlineArrowLeft className="text-xl" />
-          <span className="hidden sm:block text-sm">Retour</span>
-        </button>
-        <h1 className="text-lg sm:text-xl font-extrabold text-blue-600">Détail du post</h1>
-        <div className="w-8" />
-      </header>
-
-      {/* Contenu principal */}
-      <main className="flex-1 overflow-y-auto p-4 sm:p-6 pb-24">
-        <div className="max-w-xl mx-auto flex flex-col items-center gap-6">
-          {/* Carte du post */}
-          <div className="bg-white rounded-2xl shadow-md p-4 sm:p-6 w-full">
-            {/* Auteur */}
-            <div className="flex items-center gap-3 mb-4">
-              <CgProfile className="text-blue-500 w-10 h-10 p-2 bg-gray-100 rounded-full shadow" />
-              <div>
-                <h3 className="font-semibold text-gray-800">
-                  {currentPost?.author?.username || "Utilisateur"}
-                </h3>
-                <p className="text-xs text-gray-500">
-                  {new Date(currentPost.createdAt).toLocaleString()}
-                </p>
-              </div>
+    <MaybeShell>
+      <PageHeader title="Publication" />
+      {error ? (
+        <EmptyState icon={ImageOff} title="Publication introuvable" description="Elle a peut-être été supprimée." action={<Link to="/" className="btn btn-primary btn-md">Retour</Link>} />
+      ) : !post ? (
+        <div>
+          <div className="flex items-center gap-3 p-4"><Skeleton className="h-9 w-9 rounded-full" /><Skeleton className="h-4 w-32" /></div>
+          <Skeleton className="aspect-square w-full rounded-none" />
+        </div>
+      ) : (
+        <article>
+          <div className="flex items-center gap-3 px-4 py-3">
+            <Link to={`/u/${post.user?._id}`}><Avatar user={post.user} size="sm" className="!h-9 !w-9" /></Link>
+            <div className="min-w-0 flex-1">
+              <Link to={`/u/${post.user?._id}`} className="text-[15px] font-semibold hover:underline">{post.user?.username}</Link>
+              {!isMine && post.user && (
+                <button onClick={follow} className={`ml-2 text-[14px] font-semibold ${post.user.isFollowed ? "text-muted" : "text-accent"}`}>
+                  · {post.user.isFollowed ? "Abonné" : "Suivre"}
+                </button>
+              )}
             </div>
+            <button className="icon-btn" onClick={() => setMenuOpen(true)} aria-label="Options"><Ellipsis size={20} /></button>
+          </div>
 
-            {/* Média */}
-            {currentPost.mediaUrl &&
-              (currentPost.mediaUrl.endsWith(".mp4") ? (
-                <video
-                  src={currentPost.mediaUrl}
-                  controls
-                  className="rounded-xl w-full mb-4 shadow"
-                />
-              ) : (
-                <img
-                  src={currentPost.mediaUrl}
-                  alt="media"
-                  onError={(e) => (e.target.src = "/default-media.png")}
-                  className="rounded-xl w-full mb-4 object-cover shadow"
-                />
-              ))}
-
-            {/* Légende */}
-            {currentPost.caption && (
-              <p className="text-gray-700 mb-3 text-sm sm:text-base">{currentPost.caption}</p>
+          <div className="flex max-h-[80vh] items-center justify-center bg-black">
+            {post.mediaType === "video" ? (
+              <video src={post.mediaUrl} controls playsInline className="max-h-[80vh] w-full" />
+            ) : (
+              <img src={post.mediaUrl} alt={post.caption || "Publication"} className="max-h-[80vh] w-full object-contain" />
             )}
+          </div>
 
-            {/* Hashtags */}
-            {currentPost.hashtags?.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {currentPost.hashtags.map((tag, idx) => (
-                  <span
-                    key={idx}
-                    className="px-2 py-1 bg-blue-50 text-blue-600 text-xs rounded-full shadow-sm"
+          <div className="px-4 py-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1">
+                {REACTIONS.map((r) => (
+                  <button
+                    key={r.key}
+                    onClick={() => react(r.key)}
+                    className={`flex h-10 w-10 items-center justify-center rounded-full text-[22px] transition active:scale-75 ${post.myReaction === r.key ? "bg-surface-2 scale-110" : "opacity-80 grayscale-[40%] hover:opacity-100 hover:grayscale-0"}`}
+                    aria-label={r.label}
+                    aria-pressed={post.myReaction === r.key}
                   >
-                    #{tag}
-                  </span>
+                    {r.emoji}
+                  </button>
                 ))}
               </div>
+              <button className="icon-btn" onClick={() => shareLink(`/post/${post._id}`)} aria-label="Partager"><Share size={21} /></button>
+            </div>
+            <ReactionSummary counts={post.reactionCounts} className="mt-1" />
+
+            {post.caption && (
+              <p className="mt-2 whitespace-pre-line text-[15px]">
+                <Link to={`/u/${post.user?._id}`} className="mr-1.5 font-semibold">{post.user?.username}</Link>
+                {post.caption}
+              </p>
             )}
+            {(post.tags?.length > 0 || post.emotions?.length > 0) && (
+              <div className="mt-2 flex flex-wrap gap-1.5 text-[14px]">
+                {post.tags.map((t) => <span key={t} className="font-medium text-accent">#{t}</span>)}
+                {post.emotions.map((e) => {
+                  const emo = getEmotion(e);
+                  return <span key={e} className="rounded-full px-2 text-[13px] font-semibold" style={{ backgroundColor: `${emo.color}1f`, color: emo.color }}>{emo.emoji} {emo.label}</span>;
+                })}
+              </div>
+            )}
+            <time className="mt-3 block text-[12px] uppercase tracking-wide text-subtle" title={fullDate(post.createdAt)}>{timeAgo(post.createdAt)}</time>
           </div>
+        </article>
+      )}
 
-          {/* Navigation entre posts */}
-          <div className="flex justify-between w-full max-w-xl mt-4">
-            <button
-              onClick={handlePrev}
-              disabled={currentIndex === 0}
-              className={`px-4 py-2 rounded-full text-sm shadow ${
-                currentIndex === 0
-                  ? "bg-gray-200 text-gray-400 cursor-not-allowed"
-                  : "bg-blue-600 text-white hover:bg-blue-700"
-              }`}
-            >
-              Précédent
-            </button>
-            <button
-              onClick={handleNext}
-              disabled={currentIndex === posts.length - 1}
-              className={`px-4 py-2 rounded-full text-sm shadow ${
-                currentIndex === posts.length - 1
-                  ? "bg-gray-200 text-gray-400 cursor-not-allowed"
-                  : "bg-blue-600 text-white hover:bg-blue-700"
-              }`}
-            >
-              Suivant
-            </button>
-          </div>
+      <Sheet open={menuOpen} onClose={() => setMenuOpen(false)}>
+        <div className="py-2">
+          <SheetAction icon={Link2} label="Copier le lien" onClick={async () => { setMenuOpen(false); await navigator.clipboard?.writeText(window.location.href); toast("Lien copié"); }} />
+          {isMine && <SheetAction icon={Trash2} label="Supprimer" danger onClick={() => { setMenuOpen(false); setConfirmOpen(true); }} />}
         </div>
-      </main>
-    </div>
+      </Sheet>
+      <Confirm open={confirmOpen} onClose={() => setConfirmOpen(false)} onConfirm={remove} title="Supprimer la publication ?" description="Cette action est définitive." confirmLabel="Supprimer" danger />
+    </MaybeShell>
   );
-};
-
-export default PostDetail;
+}

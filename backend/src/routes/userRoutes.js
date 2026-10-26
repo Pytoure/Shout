@@ -1,18 +1,15 @@
 const express = require("express");
-const { getProfile, updateProfile, toggleFollow } = require("../controllers/userController");
-const { protect } = require("../middleware/authMiddleware");
-const upload = require("../middleware/upload");
+const ctrl = require("../controllers/userController");
+const { protect, optionalAuth } = require("../middleware/authMiddleware");
+const { imageUpload } = require("../middleware/upload");
+
 const router = express.Router();
 
-// --- PROFIL ---
-// Récupérer le profil
-router.get("/profile", protect, getProfile);
-
-// Mettre à jour le profil + avatar
-router.put("/profile", protect, upload.single("avatar"), updateProfile);
-
-// --- FOLLOW / UNFOLLOW ---
-// Suivre ou se désabonner d’un utilisateur
-router.post("/follow/:userId", protect, toggleFollow);
+router.get("/profile", protect, ctrl.getMe);
+router.put("/profile", protect, imageUpload.single("avatar"), ctrl.updateProfile);
+router.post("/fcm-token", protect, ctrl.registerFcmToken);
+router.get("/search", optionalAuth, ctrl.searchUsers);
+router.post("/follow/:userId", protect, ctrl.toggleFollow);
+router.get("/:id", optionalAuth, ctrl.getUser);
 
 module.exports = router;

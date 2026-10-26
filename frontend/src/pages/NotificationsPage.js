@@ -1,119 +1,132 @@
-// ✅ src/pages/NotificationsPage.js
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Bell, BellRing, CheckCheck, Heart, MessageCircle, Sparkles, UserPlus, X } from "lucide-react";
+import AppShell from "../components/layout/AppShell";
+import PageHeader from "../components/layout/PageHeader";
+import Avatar from "../components/ui/Avatar";
+import EmptyState from "../components/ui/EmptyState";
+import { Skeleton } from "../components/ui/Skeleton";
 import { useNotifications } from "../context/NotificationContext";
-import { markNotificationRead } from "../services/api";
-const messageIcon = "/icons/message.png";
-const badgeIcon = "/icons/badge.png";
-const systemIcon = "/logo.png";  
+import { timeAgo } from "../lib/format";
+import { enablePush, isPushConfigured } from "../lib/push";
 
-const NotificationsPage = () => {
-  const { list, markReadLocal } = useNotifications();
-
-  const handleMarkRead = async (id) => {
-    try {
-      await markNotificationRead(id);
-      markReadLocal(id);
-    } catch (err) {
-      console.error("Erreur marquer notification lu:", err);
-    }
-  };
-
-  const getIcon = (type) => {
-    switch (type) {
-      case "message":
-        return messageIcon;
-      case "pair_request":
-        return badgeIcon;
-      default:
-        return systemIcon;
-    }
-  };
-
-  return (
-    <div className="min-h-screen bg-gradient-to-b from-blue-50 to-white p-4 sm:p-6 md:p-8">
-      <h1 className="text-2xl sm:text-3xl font-bold text-blue-600 mb-6 text-center">
-        🔔 Notifications
-      </h1>
-
-      {list.length === 0 ? (
-        <div className="flex flex-col items-center justify-center h-[60vh]">
-          <img
-            src={systemIcon}
-            alt="Aucune notification"
-            className="w-24 h-24 mb-4 opacity-60"
-          />
-          <p className="text-gray-500 text-center text-lg">
-            Aucune notification pour le moment
-          </p>
-        </div>
-      ) : (
-        <ul className="max-w-3xl mx-auto space-y-4">
-          {list.map((notif) => {
-            const senderName =
-              notif.sender?.username || notif.sender || "Système";
-            const icon = getIcon(notif.type);
-            const borderColor =
-              notif.type === "pair_request"
-                ? "border-blue-400"
-                : notif.type === "message"
-                ? "border-green-400"
-                : "border-gray-400";
-
-            return (
-              <li
-                key={notif._id}
-                className={`flex items-start gap-3 bg-white p-4 rounded-2xl shadow-md border-l-4 ${borderColor} transition hover:shadow-lg ${
-                  notif.isRead ? "opacity-60" : ""
-                }`}
-              >
-                {/* Icône */}
-                <img
-                  src={icon}
-                  alt={notif.type}
-                  className="w-10 h-10 rounded-full object-contain"
-                />
-
-                {/* Contenu */}
-                <div className="flex-1">
-                  <div className="font-semibold flex justify-between items-center">
-                    <span className="text-gray-800">{senderName}</span>
-                    <span className="text-xs text-gray-500 capitalize ml-2">
-                      {notif.type?.replace("_", " ")}
-                    </span>
-                  </div>
-                  <div className="mt-1 text-gray-700 break-words">
-                    {notif.content}
-                  </div>
-
-                  {/* Actions */}
-                  <div className="text-xs mt-3 flex gap-3 items-center">
-                    {!notif.isRead && (
-                      <button
-                        onClick={() => handleMarkRead(notif._id)}
-                        className="text-blue-500 hover:underline font-medium transition"
-                      >
-                        Marquer comme lu
-                      </button>
-                    )}
-                    {notif.payload?.link && (
-                      <a
-                        href={notif.payload.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-gray-600 underline hover:text-blue-600 transition"
-                      >
-                        Voir
-                      </a>
-                    )}
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
-  );
+const TYPE_STYLE = {
+  reaction: { icon: Heart, bg: "bg-rose-500" },
+  follow: { icon: UserPlus, bg: "bg-accent" },
+  message: { icon: MessageCircle, bg: "bg-emerald-500" },
+  pair_request: { icon: MessageCircle, bg: "bg-emerald-500" },
+  pair_accepted: { icon: MessageCircle, bg: "bg-emerald-500" },
+  system: { icon: Sparkles, bg: "bg-amber-500" },
 };
 
-export default NotificationsPage;
+function NotificationRow({ notif, onOpen, onRemove }) {
+  const style = TYPE_STYLE[notif.type] || TYPE_STYLE.system;
+  const Icon = style.icon;
+  const sender = notif.senderId;
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpen(notif)}
+      onKeyDown={(e) => e.key === "Enter" && onOpen(notif)}
+      className={`group relative flex cursor-pointer items-start gap-3 px-4 py-3.5 transition hover:bg-surface-2/60 ${notif.isRead ? "" : "bg-accent/[0.04]"}`}
+    >
+      <div className="relative shrink-0">
+        {sender ? <Avatar user={sender} size="lg" className="!h-12 !w-12" /> : <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-2"><Bell size={22} /></span>}
+        <span className={`absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full text-white ring-2 ring-bg ${style.bg}`}>
+          <Icon size={11} fill={notif.type === "reaction" ? "currentColor" : "none"} strokeWidth={2.5} />
+        </span>
+      </div>
+      <div className="min-w-0 flex-1 pt-0.5">
+        <p className="text-[15px] leading-snug">
+          {notif.content} <span className="whitespace-nowrap text-muted">· {timeAgo(notif.createdAt)}</span>
+        </p>
+      </div>
+      {!notif.isRead && <span className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-accent" aria-label="Non lue" />}
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          onRemove(notif._id);
+        }}
+        className="icon-btn h-8 w-8 shrink-0 text-subtle opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+        aria-label="Supprimer la notification"
+      >
+        <X size={16} />
+      </button>
+    </div>
+  );
+}
+
+export default function NotificationsPage() {
+  const navigate = useNavigate();
+  const { list, unreadCount, loading, refresh, markRead, markAllRead, remove } = useNotifications();
+  const [pushAsk, setPushAsk] = useState(
+    () => isPushConfigured() && typeof Notification !== "undefined" && Notification.permission === "default"
+  );
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  const open = (n) => {
+    markRead(n._id);
+    if (n.link) navigate(n.link);
+  };
+
+  const fresh = list.filter((n) => !n.isRead);
+  const older = list.filter((n) => n.isRead);
+
+  return (
+    <AppShell>
+      <PageHeader
+        title="Notifications"
+        back={false}
+        right={
+          unreadCount > 0 && (
+            <button className="btn btn-ghost btn-sm text-accent" onClick={markAllRead}>
+              <CheckCheck size={17} /> Tout lire
+            </button>
+          )
+        }
+      />
+
+      {pushAsk && (
+        <div className="m-4 flex items-center gap-3 rounded-2xl border border-line p-4">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent"><BellRing size={20} /></span>
+          <div className="flex-1 text-[14px]">
+            <p className="font-semibold">Ne rate rien</p>
+            <p className="text-muted">Reçois une alerte quand on réagit à tes shouts.</p>
+          </div>
+          <button className="btn btn-primary btn-sm" onClick={async () => { await enablePush(); setPushAsk(false); }}>Activer</button>
+        </div>
+      )}
+
+      {loading && !list.length ? (
+        Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="flex items-center gap-3 px-4 py-3.5">
+            <Skeleton className="h-12 w-12 rounded-full" />
+            <div className="flex-1 space-y-2"><Skeleton className="h-3.5 w-4/5" /><Skeleton className="h-3.5 w-1/3" /></div>
+          </div>
+        ))
+      ) : !list.length ? (
+        <EmptyState icon={Bell} title="Rien de neuf pour l'instant" description="Quand quelqu'un réagit à tes shouts ou te suit, tu le verras ici." />
+      ) : (
+        <>
+          {fresh.length > 0 && (
+            <>
+              <h2 className="px-4 pb-1 pt-4 font-display text-[17px] font-bold">Nouvelles</h2>
+              {fresh.map((n) => <NotificationRow key={n._id} notif={n} onOpen={open} onRemove={remove} />)}
+            </>
+          )}
+          {older.length > 0 && (
+            <>
+              <h2 className="px-4 pb-1 pt-5 font-display text-[17px] font-bold">Plus tôt</h2>
+              {older.map((n) => <NotificationRow key={n._id} notif={n} onOpen={open} onRemove={remove} />)}
+            </>
+          )}
+        </>
+      )}
+    </AppShell>
+  );
+}

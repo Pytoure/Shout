@@ -3,51 +3,33 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Shout — Exprime ce que tu ressens</title>
+    <meta name="description" content="Shout, le réseau social des émotions sincères : partage ce que tu ressens, trouve du soutien et confie-toi en toute confidentialité." />
 
-    <!-- Titre et description -->
-    <title>Shout</title>
-    <meta name="description" content="Exprime-toi librement, reste anonyme et connecte-toi autrement avec Shout." />
-
-    <!-- Thème et couleur de fond -->
-    <meta name="theme-color" content="#FFFFFF" />
-    <meta name="background-color" content="#FFFFFF" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Shout" />
 
-    <!-- Favicon -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Shout — Exprime ce que tu ressens" />
+    <meta property="og:description" content="Le réseau social des émotions sincères." />
+    <meta property="og:image" content="%PUBLIC_URL%/Shout512.png" />
+    <meta name="twitter:card" content="summary" />
+
     <link rel="icon" href="%PUBLIC_URL%/Shout192.png" />
-
-    <!-- Icônes iOS -->
-    <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/Shout192.png" />
-
-    <!-- Manifest PWA -->
+    <link rel="apple-touch-icon" href="%PUBLIC_URL%/Shout192.png" />
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
 
-    <!-- Splash screens iOS (exemple pour iPhone 13 / 14 Pro) -->
-    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/Shout-splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)">
-    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/Shout-splash-1284x2778.png" media="(device-width: 430px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)">
-    
-    <!-- CSS global -->
-    <style>
-      html, body {
-        margin: 0;
-        padding: 0;
-        background-color: #FFFFFF;
-        font-family: sans-serif;
-        min-height: 100%;
-        -webkit-font-smoothing: antialiased;
-      }
-      #root {
-        min-height: 100vh;
-      }
-    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
   </head>
-
   <body>
-    <noscript>Activez JavaScript pour utiliser cette application.</noscript>
+    <noscript>Active JavaScript pour utiliser Shout.</noscript>
     <div id="root"></div>
-
-    <!-- Script principal -->
-    <script src="%PUBLIC_URL%/index.js"></script>
   </body>
 </html>

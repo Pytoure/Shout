@@ -1,265 +1,157 @@
-// src/pages/EditProfile.js
-import React, { useState, useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AiOutlineArrowLeft } from "react-icons/ai";
+import { Camera, Images, Trash2 } from "lucide-react";
+import { toast } from "react-toastify";
+import AppShell from "../components/layout/AppShell";
+import PageHeader from "../components/layout/PageHeader";
+import Avatar from "../components/ui/Avatar";
+import Sheet, { SheetAction } from "../components/ui/Sheet";
+import Spinner from "../components/ui/Spinner";
 import { useAuth } from "../context/AuthContext";
-import { getProfile, updateProfile } from "../services/api";
+import { usersApi } from "../lib/api";
+import { GENDERS } from "../lib/constants";
 
-// Liste d’avatars humains style Bitmoji (tu peux en ajouter autant que tu veux)
-const predefinedAvatars = [
-  "https://api.dicebear.com/6.x/adventurer/svg?seed=Amelia",
-  "https://api.dicebear.com/6.x/adventurer/svg?seed=Sophia",
-  "https://api.dicebear.com/6.x/adventurer/svg?seed=Isabella",
-  "https://api.dicebear.com/6.x/adventurer/svg?seed=Ethan",
-  "https://api.dicebear.com/6.x/adventurer/svg?seed=Noah",
-  "https://api.dicebear.com/6.x/adventurer/svg?seed=James",
-  "https://api.dicebear.com/6.x/adventurer/svg?seed=Ava",
-  "https://api.dicebear.com/6.x/adventurer/svg?seed=Mia",
-  "https://api.dicebear.com/6.x/adventurer/svg?seed=Lucas",
-  "https://api.dicebear.com/6.x/adventurer/svg?seed=Oliver",
-  "https://api.dicebear.com/6.x/adventurer/svg?seed=Emma",
-  "https://api.dicebear.com/6.x/adventurer/svg?seed=William",
-  "https://api.dicebear.com/6.x/adventurer/svg?seed=Charlotte",
-  "https://api.dicebear.com/6.x/adventurer/svg?seed=Benjamin",
-  "https://api.dicebear.com/9.x/adventurer/svg?seed=Liam",
-  "https://api.dicebear.com/9.x/adventurer/svg?seed=Katherine",
-  "https://api.dicebear.com/9.x/adventurer/svg?seed=Christian",
-  "https://api.dicebear.com/9.x/adventurer/svg?seed=Leo",
-  "https://api.dicebear.com/9.x/adventurer/svg?seed=Sara",
-  "https://api.dicebear.com/9.x/adventurer/svg?seed=Christopher",
-  "https://api.dicebear.com/9.x/adventurer/svg?seed=Wyatt",
-  "https://api.dicebear.com/9.x/adventurer/svg?seed=Brian",
-  "https://api.dicebear.com/9.x/adventurer/svg?seed=Riley",
-  "https://api.dicebear.com/9.x/adventurer/svg?seed=Vivian",
-  "https://api.dicebear.com/9.x/adventurer/svg?seed=Alexander",
-  "https://api.dicebear.com/9.x/adventurer/svg?seed=Nolan",
-  "https://api.dicebear.com/9.x/adventurer/svg?seed=Jude",
-  "https://api.dicebear.com/9.x/adventurer/svg?seed=Emery",
-  "https://api.dicebear.com/9.x/adventurer/svg?seed=Avery",
-  "https://api.dicebear.com/9.x/adventurer/svg?seed=Destiny",
-  "https://api.dicebear.com/9.x/adventurer/svg?seed=Kimberly",
-  "https://api.dicebear.com/9.x/adventurer/svg?seed=Ryker",
-  "https://api.dicebear.com/9.x/adventurer/svg?seed=Amaya",
-];
+const AVATAR_SEEDS = ["Amelia", "Sophia", "Ethan", "Noah", "Ava", "Mia", "Lucas", "Oliver", "Emma", "Liam", "Leo", "Sara", "Riley", "Vivian", "Nolan", "Jude", "Emery", "Avery", "Destiny", "Amaya", "Wyatt"];
+const avatarUrl = (seed) => `https://api.dicebear.com/9.x/adventurer/svg?seed=${seed}&backgroundColor=ffd5dc,ffdfbf,c0aede,d1d4f9,b6e3f4`;
 
-const EditProfile = () => {
+export default function EditProfile() {
   const navigate = useNavigate();
-  const { token } = useAuth();
+  const { user, updateUser } = useAuth();
+  const fileRef = useRef(null);
+  const [form, setForm] = useState({ username: user?.username || "", bio: user?.bio || "", gender: user?.gender || "autre" });
+  const [avatar, setAvatar] = useState({ preview: user?.avatar || "", file: null, url: undefined });
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [gallery, setGallery] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  const [username, setUsername] = useState("");
-  const [bio, setBio] = useState("");
-  const [avatar, setAvatar] = useState(null);
-  const [preview, setPreview] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const [showAvatars, setShowAvatars] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  useEffect(() => () => avatar.file && URL.revokeObjectURL(avatar.preview), [avatar]);
 
-  const fileInputRef = useRef(null);
-
-  useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const profileData = await getProfile(token);
-        setUsername(profileData.username || "");
-        setBio(profileData.bio || "");
-        setPreview(profileData.avatar || null);
-      } catch (err) {
-        console.error(err);
-        setError("Impossible de charger le profil.");
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchProfile();
-  }, [token]);
-
-  // Upload d'une image perso
-  const handleAvatarChange = (e) => {
-    const file = e.target.files[0];
+  const onFile = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
-
-    // Validation taille
-    if (file.size > 2 * 1024 * 1024) {
-      return alert("L'image ne doit pas dépasser 2 Mo.");
-    }
-
-    // Validation type
-    if (!file.type.startsWith("image/")) {
-      return alert("Le fichier doit être une image.");
-    }
-
-    setAvatar(file);
-    setPreview(URL.createObjectURL(file));
-    setShowAvatars(false);
+    if (!file.type.startsWith("image/")) return toast.error("Choisis une image");
+    if (file.size > 5 * 1024 * 1024) return toast.error("L'image ne doit pas dépasser 5 Mo");
+    setAvatar({ preview: URL.createObjectURL(file), file, url: undefined });
   };
 
-  // Sélection d'un avatar prédéfini
-  const handleSelectAvatar = (url) => {
-    setPreview(url);
-    setAvatar(null);
-    setShowAvatars(false);
-  };
+  const dirty =
+    form.username.trim() !== (user?.username || "") ||
+    form.bio !== (user?.bio || "") ||
+    form.gender !== (user?.gender || "autre") ||
+    avatar.file ||
+    avatar.url !== undefined;
+  const valid = form.username.trim().length >= 2;
 
-  // Supprimer avatar actuel
-  const handleRemoveAvatar = () => {
-    setPreview(null);
-    setAvatar(null);
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError("");
-    setSuccess("");
-    setSubmitting(true);
-
+  const save = async () => {
+    if (!dirty || !valid || saving) return;
+    setSaving(true);
     try {
-      const formData = new FormData();
-      formData.append("username", username);
-      formData.append("bio", bio);
-
-      if (avatar) {
-        formData.append("avatar", avatar);
-      } else if (preview) {
-        formData.append("avatarUrl", preview);
-      }
-
-      await updateProfile(token, formData);
-      setSuccess("Profil mis à jour avec succès !");
+      const data = new FormData();
+      data.append("username", form.username.trim());
+      data.append("bio", form.bio.trim());
+      data.append("gender", form.gender);
+      if (avatar.file) data.append("avatar", avatar.file);
+      else if (avatar.url !== undefined) data.append("avatarUrl", avatar.url);
+      const res = await usersApi.update(data);
+      updateUser(res.user);
+      toast("Profil mis à jour");
+      navigate("/profile");
     } catch (err) {
-      console.error(err);
-      setError(err.response?.data?.message || "Erreur lors de la mise à jour du profil.");
-    } finally {
-      setSubmitting(false);
+      toast.error(err.message);
+      setSaving(false);
     }
   };
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-screen text-gray-600">
-        Chargement...
-      </div>
-    );
-  }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      {/* Header */}
-      <header className="fixed top-0 left-0 right-0 bg-white shadow-md px-4 py-3 flex items-center gap-4 z-50">
-        <button
-          onClick={() => navigate(-1)}
-          className="p-2 rounded-full hover:bg-gray-100 transition"
-          aria-label="Retour"
-        >
-          <AiOutlineArrowLeft className="text-2xl text-gray-700" />
+    <AppShell>
+      <PageHeader
+        title="Éditer le profil"
+        right={
+          <button className="btn btn-primary btn-sm min-w-[96px]" disabled={!dirty || !valid || saving} onClick={save}>
+            {saving ? <Spinner size={16} /> : "Enregistrer"}
+          </button>
+        }
+      />
+      <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
+
+      <div className="flex flex-col items-center px-4 pt-8">
+        <button onClick={() => setPickerOpen(true)} className="group relative rounded-full" aria-label="Changer la photo">
+          <Avatar src={avatar.preview} name={form.username} size="2xl" />
+          <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 text-white opacity-0 transition group-hover:opacity-100">
+            <Camera size={28} />
+          </span>
         </button>
-        <h1 className="text-2xl font-extrabold text-blue-600">Modifier le profil</h1>
-      </header>
+        <button onClick={() => setPickerOpen(true)} className="mt-3 text-[15px] font-semibold text-accent">Changer la photo</button>
+      </div>
 
-      {/* Formulaire */}
-      <main className="flex-1 flex flex-col items-center justify-start pt-24 px-4 pb-24">
-        <div className="w-full max-w-md p-6 bg-white rounded-3xl shadow-lg flex flex-col gap-4">
-          {error && <p className="text-red-500 text-center">{error}</p>}
-          {success && <p className="text-green-500 text-center">{success}</p>}
-
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            <div className="flex flex-col items-center relative">
-              {preview ? (
-                <img
-                  src={preview}
-                  alt="Aperçu avatar"
-                  className="w-24 h-24 rounded-full object-cover mb-2 border-4 border-blue-300 cursor-pointer transition-transform duration-300 ease-in-out transform hover:scale-105"
-                  onClick={() => fileInputRef.current.click()}
-                />
-              ) : (
-                <div
-                  className="w-24 h-24 rounded-full bg-gray-200 mb-2 flex items-center justify-center text-gray-500 cursor-pointer"
-                  onClick={() => fileInputRef.current.click()}
-                >
-                  Avatar
-                </div>
-              )}
-
-              {/* Bouton supprimer avatar */}
-              {preview && (
-                <button
-                  type="button"
-                  onClick={handleRemoveAvatar}
-                  className="absolute top-0 right-0 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs hover:bg-red-600 transition"
-                  aria-label="Supprimer avatar"
-                >
-                  ✕
-                </button>
-              )}
-
-              {/* Input caché */}
-              <input
-                type="file"
-                accept="image/*"
-                ref={fileInputRef}
-                onChange={handleAvatarChange}
-                className="hidden"
-              />
-
-              <button
-                type="button"
-                onClick={() => setShowAvatars(!showAvatars)}
-                className="mt-2 px-3 py-1 bg-gradient-to-r from-pink-400 to-yellow-400 text-white text-sm font-semibold rounded-xl hover:scale-105 transition-transform"
-              >
-                🎨 Choisir un avatar
-              </button>
-            </div>
-
-            {showAvatars && (
-              <div className="grid grid-cols-3 gap-3 mt-4 max-h-64 overflow-y-auto p-2 border rounded-xl">
-                {predefinedAvatars.map((url, idx) => (
-                  <img
-                    key={idx}
-                    src={url}
-                    alt="avatar option"
-                    className={`w-16 h-16 rounded-full cursor-pointer border-2 transition-transform duration-200 ease-in-out ${
-                      preview === url ? "border-blue-500 scale-105" : "border-transparent"
-                    }`}
-                    onClick={() => handleSelectAvatar(url)}
-                  />
-                ))}
-              </div>
-            )}
-
-            <div className="flex flex-col">
-              <label className="text-gray-700 font-semibold text-sm">Nom d'utilisateur</label>
-              <input
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                className="p-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-400"
-                required
-              />
-            </div>
-
-            <div className="flex flex-col">
-              <label className="text-gray-700 font-semibold text-sm">Bio</label>
-              <textarea
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-                className="p-3 rounded-xl border border-gray-300 resize-none focus:ring-2 focus:ring-blue-400"
-                rows={4}
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full py-2 rounded-2xl bg-gradient-to-br from-pink-500 to-yellow-400 text-white font-semibold hover:scale-105 transition-transform disabled:opacity-50"
-            >
-              {submitting ? "⏳ Enregistrement..." : "💾 Enregistrer"}
-            </button>
-          </form>
+      <div className="space-y-5 px-4 py-8">
+        <div>
+          <label className="label" htmlFor="username">Nom d'utilisateur</label>
+          <input id="username" className="input" maxLength={30} value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
+          {!valid && <p className="mt-1.5 text-[13px] text-danger">Au moins 2 caractères</p>}
         </div>
-      </main>
-    </div>
-  );
-};
+        <div>
+          <label className="label" htmlFor="bio">Bio</label>
+          <textarea
+            id="bio"
+            rows={4}
+            maxLength={160}
+            className="input resize-none"
+            placeholder="Quelques mots sur toi…"
+            value={form.bio}
+            onChange={(e) => setForm({ ...form, bio: e.target.value })}
+          />
+          <p className="mt-1 text-right text-[12px] text-subtle">{form.bio.length}/160</p>
+        </div>
+        <div>
+          <span className="label">Genre</span>
+          <div className="grid grid-cols-3 gap-2">
+            {GENDERS.map((g) => (
+              <button
+                key={g.key}
+                type="button"
+                onClick={() => setForm({ ...form, gender: g.key })}
+                className={`h-11 rounded-xl border text-[15px] font-medium transition ${form.gender === g.key ? "border-ink bg-ink text-bg" : "border-line hover:bg-surface-2"}`}
+              >
+                {g.label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[13px] text-subtle">Utilisé uniquement pour les préférences de « Me confier ».</p>
+        </div>
+      </div>
 
-export default EditProfile;
+      <Sheet open={pickerOpen} onClose={() => { setPickerOpen(false); setGallery(false); }} title={gallery ? "Choisir un avatar" : "Photo de profil"}>
+        {gallery ? (
+          <div className="grid grid-cols-4 gap-3 px-5 pb-6 sm:grid-cols-5">
+            {AVATAR_SEEDS.map((seed) => {
+              const url = avatarUrl(seed);
+              return (
+                <button
+                  key={seed}
+                  onClick={() => {
+                    setAvatar({ preview: url, file: null, url });
+                    setPickerOpen(false);
+                    setGallery(false);
+                  }}
+                  className={`aspect-square overflow-hidden rounded-full bg-surface-2 transition hover:scale-105 ${avatar.preview === url ? "ring-2 ring-accent ring-offset-2 ring-offset-surface" : ""}`}
+                >
+                  <img src={url} alt={`Avatar ${seed}`} className="h-full w-full" loading="lazy" />
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="pb-3">
+            <SheetAction icon={Camera} label="Importer une photo" onClick={() => { setPickerOpen(false); fileRef.current?.click(); }} />
+            <SheetAction icon={Images} label="Choisir un avatar illustré" onClick={() => setGallery(true)} />
+            {avatar.preview && (
+              <SheetAction icon={Trash2} label="Supprimer la photo" danger onClick={() => { setAvatar({ preview: "", file: null, url: "" }); setPickerOpen(false); }} />
+            )}
+          </div>
+        )}
+      </Sheet>
+    </AppShell>
+  );
+}

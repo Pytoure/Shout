@@ -1,228 +1,147 @@
 const Post = require("../models/Post");
-const User = require("../models/User");
-const cloudinary = require("../config/cloudinary");
+const { uploadBuffer } = require("../config/cloudinary");
+const { notify } = require("../utils/notify");
+const { asyncHandler, HttpError, isValidId, parsePagination } = require("../utils/http");
 
-// --- Upload vers Cloudinary ---
-const uploadToCloudinary = (fileBuffer, type) => {
-  return new Promise((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream(
-      { resource_type: type },
-      (error, result) => {
-        if (error) return reject(error);
-        resolve(result);
-      }
-    );
-    stream.end(fileBuffer);
-  });
-};
+const { REACTIONS } = Post;
 
-// --- Créer un ou plusieurs posts avec média ---
-exports.createPost = async (req, res) => {
+const parseList = (value) => {
+  if (!value) return [];
   try {
-    if (!req.user?.id)
-      return res.status(401).json({ message: "Utilisateur non authentifié" });
-    if (!req.files || req.files.length === 0)
-      return res.status(400).json({ message: "Aucun fichier envoyé" });
-
-    const tagsFromFront = req.body.tags ? JSON.parse(req.body.tags) : [];
-    const emotionsFromFront = req.body.emotions ? JSON.parse(req.body.emotions) : [];
-    const caption = req.body.caption || "";
-
-    const postsCreated = [];
-
-    for (let i = 0; i < req.files.length; i++) {
-      const file = req.files[i];
-      const mediaType = file.mimetype.startsWith("video") ? "video" : "image";
-      const uploaded = await uploadToCloudinary(file.buffer, mediaType);
-
-      const tags = tagsFromFront.map((t) => ({ label: t, relevance: 1 }));
-      const emotions = emotionsFromFront.map((e) => ({ type: e, intensity: 0.5 }));
-
-      const newPost = new Post({
-        userId: req.user.id,
-        mediaUrl: uploaded.secure_url,
-        mediaType,
-        caption: i === 0 ? caption : "",
-        tags: i === 0 ? tags : [],
-        emotions: i === 0 ? emotions : [],
-        reactions: [],
-      });
-
-      const savedPost = await newPost.save();
-      postsCreated.push(savedPost);
-    }
-
-    res.status(201).json(postsCreated);
-  } catch (err) {
-    console.error("Erreur création post :", err);
-    res.status(500).json({ message: "Erreur serveur", error: err.message });
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.map(String).map((s) => s.trim()).filter(Boolean).slice(0, 20) : [];
+  } catch {
+    return String(value).split(",").map((s) => s.trim()).filter(Boolean).slice(0, 20);
   }
 };
 
-// --- Récupérer tous les posts ---
-exports.getPosts = async (req, res) => {
-  try {
-    const posts = await Post.find()
-      .sort({ createdAt: -1 })
-      .populate("userId", "username avatar followers");
+const formatPost = (p, viewerId) => {
+  const author = p.userId && p.userId.username !== undefined ? p.userId : null;
+  const mine = viewerId ? p.reactions.find((r) => r.userId.toString() === viewerId) : null;
+  return {
+    _id: p._id,
+    user: author
+      ? {
+          _id: author._id,
+          username: author.username,
+          avatar: author.avatar,
+          isFollowed: viewerId ? (author.followers || []).some((f) => f.toString() === viewerId) : false,
+        }
+      : null,
+    mediaUrl: p.mediaUrl,
+    mediaType: p.mediaType,
+    caption: p.caption,
+    tags: (p.tags || []).map((t) => t.label),
+    emotions: (p.emotions || []).map((e) => e.type),
+    reactionCounts: p.countReactions(),
+    myReaction: mine ? mine.type : null,
+    createdAt: p.createdAt,
+  };
+};
 
-    const formatted = posts.map((p) => {
-      const user = p.userId || null;
-      const isFollowed = user ? user.followers.includes(req.user?.id) : false;
-      const userReaction = req.user
-        ? p.reactions.find((r) => r.userId.toString() === req.user.id)
-        : null;
+const populateAuthor = (query) => query.populate("userId", "username avatar followers");
 
-      return {
-        _id: p._id,
-        user: user
-          ? { _id: user._id, username: user.username, avatar: user.avatar, isFollowed }
-          : null,
-        mediaUrl: p.mediaUrl,
-        mediaType: p.mediaType,
-        caption: p.caption,
-        tags: p.tags,
-        emotions: p.emotions,
-        reactions: p.reactions || [],
-        reactionCounts: p.countReactions(),
-        userReaction: userReaction ? { [userReaction.type]: true } : {},
-        createdAt: p.createdAt,
-        updatedAt: p.updatedAt,
-      };
+// --- Créer un ou plusieurs posts (un par média) ---
+exports.createPost = asyncHandler(async (req, res) => {
+  if (!req.files?.length) throw new HttpError(400, "Aucun fichier envoyé");
+
+  const caption = (req.body.caption || "").trim().slice(0, 2200);
+  const tags = parseList(req.body.tags).map((t) => ({ label: t.replace(/^#/, ""), relevance: 1 }));
+  const emotions = parseList(req.body.emotions).map((e) => ({ type: e.replace(/^@/, ""), intensity: 0.5 }));
+
+  const created = [];
+  for (const [i, file] of req.files.entries()) {
+    const mediaType = file.mimetype.startsWith("video") ? "video" : "image";
+    const uploaded = await uploadBuffer(file.buffer, { resource_type: mediaType, folder: "posts" });
+    const post = await Post.create({
+      userId: req.user.id,
+      mediaUrl: uploaded.secure_url,
+      mediaType,
+      caption: i === 0 ? caption : "",
+      tags: i === 0 ? tags : [],
+      emotions: i === 0 ? emotions : [],
     });
-
-    res.json(formatted);
-  } catch (err) {
-    console.error("Erreur récupération posts :", err);
-    res.status(500).json({ message: "Erreur serveur", error: err.message });
+    created.push(post);
   }
-};
 
-// --- Récupérer posts d’un utilisateur ---
-exports.getUserPosts = async (req, res) => {
-  try {
-    const posts = await Post.find({ userId: req.params.userId })
-      .sort({ createdAt: -1 })
-      .populate("userId", "username avatar followers");
+  const populated = await populateAuthor(Post.find({ _id: { $in: created.map((p) => p._id) } }));
+  res.status(201).json(populated.map((p) => formatPost(p, req.user.id)));
+});
 
-    const formatted = posts.map((p) => {
-      const user = p.userId || null;
-      const isFollowed = user ? user.followers.includes(req.user?.id) : false;
-      const userReaction = req.user
-        ? p.reactions.find((r) => r.userId.toString() === req.user.id)
-        : null;
+// --- Fil des posts ---
+exports.getPosts = asyncHandler(async (req, res) => {
+  const { limit, before } = parsePagination(req.query, { defaultLimit: 10 });
+  const filter = before ? { createdAt: { $lt: before } } : {};
+  if (req.query.type === "video" || req.query.type === "image") filter.mediaType = req.query.type;
 
-      return {
-        _id: p._id,
-        user: user
-          ? { _id: user._id, username: user.username, avatar: user.avatar, isFollowed }
-          : null,
-        mediaUrl: p.mediaUrl,
-        mediaType: p.mediaType,
-        caption: p.caption,
-        tags: p.tags,
-        emotions: p.emotions,
-        reactions: p.reactions || [],
-        reactionCounts: p.countReactions(),
-        userReaction: userReaction ? { [userReaction.type]: true } : {},
-        createdAt: p.createdAt,
-        updatedAt: p.updatedAt,
-      };
+  const posts = await populateAuthor(Post.find(filter).sort({ createdAt: -1 }).limit(limit + 1));
+  const hasMore = posts.length > limit;
+  const items = posts.slice(0, limit).map((p) => formatPost(p, req.user?.id));
+  res.json({ items, nextCursor: hasMore ? items[items.length - 1].createdAt : null });
+});
+
+// --- Posts d'un utilisateur ---
+exports.getUserPosts = asyncHandler(async (req, res) => {
+  if (!isValidId(req.params.userId)) throw new HttpError(404, "Utilisateur introuvable");
+  const posts = await populateAuthor(Post.find({ userId: req.params.userId }).sort({ createdAt: -1 }).limit(100));
+  res.json(posts.map((p) => formatPost(p, req.user?.id)));
+});
+
+// --- Détail ---
+exports.getPost = asyncHandler(async (req, res) => {
+  if (!isValidId(req.params.id)) throw new HttpError(404, "Post introuvable");
+  const post = await populateAuthor(Post.findById(req.params.id));
+  if (!post) throw new HttpError(404, "Post introuvable");
+  res.json(formatPost(post, req.user?.id));
+});
+
+// --- Réaction (une seule par utilisateur, re-cliquer la retire) ---
+exports.reactToPost = asyncHandler(async (req, res) => {
+  const { postId, type } = req.body;
+  if (!isValidId(postId)) throw new HttpError(404, "Post introuvable");
+  if (!REACTIONS.includes(type)) throw new HttpError(400, "Type de réaction invalide");
+
+  const post = await Post.findById(postId);
+  if (!post) throw new HttpError(404, "Post introuvable");
+
+  const userId = req.user.id;
+  const existing = post.reactions.find((r) => r.userId.toString() === userId);
+  let added = false;
+
+  if (existing && existing.type === type) {
+    post.reactions = post.reactions.filter((r) => r.userId.toString() !== userId);
+  } else if (existing) {
+    existing.type = type;
+  } else {
+    post.reactions.push({ userId, type });
+    added = true;
+  }
+  await post.save();
+
+  if (added) {
+    notify({
+      userId: post.userId.toString(),
+      sender: req.user,
+      type: "reaction",
+      content: `${req.user.username} a réagi à ta publication`,
+      link: `/post/${postId}`,
     });
-
-    res.json(formatted);
-  } catch (err) {
-    console.error("Erreur récupération posts utilisateur :", err);
-    res.status(500).json({ message: "Erreur serveur", error: err.message });
   }
-};
 
-// --- Ajouter / Modifier / Supprimer une réaction ---
-// Une seule réaction autorisée par utilisateur et par post
-exports.reactToPost = async (req, res) => {
-  try {
-    const { postId, type } = req.body;
-    if (!postId || !type)
-      return res.status(400).json({ message: "Données manquantes" });
+  const mine = post.reactions.find((r) => r.userId.toString() === userId);
+  res.json({ reactionCounts: post.countReactions(), myReaction: mine ? mine.type : null });
+});
 
-    if (!["like", "empathie", "compassion", "soutien"].includes(type)) {
-      return res.status(400).json({ message: "Type de réaction invalide" });
-    }
+// --- Supprimer ---
+exports.deletePost = asyncHandler(async (req, res) => {
+  if (!isValidId(req.params.id)) throw new HttpError(404, "Post introuvable");
+  const post = await Post.findById(req.params.id).select("userId");
+  if (!post) throw new HttpError(404, "Post introuvable");
+  if (post.userId.toString() !== req.user.id) throw new HttpError(403, "Action non autorisée");
+  await post.deleteOne();
+  res.json({ message: "Publication supprimée" });
+});
 
-    const post = await Post.findById(postId);
-    if (!post) return res.status(404).json({ message: "Post non trouvé" });
+// Compatibilité : ancienne route /api/posts/follow/:userId
+exports.toggleFollow = require("./userController").toggleFollow;
 
-    const existingReaction = post.reactions.find(
-      (r) => r.userId.toString() === req.user.id
-    );
-
-    if (existingReaction) {
-      // Si l'utilisateur clique sur la même réaction → on la retire
-      if (existingReaction.type === type) {
-        post.reactions = post.reactions.filter(
-          (r) => r.userId.toString() !== req.user.id
-        );
-      } else {
-        // Sinon on remplace l'ancienne par la nouvelle
-        existingReaction.type = type;
-      }
-    } else {
-      // Aucune réaction existante → on en ajoute une
-      post.reactions.push({ userId: req.user.id, type });
-    }
-
-    await post.save();
-
-    const userReaction = post.reactions.find(
-      (r) => r.userId.toString() === req.user.id
-    );
-
-    res.json({
-      message: "Réaction mise à jour",
-      reactions: post.reactions,
-      reactionCounts: post.countReactions(),
-      userReaction: userReaction ? { [userReaction.type]: true } : {},
-    });
-  } catch (err) {
-    console.error("Erreur réaction post :", err);
-    res.status(500).json({ message: "Erreur serveur", error: err.message });
-  }
-};
-
-// --- Follow / Unfollow utilisateur ---
-exports.toggleFollow = async (req, res) => {
-  try {
-    const targetUserId = req.params.userId;
-    const currentUserId = req.user.id;
-    if (targetUserId === currentUserId)
-      return res.status(400).json({ message: "Impossible de se suivre soi-même" });
-
-    const currentUser = await User.findById(currentUserId);
-    const targetUser = await User.findById(targetUserId);
-    if (!currentUser || !targetUser)
-      return res.status(404).json({ message: "Utilisateur introuvable" });
-
-    const isFollowing = currentUser.following.includes(targetUserId);
-
-    if (isFollowing) {
-      currentUser.following.pull(targetUserId);
-      targetUser.followers.pull(currentUserId);
-    } else {
-      currentUser.following.push(targetUserId);
-      targetUser.followers.push(currentUserId);
-    }
-
-    await currentUser.save();
-    await targetUser.save();
-
-    res.json({
-      message: isFollowing ? "Unfollow effectué" : "Follow effectué",
-      following: !isFollowing,
-      followersCount: targetUser.followers.length,
-      followingCount: currentUser.following.length,
-    });
-  } catch (err) {
-    console.error("Erreur follow/unfollow :", err);
-    res.status(500).json({ message: "Erreur serveur", error: err.message });
-  }
-};
