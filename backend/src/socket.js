@@ -4,6 +4,7 @@ const { Server } = require("socket.io");
 const User = require("./models/User");
 const ConfideMessage = require("./models/ConfideMessage");
 const { allowedOrigins } = require("./config/env");
+const { accountBlock } = require("./services/accountStatus");
 
 let io = null;
 
@@ -116,8 +117,8 @@ function initializeSocket(server) {
       const token = socket.handshake.auth?.token;
       if (!token) return next(new Error("unauthorized"));
       const { id } = jwt.verify(token, process.env.JWT_SECRET);
-      const user = await User.findById(id).select("_id username avatar gender");
-      if (!user) return next(new Error("unauthorized"));
+      const user = await User.findById(id).select("_id username avatar gender status suspendedUntil");
+      if (!user || accountBlock(user)) return next(new Error("unauthorized"));
       socket.user = {
         id: user._id.toString(),
         username: user.username,
@@ -317,4 +318,27 @@ function getIo() {
 const isRoomMember = (roomId, userId) => !!activeRooms.get(roomId)?.members.includes(userId);
 const getRoom = (roomId) => activeRooms.get(roomId) || null;
 
-module.exports = { initializeSocket, getIo, emitToUser, isOnline, isActive, isRoomMember, getRoom };
+/** Coupe toutes les connexions temps réel d'un compte (suspension). */
+function disconnectUser(userId) {
+  if (io) io.in(`user:${userId}`).disconnectSockets(true);
+}
+
+/** Instantané temps réel pour la console admin. */
+function realtimeStats() {
+  const emotions = {};
+  for (const w of waitingQueue.values()) emotions[w.emotion || "autre"] = (emotions[w.emotion || "autre"] || 0) + 1;
+  const waits = [...waitingQueue.values()].map((w) => Date.now() - (w.since || Date.now()));
+  return {
+    online: onlineUsers.size,
+    foreground: visibleSockets.size,
+    sockets: io ? io.engine.clientsCount : 0,
+    confide: {
+      waiting: waitingQueue.size,
+      rooms: activeRooms.size,
+      longestWaitSec: waits.length ? Math.round(Math.max(...waits) / 1000) : 0,
+      waitingByEmotion: emotions,
+    },
+  };
+}
+
+module.exports = { initializeSocket, getIo, emitToUser, isOnline, isActive, isRoomMember, getRoom, disconnectUser, realtimeStats };

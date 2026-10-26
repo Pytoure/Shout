@@ -80,7 +80,7 @@ export default function Sidebar({ onCreate }) {
                 { to: "/gem", icon: ChartSpline, label: t("Mon GEM émotionnel") },
                 { to: "/settings", icon: Settings, label: t("Paramètres") },
                 { to: "/aide", icon: LifeBuoy, label: t("Besoin d'aide ?") },
-                ...(user?.role === "admin" ? [{ to: "/admin/moderation", icon: ShieldCheck, label: t("Modération") }] : []),
+                ...(user?.role === "admin" || user?.role === "moderator" ? [{ to: "/admin", icon: ShieldCheck, label: t("Console d'administration") }] : []),
               ].map(({ to, icon: Icon, label }) => (
                 <button key={to} className="flex w-full items-center gap-3 px-4 py-3 text-left font-medium hover:bg-surface-2" onClick={() => { setMenuOpen(false); navigate(to); }}>
                   <Icon size={19} /> {label}

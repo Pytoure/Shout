@@ -94,10 +94,12 @@ export const AuthProvider = ({ children }) => {
 
   // Session expirée détectée par l'API.
   useEffect(() => {
-    const onUnauthorized = () => {
+    const onUnauthorized = (e) => {
       if (!tokenStore.get()) return;
       clearSession();
-      toast.info(t("Ta session a expiré, reconnecte-toi."), { toastId: "session-expired" });
+      const blocked = e.detail?.message;
+      if (blocked) toast.error(blocked, { toastId: "account-blocked", autoClose: 8000 });
+      else toast.info(t("Ta session a expiré, reconnecte-toi."), { toastId: "session-expired" });
     };
     window.addEventListener("shout:unauthorized", onUnauthorized);
     return () => window.removeEventListener("shout:unauthorized", onUnauthorized);

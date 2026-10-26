@@ -36,7 +36,7 @@ const Checkin = lazy(() => import("./pages/Checkin"));
 const Messages = lazy(() => import("./pages/Messages"));
 const NewMessage = lazy(() => import("./pages/NewMessage"));
 const Conversation = lazy(() => import("./pages/Conversation"));
-const AdminModeration = lazy(() => import("./pages/AdminModeration"));
+const AdminApp = lazy(() => import("./pages/admin/AdminApp"));
 
 const protectedRoutes = [
   ["/landing", Landing],
@@ -55,7 +55,7 @@ const protectedRoutes = [
   ["/messages", Messages],
   ["/messages/new", NewMessage],
   ["/messages/:id", Conversation],
-  ["/admin/moderation", AdminModeration],
+  ["/admin/*", AdminApp],
 ];
 
 // Une fois connecté, on précharge pendant les temps morts les écrans les plus visités :

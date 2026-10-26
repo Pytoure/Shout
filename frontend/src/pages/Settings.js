@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { BellRing, ChevronRight, Download, LifeBuoy, Send } from "lucide-react";
+import { BellRing, ChevronRight, Download, LifeBuoy, Send, ShieldCheck } from "lucide-react";
 import { IosInstallSheet } from "../components/push/PushPrompt";
 import { canInstall, onInstallAvailable, promptInstall } from "../lib/install";
 import { toast } from "react-toastify";
@@ -238,6 +238,14 @@ export default function Settings() {
         <span className="flex-1 font-medium">{t("Besoin d'aide maintenant ?")}</span>
         <ChevronRight size={18} className="text-subtle" />
       </Link>
+
+      {(user?.role === "admin" || user?.role === "moderator") && (
+        <Link to="/admin" className="flex items-center gap-3 border-t border-line px-4 py-4 transition hover:bg-surface-2">
+          <ShieldCheck size={20} className="text-accent" />
+          <span className="flex-1 font-medium">{t("Console d'administration")}</span>
+          <ChevronRight size={18} className="text-subtle" />
+        </Link>
+      )}
     </AppShell>
   );
 }

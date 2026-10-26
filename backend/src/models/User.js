@@ -3,6 +3,8 @@ const bcrypt = require("bcryptjs");
 
 const GENDERS = ["homme", "femme", "autre"];
 const LANGUAGES = ["fr", "en"];
+const ROLES = ["user", "moderator", "admin"];
+const STATUSES = ["active", "suspended", "banned"];
 
 const userSchema = new mongoose.Schema(
   {
@@ -21,7 +23,13 @@ const userSchema = new mongoose.Schema(
     following: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     blocked: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
 
-    role: { type: String, enum: ["user", "admin"], default: "user" },
+    role: { type: String, enum: ROLES, default: "user" },
+    // Modération du compte : suspension temporaire (suspendedUntil) ou bannissement définitif.
+    status: { type: String, enum: STATUSES, default: "active" },
+    suspendedUntil: { type: Date, default: null },
+    suspendReason: { type: String, trim: true, maxlength: 300, default: "" },
+    // Dernière activité (mise à jour au plus toutes les 5 min) : utilisateurs actifs jour/semaine/mois.
+    lastActiveAt: { type: Date, default: null, index: true },
     language: { type: String, enum: LANGUAGES, default: "fr" },
     timezone: { type: String, default: "UTC" },
     // Qui peut m'écrire en privé : tout le monde (via demandes), les personnes que je suis, personne.
@@ -52,6 +60,10 @@ userSchema.pre("save", async function (next) {
   }
 });
 
+userSchema.index({ createdAt: -1 });
+userSchema.index({ role: 1 });
+userSchema.index({ status: 1 });
+
 userSchema.methods.matchPassword = function (enteredPassword) {
   return bcrypt.compare(enteredPassword, this.password);
 };
@@ -81,3 +93,5 @@ userSchema.methods.toPublic = function (viewerId) {
 module.exports = mongoose.model("User", userSchema);
 module.exports.GENDERS = GENDERS;
 module.exports.LANGUAGES = LANGUAGES;
+module.exports.ROLES = ROLES;
+module.exports.STATUSES = STATUSES;

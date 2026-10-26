@@ -54,6 +54,7 @@ app.use("/api/confide", require("./routes/confideRoutes"));
 app.use("/api/notifications", require("./routes/notificationRoutes"));
 app.use("/api/conversations", require("./routes/conversationRoutes"));
 app.use("/api/mood", require("./routes/moodRoutes"));
+app.use("/api/admin", require("./routes/adminRoutes"));
 app.use("/api", require("./routes/commentRoutes"));
 app.use("/api", require("./routes/moderationRoutes"));
 
