@@ -21,7 +21,12 @@ app.set("trust proxy", 1); // Render / reverse proxy
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 app.use(
   cors({
-    origin: (origin, cb) => cb(null, !origin || env.allowedOrigins.includes(origin.replace(/\/$/, ""))),
+    origin: (origin, cb) => {
+      const allowed = !origin || env.allowedOrigins.includes(origin.replace(/\/$/, ""));
+      // Rend visible dans les logs une FRONTEND_URL mal configurée.
+      if (!allowed) console.warn(`⚠️  CORS : origine refusée « ${origin} ». Ajoute-la à FRONTEND_URL.`);
+      cb(null, allowed);
+    },
     credentials: true,
   })
 );
@@ -74,6 +79,7 @@ app.use((err, req, res, next) => {
 // -------------------- LANCEMENT --------------------
 server.listen(env.port, "0.0.0.0", () => {
   console.log(`🚀 Server + Socket.IO sur http://0.0.0.0:${env.port}`);
+  console.log(`🌐 Origines autorisées : ${env.allowedOrigins.join(", ")}`);
 });
 
 module.exports = { app, server };
