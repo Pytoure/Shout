@@ -1,8 +1,9 @@
-// public/firebase-messaging-sw.js
-importScripts("https://www.gstatic.com/firebasejs/10.3.0/firebase-app-compat.js");
-importScripts("https://www.gstatic.com/firebasejs/10.3.0/firebase-messaging-compat.js");
+/* eslint-disable no-undef, no-restricted-globals */
+// Notifications push en arrière-plan (Firebase Cloud Messaging).
+importScripts("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js");
+importScripts("https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js");
 
-// --- Configuration Firebase ---
+// Configuration web Firebase : ces identifiants sont publics par nature.
 firebase.initializeApp({
   apiKey: "AIzaSyAL_49ePsFhSvWbgq_kJuwMY0SHTgcFS48",
   authDomain: "shout-40db8.firebaseapp.com",
@@ -14,12 +15,27 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
-// --- Gestion des notifications en arrière-plan ---
 messaging.onBackgroundMessage((payload) => {
-  console.log("[firebase-messaging-sw.js] Notification reçue :", payload);
-  const { title, body } = payload.notification || {};
+  const { title = "Shout", body = "" } = payload.notification || {};
   self.registration.showNotification(title, {
     body,
-    icon: "/favicon.ico",
+    icon: "/Shout192.png",
+    badge: "/icons/badge.png",
+    data: { link: payload.data?.link || "/notifications" },
   });
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const link = event.notification.data?.link || "/notifications";
+  event.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => "focus" in c);
+      if (open) {
+        open.navigate(link);
+        return open.focus();
+      }
+      return clients.openWindow(link);
+    })
+  );
 });

@@ -1,71 +1,57 @@
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 
-const userSchema = mongoose.Schema(
+const GENDERS = ["homme", "femme", "autre"];
+
+const userSchema = new mongoose.Schema(
   {
-    username: { type: String, required: true },
-    emailOrPhone: { type: String, required: true, unique: true },
-    password: { type: String, required: true },
-    gender: { type: String },
+    username: { type: String, required: true, trim: true, minlength: 2, maxlength: 30 },
+    emailOrPhone: { type: String, required: true, unique: true, trim: true, lowercase: true },
+    password: { type: String, required: true, minlength: 6, select: false },
+    gender: { type: String, enum: GENDERS, default: "autre" },
     birthDate: { type: Date },
-    avatar: { type: String, default: "/default-avatar.png" },
+    avatar: { type: String, default: "" },
+    bio: { type: String, trim: true, maxlength: 160, default: "" },
 
-    // -------------------- CONFIDE / PENDING --------------------
-    pendingRequest: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      default: null,
-    },
-    pendingRequestAccepted: { type: Boolean, default: false },
-    pendingRequestRefused: { type: Boolean, default: false },
-    isOnline: { type: Boolean, default: false },
-    isAnonymous: { type: Boolean, default: false }, // pour Confide
+    // Jetons FCM des appareils de l'utilisateur (notifications push)
+    fcmTokens: { type: [String], default: [], select: false },
 
-    // -------------------- FOLLOW --------------------
     followers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     following: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
   },
   { timestamps: true }
 );
 
-// -------------------- HASH DU MOT DE PASSE --------------------
 userSchema.pre("save", async function (next) {
   if (!this.isModified("password")) return next();
   try {
-    const salt = await bcrypt.genSalt(10);
-    this.password = await bcrypt.hash(this.password, salt);
+    this.password = await bcrypt.hash(this.password, 10);
     next();
   } catch (err) {
     next(err);
   }
 });
 
-// -------------------- VÉRIFICATION DU MOT DE PASSE --------------------
-userSchema.methods.matchPassword = async function (enteredPassword) {
+userSchema.methods.matchPassword = function (enteredPassword) {
   return bcrypt.compare(enteredPassword, this.password);
 };
 
-// -------------------- MÉTHODES FOLLOW / UNFOLLOW --------------------
-userSchema.methods.follow = async function (targetUser) {
-  if (!this.following.includes(targetUser._id)) {
-    this.following.push(targetUser._id);
-    targetUser.followers.push(this._id);
-    await this.save();
-    await targetUser.save();
-    return true;
-  }
-  return false;
-};
-
-userSchema.methods.unfollow = async function (targetUser) {
-  if (this.following.includes(targetUser._id)) {
-    this.following.pull(targetUser._id);
-    targetUser.followers.pull(this._id);
-    await this.save();
-    await targetUser.save();
-    return true;
-  }
-  return false;
+// Représentation publique d'un utilisateur (jamais de secret).
+userSchema.methods.toPublic = function (viewerId) {
+  const followers = this.followers || [];
+  return {
+    _id: this._id,
+    id: this._id,
+    username: this.username,
+    avatar: this.avatar,
+    bio: this.bio,
+    gender: this.gender,
+    createdAt: this.createdAt,
+    followersCount: followers.length,
+    followingCount: (this.following || []).length,
+    isFollowing: viewerId ? followers.some((f) => (f._id || f).toString() === viewerId) : false,
+  };
 };
 
 module.exports = mongoose.model("User", userSchema);
+module.exports.GENDERS = GENDERS;

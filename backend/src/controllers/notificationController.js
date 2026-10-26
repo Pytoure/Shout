@@ -1,73 +1,37 @@
 const Notification = require("../models/Notification");
+const { asyncHandler, HttpError, isValidId, parsePagination } = require("../utils/http");
 
-// 🔹 Récupérer toutes les notifications d’un utilisateur
-exports.getNotifications = async (req, res) => {
-  try {
-    const notifications = await Notification.find({ userId: req.user.id })
-      .sort({ createdAt: -1 })
-      .populate("senderId", "username avatar");
+exports.getNotifications = asyncHandler(async (req, res) => {
+  const { limit, before } = parsePagination(req.query, { defaultLimit: 30 });
+  const filter = { userId: req.user.id };
+  if (before) filter.createdAt = { $lt: before };
 
-    return res.status(200).json({
-      success: true,
-      notifications,
-    });
-  } catch (error) {
-    console.error("Erreur getNotifications:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Erreur lors de la récupération des notifications",
-      error: error.message,
-    });
-  }
-};
+  const [notifications, unreadCount] = await Promise.all([
+    Notification.find(filter).sort({ createdAt: -1 }).limit(limit).populate("senderId", "username avatar"),
+    Notification.countDocuments({ userId: req.user.id, isRead: false }),
+  ]);
+  res.json({ notifications, unreadCount });
+});
 
-// 🔹 Marquer une notification comme lue
-exports.markAsRead = async (req, res) => {
-  try {
-    const notif = await Notification.findByIdAndUpdate(
-      req.params.id,
-      { isRead: true },
-      { new: true }
-    );
+exports.markAsRead = asyncHandler(async (req, res) => {
+  if (!isValidId(req.params.id)) throw new HttpError(404, "Notification introuvable");
+  const notif = await Notification.findOneAndUpdate(
+    { _id: req.params.id, userId: req.user.id },
+    { isRead: true },
+    { new: true }
+  );
+  if (!notif) throw new HttpError(404, "Notification introuvable");
+  res.json({ notification: notif });
+});
 
-    if (!notif) {
-      return res.status(404).json({ success: false, message: "Notification introuvable" });
-    }
+exports.markAllAsRead = asyncHandler(async (req, res) => {
+  await Notification.updateMany({ userId: req.user.id, isRead: false }, { isRead: true });
+  res.json({ message: "Toutes les notifications sont lues" });
+});
 
-    return res.status(200).json({
-      success: true,
-      message: "Notification marquée comme lue",
-      notification: notif,
-    });
-  } catch (error) {
-    console.error("Erreur markAsRead:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Erreur lors de la mise à jour de la notification",
-      error: error.message,
-    });
-  }
-};
-
-// 🔹 Supprimer une notification
-exports.deleteNotification = async (req, res) => {
-  try {
-    const notif = await Notification.findByIdAndDelete(req.params.id);
-
-    if (!notif) {
-      return res.status(404).json({ success: false, message: "Notification introuvable" });
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: "Notification supprimée",
-    });
-  } catch (error) {
-    console.error("Erreur deleteNotification:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Erreur lors de la suppression de la notification",
-      error: error.message,
-    });
-  }
-};
+exports.deleteNotification = asyncHandler(async (req, res) => {
+  if (!isValidId(req.params.id)) throw new HttpError(404, "Notification introuvable");
+  const notif = await Notification.findOneAndDelete({ _id: req.params.id, userId: req.user.id });
+  if (!notif) throw new HttpError(404, "Notification introuvable");
+  res.json({ message: "Notification supprimée" });
+});

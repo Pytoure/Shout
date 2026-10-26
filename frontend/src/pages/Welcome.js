@@ -1,101 +1,90 @@
 import React from "react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
+import { AudioLines, HeartHandshake, ShieldCheck } from "lucide-react";
+import Logo from "../components/ui/Logo";
 
-const Welcome = () => {
-  const navigate = useNavigate();
+const FEATURES = [
+  { icon: AudioLines, title: "Shoute ce que tu ressens", text: "En texte ou à voix haute, chaque émotion a sa place." },
+  { icon: HeartHandshake, title: "Confie-toi en anonyme", text: "Échange avec quelqu'un qui vit la même chose, sans jugement." },
+  { icon: ShieldCheck, title: "Pensé pour ta sérénité", text: "Conversations éphémères effacées après 24 h." },
+];
 
+const FLOATING = [
+  { emoji: "❤️", text: "Je crois que je suis enfin heureuse", x: "-left-6", y: "top-10", d: 0 },
+  { emoji: "😰", text: "Partiels demain… quelqu'un d'autre stresse ?", x: "-right-10", y: "top-40", d: 0.4 },
+  { emoji: "🥀", text: "L'été dernier me manque", x: "left-4", y: "bottom-16", d: 0.8 },
+];
+
+export default function Welcome() {
   return (
-    // Utilisation de h-screen dynamique pour mobile (évite le bug de la barre d'adresse)
-    <div className="relative min-h-[100dvh] w-full flex items-center justify-center overflow-hidden bg-[#F0F7FF] py-12 lg:py-0">
-      
-      {/* Background : On réduit la taille des blobs sur mobile pour ne pas saturer l'écran */}
-      <div className="absolute top-[-5%] left-[-10%] w-[70%] lg:w-[50%] h-[40%] bg-blue-200 rounded-full mix-blend-multiply filter blur-[80px] lg:blur-[120px] opacity-40 animate-blob"></div>
-      <div className="absolute bottom-[-5%] right-[-10%] w-[70%] lg:w-[50%] h-[40%] bg-sky-100 rounded-full mix-blend-multiply filter blur-[80px] lg:blur-[120px] opacity-40 animate-blob animation-delay-2000"></div>
+    <div className="relative min-h-screen-d overflow-hidden">
+      <div className="pointer-events-none absolute -left-40 -top-40 h-[480px] w-[480px] rounded-full bg-pink-500/20 blur-[120px]" />
+      <div className="pointer-events-none absolute -bottom-40 -right-40 h-[520px] w-[520px] rounded-full bg-amber-400/20 blur-[120px]" />
 
-      <main className="relative z-10 w-full max-w-7xl px-6 flex flex-col lg:flex-row items-center justify-center lg:justify-between gap-12 lg:gap-8">
-        
-        {/* Section Texte : Ajustement des tailles pour Mobile */}
-        <div className="flex-1 text-center lg:text-left order-2 lg:order-1">
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-          >
-            <span className="inline-block px-4 py-1.5 mb-4 lg:mb-6 text-[10px] lg:text-sm font-bold tracking-[0.2em] text-blue-600 uppercase bg-blue-50/50 backdrop-blur-sm rounded-full border border-blue-100">
-              L'expression sans entraves
-            </span>
-            
-            {/* Taille adaptative : text-6xl sur mobile, 9xl sur desktop */}
-            <h1 className="text-6xl md:text-8xl lg:text-9xl font-black text-[#081C44] tracking-tighter leading-[0.9] mb-6">
-              Shout<span className="text-blue-500">.</span>
-            </h1>
-            
-            <p className="text-lg md:text-xl lg:text-2xl text-slate-600 font-light max-w-md md:max-w-xl mx-auto lg:mx-0 leading-relaxed mb-8 lg:mb-12">
-              Un sanctuaire numérique pour votre esprit. Partagez sans peur, et retrouvez la sérénité du lien véritable.
-            </p>
-          </motion.div>
+      <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
+        <Logo />
+        <Link to="/login" className="btn btn-ghost btn-md">Se connecter</Link>
+      </header>
 
-          {/* Boutons : Full width sur petit mobile pour une meilleure ergonomie (Thumb-friendly) */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 justify-center lg:justify-start">
-            <button
-              onClick={() => navigate("/register")}
-              className="group relative px-10 py-5 bg-[#081C44] text-white rounded-2xl lg:rounded-full font-bold transition-all hover:shadow-2xl active:scale-95 text-lg"
-            >
-              <span className="relative z-10">Commencer l'aventure</span>
-              <div className="absolute inset-0 bg-gradient-to-r from-blue-600 to-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity rounded-2xl lg:rounded-full" />
-            </button>
-
-            <button
-              onClick={() => navigate("/login")}
-              className="px-10 py-5 bg-white/60 backdrop-blur-lg border border-white text-[#081C44] rounded-2xl lg:rounded-full font-bold hover:bg-white/80 transition-all active:scale-95 text-lg shadow-sm"
-            >
-              Se reconnecter
-            </button>
+      <main className="relative z-10 mx-auto grid max-w-6xl items-center gap-12 px-6 pb-16 pt-6 lg:grid-cols-2 lg:pt-16">
+        <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
+          <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/70 px-3 py-1 text-[13px] font-semibold text-muted backdrop-blur">
+            <span className="h-2 w-2 rounded-full bg-success" /> 100 % anonyme si tu le souhaites
+          </span>
+          <h1 className="mt-6 font-display text-[44px] font-extrabold leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">
+            Dis-le.<br />
+            <span className="text-spark">Haut et fort.</span>
+          </h1>
+          <p className="mt-6 max-w-lg text-lg text-muted sm:text-xl">
+            Shout est le réseau social des émotions sincères. Partage ce que tu vis, trouve du soutien et
+            connecte-toi à des gens qui te comprennent vraiment.
+          </p>
+          <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+            <Link to="/register" className="btn btn-spark btn-lg h-14 px-8 text-[17px]">Créer un compte</Link>
+            <Link to="/login" className="btn btn-outline btn-lg h-14 px-8 text-[17px]">J'ai déjà un compte</Link>
           </div>
-        </div>
+          <p className="mt-4 text-[13px] text-subtle">Gratuit · Sans publicité · Dès 13 ans</p>
+        </motion.div>
 
-        {/* Section Visuelle : Mise en avant sur mobile */}
-        <motion.div 
-          className="flex-1 relative w-full max-w-[320px] md:max-w-[450px] lg:max-w-[500px] aspect-square order-1 lg:order-2"
-          initial={{ opacity: 0, scale: 0.9 }}
+        <motion.div
+          className="relative mx-auto w-full max-w-[420px]"
+          initial={{ opacity: 0, scale: 0.94 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 1 }}
+          transition={{ duration: 0.8, delay: 0.1 }}
         >
-          {/* L'effet de vitre arrière est réduit sur mobile pour plus de clarté */}
-          <div className="absolute inset-0 bg-gradient-to-tr from-blue-400/20 to-transparent rounded-[40px] lg:rounded-[60px] transform rotate-3 lg:rotate-6 border border-white/20 backdrop-blur-2xl"></div>
-          
-          <img
-            src="/shout.vision.png" 
-            alt="Shout Vision"
-            className="relative z-10 w-full h-full object-cover rounded-[35px] lg:rounded-[48px] shadow-2xl transform -rotate-3 hover:rotate-0 transition-transform duration-1000"
-          />
-
-          {/* Badge : On le rend plus petit sur mobile */}
-          <motion.div 
-            className="absolute -bottom-4 -right-4 lg:-bottom-6 lg:-left-6 z-20 bg-white/90 backdrop-blur-md p-4 lg:p-6 rounded-2xl lg:rounded-3xl shadow-xl flex items-center gap-3 lg:gap-4"
-            animate={{ y: [0, -10, 0] }}
-            transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-          >
-             <div className="w-10 h-10 lg:w-12 lg:h-12 bg-green-100 rounded-full flex items-center justify-center text-green-600">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" className="w-5 h-5 lg:w-6 lg:h-6"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-             </div>
-             <div className="text-left">
-               <p className="text-xs lg:text-sm font-bold text-slate-800 uppercase tracking-tighter">100% Anonyme</p>
-               <p className="hidden md:block text-[10px] lg:text-xs text-slate-500">Liberté totale garantie.</p>
-             </div>
-          </motion.div>
+          <div className="relative aspect-[4/5] overflow-hidden rounded-[40px] shadow-pop ring-1 ring-black/5">
+            <img src="/shout.vision.png" alt="" className="h-full w-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
+          </div>
+          {FLOATING.map((b) => (
+            <motion.div
+              key={b.text}
+              className={`absolute ${b.x} ${b.y} flex max-w-[240px] items-center gap-2 rounded-2xl border border-line bg-surface/90 px-3.5 py-2.5 text-[13px] font-medium shadow-card backdrop-blur-md`}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: [0, -8, 0] }}
+              transition={{ opacity: { delay: 0.6 + b.d }, y: { duration: 5, repeat: Infinity, delay: b.d, ease: "easeInOut" } }}
+            >
+              <span className="text-lg">{b.emoji}</span>
+              {b.text}
+            </motion.div>
+          ))}
         </motion.div>
       </main>
 
-      {/* Footer : Discret mais présent */}
-      <footer className="absolute bottom-6 w-full text-center px-6 opacity-40">
-        <p className="text-[10px] lg:text-xs font-semibold tracking-[0.3em] uppercase text-slate-500 italic">
-          Shout — Human First Social Media
-        </p>
+      <section className="relative z-10 mx-auto grid max-w-6xl gap-4 px-6 pb-20 sm:grid-cols-3">
+        {FEATURES.map(({ icon: Icon, title, text }) => (
+          <div key={title} className="card p-6">
+            <Icon className="text-pink-500" size={26} />
+            <h3 className="mt-4 font-display text-lg font-bold">{title}</h3>
+            <p className="mt-1 text-[15px] text-muted">{text}</p>
+          </div>
+        ))}
+      </section>
+
+      <footer className="relative z-10 border-t border-line py-6 text-center text-[13px] text-subtle">
+        © {new Date().getFullYear()} Shout — Human first social media
       </footer>
     </div>
   );
-};
-
-export default Welcome;
+}

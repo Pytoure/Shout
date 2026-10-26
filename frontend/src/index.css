@@ -1,3 +1,149 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ---------- Design tokens (clair / sombre) ---------- */
+@layer base {
+  :root {
+    --bg: 255 255 255;
+    --surface: 255 255 255;
+    --surface-2: 243 244 246;
+    --surface-3: 229 231 235;
+    --line: 229 231 235;
+    --ink: 15 20 25;
+    --muted: 83 100 113;
+    --subtle: 139 152 165;
+    --accent: 37 99 235;
+    --accent-ink: 255 255 255;
+    --danger: 225 29 72;
+    --success: 22 163 74;
+    color-scheme: light;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: 0 0 0;
+      --surface: 16 17 20;
+      --surface-2: 28 30 34;
+      --surface-3: 44 47 53;
+      --line: 47 51 54;
+      --ink: 231 233 234;
+      --muted: 139 152 165;
+      --subtle: 113 118 123;
+      --accent: 59 130 246;
+      --danger: 244 63 94;
+      color-scheme: dark;
+    }
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-bg text-ink font-sans antialiased;
+    font-feature-settings: "cv11", "ss01";
+    overscroll-behavior-y: none;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-accent/60 ring-offset-2 ring-offset-bg;
+  }
+
+  ::selection {
+    @apply bg-accent/20;
+  }
+}
+
+/* ---------- Composants réutilisables ---------- */
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full font-semibold transition
+      active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 select-none;
+  }
+  .btn-sm { @apply h-8 px-4 text-sm; }
+  .btn-md { @apply h-10 px-5 text-[15px]; }
+  .btn-lg { @apply h-12 px-6 text-base; }
+  .btn-primary { @apply bg-ink text-bg hover:opacity-90; }
+  .btn-accent { @apply bg-accent text-accent-ink hover:brightness-110; }
+  .btn-secondary { @apply bg-surface-2 text-ink hover:bg-surface-3; }
+  .btn-outline { @apply border border-line text-ink hover:bg-surface-2; }
+  .btn-ghost { @apply text-ink hover:bg-surface-2; }
+  .btn-danger { @apply bg-danger text-white hover:brightness-110; }
+  .btn-spark { @apply bg-spark text-white shadow-lg shadow-pink-500/25 hover:brightness-110; }
+
+  .icon-btn {
+    @apply inline-flex h-10 w-10 items-center justify-center rounded-full text-ink transition
+      hover:bg-surface-2 active:scale-90 disabled:opacity-40;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-line bg-surface-2/60 px-4 py-3 text-[15px] text-ink
+      placeholder:text-subtle transition focus:border-accent focus:bg-surface focus:outline-none
+      focus:ring-4 focus:ring-accent/10;
+  }
+
+  .label { @apply mb-1.5 block text-[13px] font-medium text-muted; }
+
+  .chip {
+    @apply inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line
+      px-3.5 py-1.5 text-sm font-medium text-ink transition hover:bg-surface-2;
+  }
+  .chip-active { @apply border-ink bg-ink text-bg hover:bg-ink; }
+
+  .card { @apply rounded-2xl border border-line bg-surface; }
+
+  .glass { @apply bg-bg/80 backdrop-blur-xl backdrop-saturate-150; }
+
+  .rich-text { @apply break-words text-[15px] leading-relaxed; }
+  .rich-text p { @apply min-h-[1em]; }
+  .rich-text p + p { @apply mt-2; }
+  .rich-text strong { @apply font-semibold; }
+  .rich-text ul { @apply ml-5 list-disc; }
+  .rich-text ol { @apply ml-5 list-decimal; }
+  .rich-text blockquote { @apply border-l-2 border-line pl-3 text-muted; }
+}
+
+@layer utilities {
+  .bg-spark { background-image: linear-gradient(135deg, #ff3d77 0%, #ff7a45 55%, #ffb800 100%); }
+  .text-spark {
+    background-image: linear-gradient(135deg, #ff3d77 0%, #ff7a45 55%, #ffb800 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+  .pt-safe { padding-top: env(safe-area-inset-top); }
+  .h-screen-d { height: 100vh; height: 100dvh; }
+  .min-h-screen-d { min-height: 100vh; min-height: 100dvh; }
+}
+
+/* ---------- Éditeur TipTap ---------- */
+.ProseMirror { outline: none; min-height: 8rem; }
+.ProseMirror:focus-visible { box-shadow: none; --tw-ring-shadow: 0 0 #0000; }
+.ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: rgb(var(--subtle));
+}
+
+/* ---------- Toasts ---------- */
+.Toastify__toast {
+  border-radius: 14px !important;
+  font-family: inherit !important;
+  font-size: 14px;
+  background: rgb(var(--ink)) !important;
+  color: rgb(var(--bg)) !important;
+  box-shadow: 0 12px 40px -8px rgb(0 0 0 / 0.3) !important;
+  min-height: 52px !important;
+}
+.Toastify__close-button { color: rgb(var(--bg)) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

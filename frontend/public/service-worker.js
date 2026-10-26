@@ -1,78 +1,54 @@
 /* eslint-disable no-restricted-globals */
-// Service Worker pour Shout PWA
+// Service worker Shout : app shell hors ligne + cache des ressources statiques versionnées.
+const CACHE = "shout-v4";
+const SHELL = ["/", "/index.html", "/manifest.json", "/Shout192.png"];
 
-const CACHE_NAME = "shout-pwa-cache-v3"; // Incrémentez à chaque update
-const ASSETS_TO_CACHE = [
-  "/",
-  "/index.html",
-  "/favicon.ico",
-  "/manifest.json",
-  "/Shout.ico",
-  "/Shout192.png",
-  "/static/js/main.chunk.js",
-  "/static/js/bundle.js",
-  "/static/js/0.chunk.js",
-  "/static/css/main.chunk.css",
-];
-
-// --- Installation et mise en cache initiale ---
 self.addEventListener("install", (event) => {
-  console.log("[SW] Installation...");
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      console.log("[SW] Mise en cache des assets statiques...");
-      return cache.addAll(ASSETS_TO_CACHE);
-    })
-  );
-  self.skipWaiting();
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 
-// --- Activation et nettoyage des anciens caches ---
 self.addEventListener("activate", (event) => {
-  console.log("[SW] Activation...");
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => {
-            console.log(`[SW] Suppression de l'ancien cache : ${key}`);
-            return caches.delete(key);
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+
+  // Navigation : réseau d'abord, app shell en secours (hors ligne).
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put("/index.html", copy));
+          return res;
+        })
+        .catch(() => caches.match("/index.html"))
+    );
+    return;
+  }
+
+  // Fichiers versionnés (/static/…) : cache d'abord, ils ne changent jamais.
+  if (url.pathname.startsWith("/static/") || /\.(png|ico|mp3|svg|woff2?)$/.test(url.pathname)) {
+    event.respondWith(
+      caches.match(request).then(
+        (cached) =>
+          cached ||
+          fetch(request).then((res) => {
+            if (res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE).then((c) => c.put(request, copy));
+            }
+            return res;
           })
       )
-    )
-  );
-  self.clients.claim();
-});
-
-// --- Interception des requêtes GET ---
-self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
-
-  // Ignorer les requêtes API et websocket
-  if (event.request.url.includes("/api") || event.request.url.includes("socket.io")) return;
-
-  const isHtmlRequest = event.request.headers.get("accept")?.includes("text/html");
-
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        console.log(`[SW] ⚡ Cache hit: ${event.request.url}`);
-        return cachedResponse;
-      }
-
-      return fetch(event.request)
-        .then((networkResponse) => {
-          // Optionnel: on peut ajouter les nouveaux assets au cache
-          return networkResponse;
-        })
-        .catch(() => {
-          if (isHtmlRequest) {
-            // fallback uniquement pour les routes React
-            return caches.match("/index.html");
-          }
-          // Sinon, ne rien retourner pour JS/CSS non trouvés
-        });
-    })
-  );
+    );
+  }
 });

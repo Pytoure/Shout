@@ -1,386 +1,251 @@
-import React, { useRef, useState, useEffect } from "react";
-import { AiOutlineCamera, AiOutlineClose } from "react-icons/ai";
-import { createPost } from "../services/api";
+import React, { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowLeft, Camera, ChevronLeft, ChevronRight, ImagePlus, Plus, X } from "lucide-react";
+import { toast } from "react-toastify";
+import Avatar from "../components/ui/Avatar";
+import { useAuth } from "../context/AuthContext";
+import { postsApi } from "../lib/api";
+import { EMOTIONS } from "../lib/constants";
 
-const MAX_FILE_SIZE_MB = 200;
+const MAX_FILES = 10;
+const MAX_SIZE_MB = 200;
 
-// Suggestions pour autocomplete
-const TAG_SUGGESTIONS = ["vacances", "amitié", "famille", "été", "voyage"];
-const EMOTION_SUGGESTIONS = ["joie", "tristesse", "colère", "amour", "excitation"];
-
-const Upload = () => {
-  const fileInputRef = useRef(null);
-  const cameraInputRef = useRef(null);
-
-  const [selectedFiles, setSelectedFiles] = useState([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [previewMode, setPreviewMode] = useState(false);
-  const [publishing, setPublishing] = useState(false);
-  const [error, setError] = useState("");
+export default function Upload() {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const galleryRef = useRef(null);
+  const cameraRef = useRef(null);
+  const [files, setFiles] = useState([]);
+  const [index, setIndex] = useState(0);
+  const [step, setStep] = useState("select"); // select | details
   const [caption, setCaption] = useState("");
-  const [tagEmotionPairs, setTagEmotionPairs] = useState([]);
-  const [newTag, setNewTag] = useState("");
-  const [newEmotion, setNewEmotion] = useState("");
-  const [uploadProgress, setUploadProgress] = useState({});
-  const [tagSuggestions, setTagSuggestions] = useState([]);
-  const [emotionSuggestions, setEmotionSuggestions] = useState([]);
+  const [tags, setTags] = useState([]);
+  const [tagInput, setTagInput] = useState("");
+  const [emotions, setEmotions] = useState([]);
+  const [progress, setProgress] = useState(null);
 
-  useEffect(() => {
-    return () => selectedFiles.forEach((f) => f.url && URL.revokeObjectURL(f.url));
-  }, [selectedFiles]);
+  // Libère les aperçus à la sortie.
+  const filesRef = useRef(files);
+  filesRef.current = files;
+  useEffect(() => () => filesRef.current.forEach((f) => URL.revokeObjectURL(f.url)), []);
 
-  const openGallery = () => fileInputRef.current?.click();
-  const openCamera = () => cameraInputRef.current?.click();
-
-  const handleFilesSelected = (e) => {
-    const files = Array.from(e.target.files || []);
-    const validFiles = files.filter((file) => {
-      const sizeMB = file.size / (1024 * 1024);
-      if (sizeMB > MAX_FILE_SIZE_MB) {
-        setError(`${file.name} est trop volumineux (${Math.round(sizeMB)} Mo). Max : ${MAX_FILE_SIZE_MB} Mo.`);
-        return false;
+  const addFiles = (list) => {
+    const incoming = Array.from(list || []);
+    const accepted = [];
+    for (const file of incoming) {
+      if (!/^(image|video)\//.test(file.type)) {
+        toast.error(`${file.name} n'est ni une photo ni une vidéo`);
+      } else if (file.size > MAX_SIZE_MB * 1024 * 1024) {
+        toast.error(`${file.name} dépasse ${MAX_SIZE_MB} Mo`);
+      } else {
+        accepted.push({ file, url: URL.createObjectURL(file), type: file.type.startsWith("video") ? "video" : "image", id: `${file.name}-${file.size}-${Math.random()}` });
       }
-      return true;
+    }
+    setFiles((prev) => {
+      const next = [...prev, ...accepted].slice(0, MAX_FILES);
+      if (prev.length + accepted.length > MAX_FILES) toast(`${MAX_FILES} médias maximum par publication`);
+      return next;
     });
-
-    const formatted = validFiles.map((file) => ({
-      file,
-      url: URL.createObjectURL(file),
-      type: file.type.startsWith("video") ? "video" : "image",
-      name: file.name,
-    }));
-
-    setSelectedFiles((prev) => [...prev, ...formatted]);
-    e.target.value = "";
-    setError("");
   };
 
-  const removeMedia = (index) => {
-    const toRemove = selectedFiles[index];
-    if (toRemove?.url) URL.revokeObjectURL(toRemove.url);
-    setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
+  const removeFile = (id) => {
+    const target = files.find((f) => f.id === id);
+    if (target) URL.revokeObjectURL(target.url);
+    const next = files.filter((f) => f.id !== id);
+    setFiles(next);
+    setIndex((i) => Math.min(i, Math.max(0, next.length - 1)));
+    if (!next.length) setStep("select");
   };
 
-  const changeMedia = (direction) => {
-    if (direction === "next" && currentIndex < selectedFiles.length - 1) setCurrentIndex((c) => c + 1);
-    if (direction === "prev" && currentIndex > 0) setCurrentIndex((c) => c - 1);
+  const addTag = () => {
+    const t = tagInput.trim().replace(/^#/, "").replace(/\s+/g, "");
+    if (t && !tags.includes(t) && tags.length < 10) setTags((prev) => [...prev, t]);
+    setTagInput("");
   };
 
-  const addTagEmotion = () => {
-    if (!newTag.trim()) return;
-    setTagEmotionPairs((prev) => [
-      ...prev,
-      { tag: newTag.trim(), emotion: newEmotion.trim() || null },
-    ]);
-    setNewTag("");
-    setNewEmotion("");
-    setTagSuggestions([]);
-    setEmotionSuggestions([]);
-  };
+  const toggleEmotion = (key) =>
+    setEmotions((prev) => (prev.includes(key) ? prev.filter((e) => e !== key) : prev.length < 3 ? [...prev, key] : prev));
 
-  const removeTagEmotion = (index) => {
-    setTagEmotionPairs((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  const handleTagChange = (value) => {
-    setNewTag(value);
-    if (value.startsWith("#")) {
-      const query = value.slice(1).toLowerCase();
-      setTagSuggestions(TAG_SUGGESTIONS.filter((t) => t.includes(query)));
-    } else {
-      setTagSuggestions([]);
+  const publish = async () => {
+    if (!files.length || progress !== null) return;
+    const form = new FormData();
+    files.forEach((f) => form.append("file", f.file));
+    form.append("caption", caption.trim());
+    form.append("tags", JSON.stringify(tags));
+    form.append("emotions", JSON.stringify(emotions));
+    setProgress(0);
+    try {
+      await postsApi.create(form, (e) => e.total && setProgress(Math.round((e.loaded / e.total) * 100)));
+      toast("Publication partagée 🎉");
+      navigate("/videos", { replace: true });
+    } catch (err) {
+      toast.error(err.message);
+      setProgress(null);
     }
   };
 
-  const handleEmotionChange = (value) => {
-    setNewEmotion(value);
-    if (value.startsWith("@")) {
-      const query = value.slice(1).toLowerCase();
-      setEmotionSuggestions(EMOTION_SUGGESTIONS.filter((e) => e.includes(query)));
-    } else {
-      setEmotionSuggestions([]);
-    }
-  };
+  const current = files[index];
+  const close = () => (window.history.length > 1 ? navigate(-1) : navigate("/landing"));
 
-  const selectTagSuggestion = (tag) => {
-    setNewTag(`#${tag}`);
-    setTagSuggestions([]); // disparaît après sélection
-  };
+  return (
+    <div className="min-h-screen-d bg-bg sm:bg-surface-2/50 sm:py-8">
+      <input ref={galleryRef} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+      <input ref={cameraRef} type="file" accept="image/*,video/*" capture="environment" hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
 
-  const selectEmotionSuggestion = (emotion) => {
-    setNewEmotion(`@${emotion}`);
-    setEmotionSuggestions([]); // disparaît après sélection
-  };
-
-  const publishAll = async () => {
-  if (selectedFiles.length === 0) return;
-  setPublishing(true);
-  setError("");
-  setUploadProgress({});
-
-  const token = localStorage.getItem("token");
-  if (!token) {
-    setError("Utilisateur non connecté.");
-    setPublishing(false);
-    return;
-  }
-
-  try {
-    for (let i = 0; i < selectedFiles.length; i++) {
-      const fileObj = selectedFiles[i];
-      const progressCallback = (event) => {
-        const percent = Math.round((event.loaded * 100) / event.total);
-        setUploadProgress((prev) => ({ ...prev, [fileObj.name]: percent }));
-      };
-
-      await createPost(token, fileObj.file, {
-        caption: i === 0 ? caption : "", // caption global sur le premier fichier
-        tags: i === 0 ? tagEmotionPairs.map((p) => p.tag) : [],
-        emotions: i === 0 ? tagEmotionPairs.map((p) => p.emotion).filter(Boolean) : [],
-        onUploadProgress: progressCallback,
-      });
-    }
-
-    // Cleanup après upload
-    selectedFiles.forEach((s) => s.url && URL.revokeObjectURL(s.url));
-    setSelectedFiles([]);
-    setCaption("");
-    setTagEmotionPairs([]);
-    setPreviewMode(false);
-    setCurrentIndex(0);
-    alert("✅ Publication terminée !");
-  } catch (err) {
-    console.error("Erreur publication :", err);
-    setError("Erreur serveur inattendue.");
-    // Si tu veux, tu peux marquer les fichiers en échec ici
-  } finally {
-    setPublishing(false);
-  }
-};
-
-  // ----------- MODE PREVIEW -----------
-  if (previewMode && selectedFiles.length > 0) {
-    const item = selectedFiles[currentIndex];
-    return (
-      <div className="min-h-screen bg-gray-50 p-4 flex flex-col items-center">
-        <header className="w-full flex justify-between mb-4">
-          <button onClick={() => setPreviewMode(false)} className="text-gray-700">
-            ← Retour
+      <div className="mx-auto flex min-h-screen-d max-w-[900px] flex-col overflow-hidden bg-bg sm:min-h-0 sm:rounded-3xl sm:border sm:border-line sm:shadow-card">
+        <header className="flex h-14 items-center justify-between border-b border-line px-2 pt-safe">
+          <button className="icon-btn" onClick={step === "details" ? () => setStep("select") : close} aria-label="Retour">
+            {step === "details" ? <ArrowLeft size={22} /> : <X size={22} />}
           </button>
+          <span className="font-display text-[17px] font-bold">{step === "select" ? "Nouvelle publication" : "Détails"}</span>
+          {step === "select" ? (
+            <button className="btn btn-ghost btn-sm font-bold text-accent" disabled={!files.length} onClick={() => setStep("details")}>Suivant</button>
+          ) : (
+            <button className="btn btn-ghost btn-sm font-bold text-accent" disabled={progress !== null} onClick={publish}>Partager</button>
+          )}
         </header>
 
-        {item.type === "image" ? (
-          <img src={item.url} alt="preview" className="max-h-[60vh] object-contain rounded-lg" />
-        ) : (
-          <video src={item.url} controls className="max-h-[60vh] rounded-lg" />
+        {progress !== null && (
+          <div className="h-1 w-full bg-surface-2">
+            <div className="h-full bg-accent transition-all" style={{ width: `${progress}%` }} />
+          </div>
         )}
 
-        <div className="mt-4 w-full max-w-md">
-          <textarea
-            value={caption}
-            onChange={(e) => setCaption(e.target.value)}
-            placeholder="Ajouter une légende..."
-            className="w-full p-2 border rounded mb-2 resize-none"
-            rows={3}
-          />
-
-          {/* Champs tag + émotion responsive */}
-          <div className="flex flex-col sm:flex-row gap-2 mb-3 relative">
-            <input
-              value={newTag}
-              onChange={(e) => handleTagChange(e.target.value)}
-              placeholder="Tag (#)"
-              className="flex-1 p-2 border rounded"
-            />
-            <input
-              value={newEmotion}
-              onChange={(e) => handleEmotionChange(e.target.value)}
-              placeholder="Émotion (@)"
-              className="flex-1 p-2 border rounded"
-            />
-            <button onClick={addTagEmotion} className="px-3 py-2 bg-blue-600 text-white rounded">
-              +
-            </button>
-
-            {/* Suggestions autocomplete */}
-            {tagSuggestions.length > 0 && (
-              <div className="absolute top-full left-0 bg-white border rounded mt-1 w-full z-10">
-                {tagSuggestions.map((t, i) => (
-                  <div
-                    key={i}
-                    onClick={() => selectTagSuggestion(t)}
-                    className="p-2 hover:bg-gray-200 cursor-pointer"
-                  >
-                    #{t}
-                  </div>
-                ))}
-              </div>
-            )}
-            {emotionSuggestions.length > 0 && (
-              <div className="absolute top-full right-0 bg-white border rounded mt-1 w-full z-10">
-                {emotionSuggestions.map((e, i) => (
-                  <div
-                    key={i}
-                    onClick={() => selectEmotionSuggestion(e)}
-                    className="p-2 hover:bg-gray-200 cursor-pointer"
-                  >
-                    @{e}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Liste tags ajoutés */}
-          <div className="mb-2">
-            {tagEmotionPairs.map((pair, i) => (
-              <div key={i} className="flex justify-between items-center bg-gray-100 p-2 rounded mb-1">
-                <span>
-                  <strong>{pair.tag}</strong> — {pair.emotion || "Aucune émotion"}
-                </span>
-                <button onClick={() => removeTagEmotion(i)} className="text-red-500 text-sm">
-                  Supprimer
-                </button>
-              </div>
-            ))}
-          </div>
-
-          {error && <p className="text-red-500 mb-2">{error}</p>}
-
-          {/* Progression upload */}
-          {selectedFiles.map((f) => (
-            <div key={f.name} className="mb-1 flex flex-col gap-1">
-              <div className="flex justify-between items-center">
-                <span className="truncate">{f.name}</span>
-                {uploadProgress[f.name] >= 0 && uploadProgress[f.name] < 100 && (
-                  <span className="text-sm text-gray-600">{uploadProgress[f.name]}%</span>
-                )}
-                {uploadProgress[f.name] === 100 && (
-                  <span className="text-sm text-green-600">✔</span>
-                )}
-                {uploadProgress[f.name] === -1 && (
-                  <span className="text-sm text-red-600">✖</span>
-                )}
-              </div>
-              <div className="flex-1 bg-gray-200 h-2 rounded overflow-hidden">
-                <div
-                  className={`h-full ${
-                    uploadProgress[f.name] === 100
-                      ? "bg-green-500"
-                      : uploadProgress[f.name] === -1
-                      ? "bg-red-500"
-                      : "bg-blue-500"
-                  }`}
-                  style={{ width: `${Math.max(0, uploadProgress[f.name] || 0)}%` }}
-                />
-              </div>
-            </div>
-          ))}
-
-          <div className="flex gap-2 mt-3">
-            <button
-              onClick={() => changeMedia("prev")}
-              disabled={currentIndex === 0}
-              className="flex-1 py-2 bg-gray-200 rounded disabled:opacity-50"
-            >
-              ←
-            </button>
-            <button
-              onClick={() => changeMedia("next")}
-              disabled={currentIndex === selectedFiles.length - 1}
-              className="flex-1 py-2 bg-gray-200 rounded disabled:opacity-50"
-            >
-              →
-            </button>
-          </div>
-
-          <button
-            onClick={publishAll}
-            disabled={publishing}
-            className="mt-4 w-full py-2 bg-green-600 text-white rounded"
-          >
-            {publishing ? "Publication..." : "Publier"}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // ----------- MODE SELECTION -----------
-  return (
-    <div className="min-h-screen bg-gray-50 p-4">
-      <h2 className="text-xl font-bold mb-4 text-center">Nouvelle publication</h2>
-
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*,video/*"
-        multiple
-        style={{ display: "none" }}
-        onChange={handleFilesSelected}
-      />
-      <input
-        ref={cameraInputRef}
-        type="file"
-        accept="image/*,video/*"
-        capture="environment"
-        style={{ display: "none" }}
-        onChange={handleFilesSelected}
-      />
-
-      <div className="grid grid-cols-3 gap-2 mb-4">
-        <div
-          onClick={openCamera}
-          className="aspect-square flex items-center justify-center bg-gray-200 rounded-lg cursor-pointer hover:bg-gray-300 transition"
-        >
-          <AiOutlineCamera className="text-3xl text-gray-600" />
-        </div>
-
-        {selectedFiles.map((fileObj, idx) => (
+        {!files.length ? (
           <div
-            key={idx}
-            className="relative aspect-square rounded-lg overflow-hidden cursor-pointer"
-            onClick={() => {
-              setCurrentIndex(idx);
-              setPreviewMode(true);
+            className="flex flex-1 flex-col items-center justify-center gap-5 px-8 py-20 text-center sm:min-h-[520px]"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              addFiles(e.dataTransfer.files);
             }}
           >
-            {fileObj.type === "image" ? (
-              <img src={fileObj.url} alt={`sel-${idx}`} className="w-full h-full object-cover" />
-            ) : (
-              <video src={fileObj.url} className="w-full h-full object-cover" />
-            )}
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                removeMedia(idx);
-              }}
-              className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-1"
-            >
-              <AiOutlineClose />
-            </button>
+            <ImagePlus size={72} strokeWidth={1} className="text-ink" />
+            <div>
+              <p className="font-display text-xl font-bold">Partage tes photos et vidéos</p>
+              <p className="mt-1 text-muted">Glisse-les ici ou choisis-les dans ta galerie (10 max).</p>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button className="btn btn-accent btn-md" onClick={() => galleryRef.current?.click()}>Choisir dans la galerie</button>
+              <button className="btn btn-secondary btn-md sm:hidden" onClick={() => cameraRef.current?.click()}>
+                <Camera size={18} /> Appareil photo
+              </button>
+            </div>
           </div>
-        ))}
+        ) : (
+          <div className="flex flex-1 flex-col md:flex-row">
+            {/* Aperçu */}
+            <div className="relative flex aspect-square w-full items-center justify-center bg-black md:aspect-auto md:min-h-[520px] md:flex-1">
+              <AnimatePresence mode="wait">
+                <motion.div key={current?.id} className="flex h-full w-full items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                  {current?.type === "video" ? (
+                    <video src={current.url} className="max-h-full max-w-full" controls playsInline />
+                  ) : (
+                    <img src={current?.url} alt="" className="max-h-full max-w-full object-contain" />
+                  )}
+                </motion.div>
+              </AnimatePresence>
+              {index > 0 && (
+                <button className="absolute left-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-black shadow" onClick={() => setIndex(index - 1)} aria-label="Précédent"><ChevronLeft size={18} /></button>
+              )}
+              {index < files.length - 1 && (
+                <button className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-black shadow" onClick={() => setIndex(index + 1)} aria-label="Suivant"><ChevronRight size={18} /></button>
+              )}
+              {files.length > 1 && (
+                <div className="absolute bottom-3 flex gap-1">
+                  {files.map((f, i) => <span key={f.id} className={`h-1.5 w-1.5 rounded-full ${i === index ? "bg-accent" : "bg-white/50"}`} />)}
+                </div>
+              )}
+            </div>
 
-        <div
-          onClick={openGallery}
-          className="aspect-square flex items-center justify-center bg-gradient-to-br from-pink-500 to-yellow-400 rounded-lg cursor-pointer hover:opacity-90 transition"
-        >
-          <span className="text-white font-bold text-xl">+</span>
-        </div>
+            {/* Panneau latéral */}
+            <div className="flex w-full flex-col md:w-[340px] md:border-l md:border-line">
+              {step === "select" ? (
+                <div className="grid grid-cols-4 gap-1.5 p-3 md:grid-cols-3">
+                  {files.map((f, i) => (
+                    <div key={f.id} className={`relative aspect-square overflow-hidden rounded-lg ${i === index ? "ring-2 ring-accent" : ""}`}>
+                      <button className="h-full w-full" onClick={() => setIndex(i)}>
+                        {f.type === "video" ? <video src={f.url} className="h-full w-full object-cover" muted /> : <img src={f.url} alt="" className="h-full w-full object-cover" />}
+                      </button>
+                      <button onClick={() => removeFile(f.id)} className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white" aria-label="Retirer">
+                        <X size={12} />
+                      </button>
+                    </div>
+                  ))}
+                  {files.length < MAX_FILES && (
+                    <button onClick={() => galleryRef.current?.click()} className="flex aspect-square items-center justify-center rounded-lg border-2 border-dashed border-line text-muted hover:border-accent hover:text-accent" aria-label="Ajouter">
+                      <Plus size={22} />
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-5 p-4">
+                  <div className="flex items-center gap-3">
+                    <Avatar user={user} size="sm" />
+                    <span className="font-semibold">{user?.username}</span>
+                  </div>
+                  <div>
+                    <textarea
+                      value={caption}
+                      onChange={(e) => setCaption(e.target.value.slice(0, 2200))}
+                      placeholder="Écris une légende…"
+                      rows={5}
+                      className="w-full resize-none bg-transparent text-[15px] placeholder:text-subtle focus:outline-none"
+                      autoFocus
+                    />
+                    <p className="text-right text-xs text-subtle">{caption.length}/2 200</p>
+                  </div>
+
+                  <div>
+                    <h3 className="label">Hashtags</h3>
+                    <div className="flex flex-wrap gap-1.5">
+                      {tags.map((t) => (
+                        <button key={t} onClick={() => setTags(tags.filter((x) => x !== t))} className="chip chip-active !py-1 text-[13px]">
+                          #{t} <X size={12} />
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      value={tagInput}
+                      onChange={(e) => setTagInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (["Enter", " ", ","].includes(e.key)) {
+                          e.preventDefault();
+                          addTag();
+                        }
+                      }}
+                      onBlur={addTag}
+                      placeholder="#vacances, #amis…"
+                      className="input mt-2 !py-2.5"
+                    />
+                  </div>
+
+                  <div>
+                    <h3 className="label">Ambiance (3 max)</h3>
+                    <div className="flex flex-wrap gap-1.5">
+                      {EMOTIONS.map((e) => (
+                        <button
+                          key={e.key}
+                          onClick={() => toggleEmotion(e.key)}
+                          className="chip !px-3 !py-1 text-[13px]"
+                          style={emotions.includes(e.key) ? { backgroundColor: e.color, borderColor: e.color, color: "#fff" } : undefined}
+                        >
+                          {e.emoji} {e.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button className="btn btn-accent btn-lg w-full" onClick={publish} disabled={progress !== null}>
+                    {progress !== null ? `Publication… ${progress}%` : "Partager"}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
-
-      <button
-        onClick={() => setPreviewMode(true)}
-        disabled={selectedFiles.length === 0}
-        className="w-full py-2 bg-blue-600 text-white rounded"
-      >
-        Suivant
-      </button>
-
-      {error && <p className="text-red-500 mt-2">{error}</p>}
     </div>
   );
-};
-
-export default Upload;
+}

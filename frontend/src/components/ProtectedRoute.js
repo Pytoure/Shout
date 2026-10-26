@@ -1,16 +1,20 @@
 import React from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import Splash from "./Splash";
 
-const ProtectedRoute = ({ children }) => {
-  const { user } = useAuth();
+export default function ProtectedRoute({ children }) {
+  const { isAuthenticated, loading } = useAuth();
+  const location = useLocation();
 
-  // Ne bloque plus l'affichage avec un écran complet
-  // L'overlay du loader est géré dans AuthProvider
-
-  if (!user) return <Navigate to="/login" replace />;
-
+  if (loading) return <Splash />;
+  if (!isAuthenticated) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return children;
-};
+}
 
-export default ProtectedRoute;
+export function PublicOnlyRoute({ children }) {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) return <Splash />;
+  if (isAuthenticated) return <Navigate to="/landing" replace />;
+  return children;
+}

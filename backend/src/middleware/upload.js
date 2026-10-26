@@ -1,42 +1,21 @@
 const multer = require("multer");
 
-// Stockage en mémoire (utile pour Cloudinary ou autre service cloud)
-const storage = multer.memoryStorage();
+const MB = 1024 * 1024;
 
-const MAX_FILE_SIZE_MB = 200;
+const createUploader = ({ maxSizeMb, accept }) =>
+  multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: maxSizeMb * MB },
+    fileFilter: (req, file, cb) => {
+      if (accept.some((prefix) => file.mimetype.startsWith(prefix))) return cb(null, true);
+      const err = new Error(`Type de fichier non autorisé : ${file.mimetype}`);
+      err.status = 400;
+      cb(err, false);
+    },
+  });
 
-const allowedTypes = [
-  "image/jpeg",
-  "image/png",
-  "image/gif",
-  "video/mp4",
-  "video/quicktime",
-  "video/mov",
-  "video/avi",
-  "audio/mpeg",
-  "audio/mp3",
-  "audio/wav",
-  "audio/ogg",
-  "audio/webm",
-  "audio/x-wav",
-  "audio/flac",
-  "audio/x-m4a",
-  "audio/m4a",
-];
-
-const upload = multer({
-  storage,
-  limits: {
-    fileSize: MAX_FILE_SIZE_MB * 1024 * 1024, // 200 Mo max
-  },
-  fileFilter: (req, file, cb) => {
-    // Vérifie le type MIME
-    if (allowedTypes.includes(file.mimetype) || file.mimetype.startsWith("audio/") || file.mimetype.startsWith("video/")) {
-      cb(null, true);
-    } else {
-      cb(new Error(`Type de fichier non autorisé: ${file.mimetype}`), false);
-    }
-  },
-});
-
-module.exports = upload;
+module.exports = {
+  mediaUpload: createUploader({ maxSizeMb: 200, accept: ["image/", "video/"] }),
+  imageUpload: createUploader({ maxSizeMb: 5, accept: ["image/"] }),
+  audioUpload: createUploader({ maxSizeMb: 50, accept: ["audio/", "video/webm"] }),
+};
