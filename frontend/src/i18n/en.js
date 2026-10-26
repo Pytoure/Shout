@@ -923,6 +923,10 @@ const EN = {
   "Ce site n'est pas encore autorisé pour la connexion Google.": "This site isn't authorized for Google sign-in yet.",
   "La connexion avec Google n'est pas encore disponible": "Sign in with Google isn't available yet",
   "Connexion Google impossible, réessaie.": "Google sign-in failed, please try again.",
+  "La connexion avec Google n'est pas encore activée dans Firebase.": "Sign in with Google isn't enabled in Firebase yet.",
+  "La clé Firebase du site est invalide ou restreinte.": "The site's Firebase key is invalid or restricted.",
+  "Trop de tentatives, réessaie dans quelques minutes": "Too many attempts, try again in a few minutes",
+  "Ce navigateur bloque la connexion Google. Ouvre Shout dans Chrome ou Safari.": "This browser blocks Google sign-in. Open Shout in Chrome or Safari.",
 };
 
 export default EN;

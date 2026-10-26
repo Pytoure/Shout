@@ -3,11 +3,19 @@
 import { t } from "../i18n";
 import { getFirebaseApp } from "./firebaseApp";
 
+const NOT_ENABLED = "La connexion avec Google n'est pas encore activée dans Firebase.";
 const MESSAGES = {
   "auth/popup-blocked": "Ton navigateur a bloqué la fenêtre Google. Autorise les fenêtres pop-up puis réessaie.",
   "auth/unauthorized-domain": "Ce site n'est pas encore autorisé pour la connexion Google.",
-  "auth/operation-not-allowed": "La connexion avec Google n'est pas encore disponible",
+  "auth/operation-not-allowed": NOT_ENABLED,
+  "auth/configuration-not-found": NOT_ENABLED,
+  "auth/admin-restricted-operation": NOT_ENABLED,
+  "auth/invalid-api-key": "La clé Firebase du site est invalide ou restreinte.",
+  "auth/api-key-not-valid.-please-pass-a-valid-api-key.": "La clé Firebase du site est invalide ou restreinte.",
   "auth/network-request-failed": "Connexion impossible. Vérifie ta connexion internet.",
+  "auth/too-many-requests": "Trop de tentatives, réessaie dans quelques minutes",
+  "auth/web-storage-unsupported": "Ce navigateur bloque la connexion Google. Ouvre Shout dans Chrome ou Safari.",
+  "auth/operation-not-supported-in-this-environment": "Ce navigateur bloque la connexion Google. Ouvre Shout dans Chrome ou Safari.",
 };
 
 /** Ouvre la fenêtre Google ; renvoie le jeton d'identité, ou null si la personne a fermé la fenêtre. */
@@ -25,6 +33,9 @@ export async function getGoogleIdToken() {
     return token;
   } catch (err) {
     if (err.code === "auth/popup-closed-by-user" || err.code === "auth/cancelled-popup-request") return null;
-    throw new Error(t(MESSAGES[err.code] || "Connexion Google impossible, réessaie."));
+    console.error("Connexion Google :", err.code, err.message);
+    // Le code d'erreur Firebase est affiché pour pouvoir diagnostiquer un problème de configuration.
+    const message = MESSAGES[err.code] ? t(MESSAGES[err.code]) : t("Connexion Google impossible, réessaie.");
+    throw new Error(err.code ? `${message} (${err.code.replace("auth/", "")})` : message);
   }
 }
