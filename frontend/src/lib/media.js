@@ -30,6 +30,12 @@ export function videoUrl(url, width = 720) {
   return transform(url, ["f_auto", slow ? "q_auto:low" : "q_auto", `w_${slow ? 480 : width}`, "c_limit"]);
 }
 
+/** Audio lisible partout (iPhone compris) : Cloudinary convertit le WebM/Opus en MP3. */
+export function audioUrl(url) {
+  if (!url || !url.includes("res.cloudinary.com") || !url.includes("/video/upload/")) return url;
+  return url.replace(/\.(webm|ogg|oga|opus|wav)(\?.*)?$/i, ".mp3");
+}
+
 /** Image d'aperçu (première image) d'une vidéo Cloudinary. */
 export function videoPoster(url, width = 720) {
   const poster = transform(url, ["so_0", "f_auto", "q_auto", `w_${width}`, "c_limit"]);

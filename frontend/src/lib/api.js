@@ -102,6 +102,31 @@ export const shoutsApi = {
   resonance: (emotion) => http.get(`/shouts/resonance${qs({ emotion })}`),
 };
 
+// ---------------- MESSAGES VOCAUX ----------------
+export const voiceApi = {
+  upload: (file, seconds) => {
+    const form = new FormData();
+    form.append("audio", file);
+    form.append("duration", String(seconds || 0));
+    return http.post("/voice", form, { timeout: 60000 });
+  },
+};
+
+// ---------------- CERCLES ----------------
+export const circlesApi = {
+  list: (params) => http.get(`/circles${qs(params)}`),
+  create: (data) => http.post("/circles", data),
+  get: (id) => http.get(`/circles/${id}`),
+  update: (id, data) => http.patch(`/circles/${id}`, data),
+  close: (id) => http.delete(`/circles/${id}`),
+  join: (id) => http.post(`/circles/${id}/join`),
+  leave: (id) => http.post(`/circles/${id}/leave`),
+  messages: (id, params) => http.get(`/circles/${id}/messages${qs(params)}`),
+  send: (id, data) => http.post(`/circles/${id}/messages`, data),
+  removeMessage: (id, messageId) => http.delete(`/circles/${id}/messages/${messageId}`),
+  moderate: (id, alias, action) => http.post(`/circles/${id}/members/${alias}/${action}`),
+};
+
 // ---------------- ÉCHOS (commentaires) ----------------
 export const commentsApi = {
   list: (shoutId, params) => http.get(`/shouts/${shoutId}/comments${qs(params)}`),

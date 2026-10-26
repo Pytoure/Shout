@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import { formatDuration } from "../../lib/format";
 import { t } from "../../i18n";
+import { audioUrl } from "../../lib/media";
 
 const BARS = 36;
 
@@ -15,11 +16,11 @@ const fakeWave = (seed = "") => {
 };
 
 /** Lecteur vocal compact façon messagerie (un seul lecteur actif à la fois). */
-export default function AudioPlayer({ src, accent = "#2563eb", className = "" }) {
+export default function AudioPlayer({ src, accent = "#2563eb", className = "", duration: knownDuration = 0 }) {
   const audioRef = useRef(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
-  const [duration, setDuration] = useState(0);
+  const [duration, setDuration] = useState(knownDuration);
   const wave = useRef(fakeWave(src)).current;
 
   useEffect(() => {
@@ -55,7 +56,7 @@ export default function AudioPlayer({ src, accent = "#2563eb", className = "" })
     >
       <audio
         ref={audioRef}
-        src={src}
+        src={audioUrl(src)}
         preload="metadata"
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}

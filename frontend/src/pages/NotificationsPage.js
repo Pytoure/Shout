@@ -19,6 +19,7 @@ const TYPE_STYLE = {
   pair_request: { icon: MessageCircle, bg: "bg-emerald-500" },
   pair_accepted: { icon: MessageCircle, bg: "bg-emerald-500" },
   comment: { icon: MessageCircle, bg: "bg-accent" },
+  reply: { icon: MessageCircle, bg: "bg-accent" },
   checkin: { icon: SmilePlus, bg: "bg-pink-500" },
   system: { icon: Sparkles, bg: "bg-amber-500" },
 };

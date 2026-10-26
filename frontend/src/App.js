@@ -36,6 +36,8 @@ const Checkin = lazy(() => import("./pages/Checkin"));
 const Messages = lazy(() => import("./pages/Messages"));
 const NewMessage = lazy(() => import("./pages/NewMessage"));
 const Conversation = lazy(() => import("./pages/Conversation"));
+const Circles = lazy(() => import("./pages/Circles"));
+const CircleRoom = lazy(() => import("./pages/CircleRoom"));
 const AdminApp = lazy(() => import("./pages/admin/AdminApp"));
 
 const protectedRoutes = [
@@ -55,6 +57,8 @@ const protectedRoutes = [
   ["/messages", Messages],
   ["/messages/new", NewMessage],
   ["/messages/:id", Conversation],
+  ["/cercles", Circles],
+  ["/cercles/:id", CircleRoom],
   ["/admin/*", AdminApp],
 ];
 

@@ -16,6 +16,8 @@ export default function useRecorder({ maxSeconds = 60 } = {}) {
   const recorderRef = useRef(null);
   const streamRef = useRef(null);
   const timerRef = useRef(null);
+  const finishRef = useRef(null);
+  const secondsRef = useRef(0);
 
   const cleanupStream = () => {
     clearInterval(timerRef.current);
@@ -53,13 +55,17 @@ export default function useRecorder({ maxSeconds = 60 } = {}) {
           return URL.createObjectURL(blob);
         });
         setStatus("done");
+        finishRef.current?.({ file: new File([blob], `vocal.${ext}`, { type: type.split(";")[0] }), seconds: Math.max(1, secondsRef.current) });
+        finishRef.current = null;
       };
 
       recorder.start(250);
       setSeconds(0);
+      secondsRef.current = 0;
       setStatus("recording");
       timerRef.current = setInterval(() => {
         setSeconds((s) => {
+          secondsRef.current = s + 1;
           if (s + 1 >= maxSeconds) stop();
           return s + 1;
         });
@@ -70,7 +76,19 @@ export default function useRecorder({ maxSeconds = 60 } = {}) {
     }
   }, [maxSeconds, stop]);
 
+  /** Arrête et renvoie l'enregistrement : Promise<{ file, seconds }>. */
+  const finish = useCallback(
+    () =>
+      new Promise((resolve) => {
+        if (recorderRef.current?.state !== "recording") return resolve(null);
+        finishRef.current = resolve;
+        stop();
+      }),
+    [stop]
+  );
+
   const reset = useCallback(() => {
+    finishRef.current = null;
     stop();
     setUrl((old) => {
       if (old) URL.revokeObjectURL(old);
@@ -89,5 +107,5 @@ export default function useRecorder({ maxSeconds = 60 } = {}) {
     cleanupStream();
   }, []);
 
-  return { status, seconds, file, url, error, start, stop, reset };
+  return { status, seconds, file, url, error, start, stop, finish, reset };
 }

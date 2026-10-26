@@ -4,6 +4,8 @@ const { getIo } = require("../socket");
 const { notify } = require("../utils/notify");
 const { getHiddenUserIds, isBlockedBetween } = require("../services/blocks");
 const { containsAbuse } = require("../services/textSafety");
+const { parseVoice } = require("../services/voice");
+const { removeComment } = require("../services/comments");
 const { asyncHandler, HttpError, isValidId, parsePagination } = require("../utils/http");
 
 // L'auteur d'un écho anonyme n'est visible que de lui-même.
@@ -14,7 +16,11 @@ const formatComment = (c, viewerId, shoutOwnerId) => {
   return {
     _id: o._id,
     shout: o.shout,
-    content: o.content,
+    content: o.content || "",
+    audio: o.audio || null,
+    audioDuration: o.audioDuration || null,
+    parent: o.parent || null,
+    repliesCount: o.repliesCount || 0,
     anonymous: o.anonymous,
     createdAt: o.createdAt,
     user: o.anonymous && !mine ? null : o.user,
@@ -31,7 +37,9 @@ exports.listComments = asyncHandler(async (req, res) => {
 
   const hiddenUsers = await getHiddenUserIds(req.user?.id);
   const { limit, before } = parsePagination(req.query, { defaultLimit: 30, maxLimit: 100 });
-  const filter = { shout: id, hidden: { $ne: true }, ...(hiddenUsers.size ? { user: { $nin: [...hiddenUsers] } } : {}) };
+  // Échos de premier niveau ; les réponses se chargent à la demande (?parent=<écho>).
+  const parent = isValidId(req.query.parent) ? req.query.parent : null;
+  const filter = { shout: id, parent, hidden: { $ne: true }, ...(hiddenUsers.size ? { user: { $nin: [...hiddenUsers] } } : {}) };
   if (before) filter.createdAt = { $gt: before }; // ordre chronologique : on avance dans le temps
 
   const comments = await Comment.find(filter).sort({ createdAt: 1 }).limit(limit + 1).populate("user", "username avatar");
@@ -44,7 +52,9 @@ exports.createComment = asyncHandler(async (req, res) => {
   const { id } = req.params;
   if (!isValidId(id)) throw new HttpError(404, "Shout introuvable");
   const content = (req.body.content || "").trim();
-  if (!content) throw new HttpError(400, "Ton écho est vide");
+  const voice = parseVoice(req.body);
+  if (voice?.error) throw new HttpError(400, voice.error);
+  if (!content && !voice) throw new HttpError(400, "Ton écho est vide");
   if (content.length > 500) throw new HttpError(400, "500 caractères maximum");
   if (containsAbuse(content)) {
     throw new HttpError(400, "Ton message contient des propos blessants. Shout est un espace bienveillant.");
@@ -55,7 +65,27 @@ exports.createComment = asyncHandler(async (req, res) => {
   if (shout.commentsDisabled) throw new HttpError(403, "L'auteur a désactivé les échos sur ce shout");
   if (await isBlockedBetween(req.user.id, shout.user)) throw new HttpError(403, "Action non autorisée");
 
-  const comment = await Comment.create({ shout: id, user: req.user.id, content, anonymous: Boolean(req.body.anonymous) });
+  // Réponse : toujours rattachée à l'écho de premier niveau (un seul niveau d'imbrication).
+  let parent = null;
+  if (req.body.parentId) {
+    if (!isValidId(req.body.parentId)) throw new HttpError(404, "Écho introuvable");
+    const p = await Comment.findById(req.body.parentId).select("shout parent user hidden anonymous");
+    if (!p || p.hidden || p.shout.toString() !== id) throw new HttpError(404, "Écho introuvable");
+    parent = p.parent ? await Comment.findById(p.parent).select("shout user anonymous") : p;
+    if (!parent) throw new HttpError(404, "Écho introuvable");
+    if (await isBlockedBetween(req.user.id, p.user)) throw new HttpError(403, "Action non autorisée");
+    req.replyTo = p;
+  }
+
+  const comment = await Comment.create({
+    shout: id,
+    user: req.user.id,
+    content,
+    ...(voice || {}),
+    parent: parent?._id || null,
+    anonymous: Boolean(req.body.anonymous),
+  });
+  if (parent) await Comment.updateOne({ _id: parent._id }, { $inc: { repliesCount: 1 } });
   await Shout.updateOne({ _id: id }, { $inc: { commentsCount: 1 } });
   await comment.populate("user", "username avatar");
 
@@ -66,14 +96,28 @@ exports.createComment = asyncHandler(async (req, res) => {
   io.to(`shout:${id}`).emit("commentAdded", { ...formatComment(comment, null, ownerId), authorId: req.user.id });
   io.emit("shoutStats", { shoutId: id, delta: 1 });
 
-  notify({
-    userId: ownerId,
-    sender: req.user,
-    type: "comment",
-    data: { preview: content.slice(0, 80), anonymous: comment.anonymous },
-    link: `/shout/${id}`,
-    groupKey: `comment:${id}`,
-  });
+  const preview = content ? content.slice(0, 80) : "🎙️";
+  if (req.replyTo) {
+    // La personne à qui l'on répond est prévenue ; l'auteur du shout l'est aussi s'il n'est pas déjà concerné.
+    notify({
+      userId: req.replyTo.user.toString(),
+      sender: req.user,
+      type: "reply",
+      data: { preview, anonymous: comment.anonymous },
+      link: `/shout/${id}#echos`,
+      groupKey: `reply:${parent._id}`,
+    });
+  }
+  if (!req.replyTo || req.replyTo.user.toString() !== ownerId) {
+    notify({
+      userId: ownerId,
+      sender: req.user,
+      type: "comment",
+      data: { preview, anonymous: comment.anonymous },
+      link: `/shout/${id}#echos`,
+      groupKey: `comment:${id}`,
+    });
+  }
 
   res.status(201).json(formatComment(comment, req.user.id, ownerId));
 });
@@ -86,9 +130,6 @@ exports.deleteComment = asyncHandler(async (req, res) => {
   const allowed = comment.user.toString() === req.user.id || shout?.user.toString() === req.user.id;
   if (!allowed) throw new HttpError(403, "Action non autorisée");
 
-  await comment.deleteOne();
-  await Shout.updateOne({ _id: comment.shout, commentsCount: { $gt: 0 } }, { $inc: { commentsCount: -1 } });
-  getIo().to(`shout:${comment.shout}`).emit("commentRemoved", { shoutId: comment.shout, commentId: comment._id });
-  getIo().emit("shoutStats", { shoutId: comment.shout.toString(), delta: -1 });
+  await removeComment(comment);
   res.json({ message: "Écho supprimé" });
 });

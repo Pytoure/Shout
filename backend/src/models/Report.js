@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 
-const TARGET_TYPES = ["shout", "comment", "post", "user", "message"];
+const TARGET_TYPES = ["shout", "comment", "post", "user", "message", "circle", "circle_message"];
 const REASONS = ["harassment", "hate", "self_harm", "sexual", "spam", "minor_safety", "other"];
 
 const reportSchema = new mongoose.Schema(

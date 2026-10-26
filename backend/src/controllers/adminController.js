@@ -9,17 +9,22 @@ const Conversation = require("../models/Conversation");
 const MoodEntry = require("../models/MoodEntry");
 const Notification = require("../models/Notification");
 const Report = require("../models/Report");
+const Circle = require("../models/Circle");
+const CircleMessage = require("../models/CircleMessage");
+const { announceRemoval } = require("./moderationController");
 const AdminAction = require("../models/AdminAction");
-const { getIo, emitToUser, isOnline, disconnectUser, realtimeStats } = require("../socket");
+const { emitToUser, isOnline, disconnectUser, realtimeStats } = require("../socket");
 const { isPushEnabled } = require("../config/firebase");
 const { sendPushToUser } = require("../services/push");
 const { accountBlock, canModerate } = require("../services/accountStatus");
 const { DAY_MS, parsePeriod, fillDays, pctChange, median, valenceByDay, maskIdentifier } = require("../services/adminStats");
 const { asyncHandler, HttpError, isValidId } = require("../utils/http");
+const { removeComment } = require("../services/comments");
 
 const URGENT_REASONS = ["self_harm", "minor_safety"];
-const CONTENT_MODELS = { shout: Shout, comment: Comment, post: Post };
-const OWNER_FIELD = { shout: "user", comment: "user", post: "userId" };
+const CONTENT_MODELS = { shout: Shout, comment: Comment, post: Post, circle: Circle, circle_message: CircleMessage };
+const OWNER_FIELD = { shout: "user", comment: "user", post: "userId", circle: "creator", circle_message: "user" };
+const TEXT_FIELD = { shout: "content", comment: "content", post: "caption", circle: "title", circle_message: "text" };
 const PAGE_SIZE = 25;
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -55,7 +60,7 @@ exports.overview = asyncHandler(async (req, res) => {
 
   const [
     usersTotal, dau, wau, mau,
-    signups, shouts, echoes, posts, messages, checkins,
+    signups, shouts, echoes, posts, messages, checkins, circles, circleMessages,
     shoutsWithEcho, reportsOpen, reportsUrgent,
     signupRows, shoutRows, echoRows, messageRows,
     emotionRows, valenceShoutRows, valenceMoodRows, firstEchoRows, retention,
@@ -70,6 +75,8 @@ exports.overview = asyncHandler(async (req, res) => {
     metric(Post, from, prevFrom, now),
     metric(Message, from, prevFrom, now),
     metric(MoodEntry, from, prevFrom, now),
+    metric(Circle, from, prevFrom, now),
+    metric(CircleMessage, from, prevFrom, now),
     Shout.countDocuments({ createdAt: { $gte: from }, commentsCount: { $gt: 0 } }),
     Report.countDocuments({ status: "open" }),
     Report.countDocuments({ status: "open", reason: { $in: URGENT_REASONS } }),
@@ -122,6 +129,9 @@ exports.overview = asyncHandler(async (req, res) => {
       posts,
       messages,
       checkins,
+      circles,
+      circleMessages,
+      circlesActive: await Circle.countDocuments({ status: "active", hidden: false }),
       echoRate: shouts.value ? Math.round((shoutsWithEcho / shouts.value) * 1000) / 10 : null,
       medianFirstEchoMinutes: (() => {
         const m = median(firstEchoRows.map((r) => r.minutes));
@@ -324,7 +334,7 @@ exports.listContent = asyncHandler(async (req, res) => {
   if (type === "shout" && req.query.emotion) filter.emotion = String(req.query.emotion);
   if (isValidId(req.query.user)) filter[owner] = req.query.user;
   const q = (req.query.q || "").trim();
-  if (q) filter[type === "post" ? "caption" : "content"] = { $regex: escapeRegex(q), $options: "i" };
+  if (q) filter[TEXT_FIELD[type]] = { $regex: escapeRegex(q), $options: "i" };
   const page = pageOf(req.query);
 
   const [total, items] = await Promise.all([
@@ -353,26 +363,21 @@ exports.moderateContent = asyncHandler(async (req, res) => {
   if (!Model || !isValidId(id) || !["hide", "restore", "delete"].includes(action)) throw new HttpError(400, "Action invalide");
   const doc = await Model.findById(id);
   if (!doc) throw new HttpError(404, "Contenu introuvable");
-  const io = getIo();
-
   if (action === "hide") {
     doc.hidden = true;
     await doc.save();
-    if (type === "shout") io.emit("shoutDeleted", { shoutId: id });
+    announceRemoval(type, doc);
   } else if (action === "restore") {
     doc.hidden = false;
     doc.reportsCount = 0;
     await doc.save();
+  } else if (type === "comment") {
+    await removeComment(doc);
   } else {
     await doc.deleteOne();
-    if (type === "shout") {
-      await Comment.deleteMany({ shout: id });
-      io.emit("shoutDeleted", { shoutId: id });
-    }
-    if (type === "comment") {
-      await Shout.updateOne({ _id: doc.shout, commentsCount: { $gt: 0 } }, { $inc: { commentsCount: -1 } });
-      io.to(`shout:${doc.shout}`).emit("commentRemoved", { shoutId: doc.shout, commentId: doc._id });
-    }
+    if (type === "shout") await Comment.deleteMany({ shout: id });
+    if (type === "circle") await CircleMessage.deleteMany({ circle: id });
+    announceRemoval(type, doc);
   }
 
   // Les signalements ouverts sur ce contenu suivent la décision.
@@ -380,7 +385,7 @@ exports.moderateContent = asyncHandler(async (req, res) => {
     { targetType: type, targetId: id, status: "open" },
     { status: action === "restore" ? "dismissed" : "resolved", resolution: action }
   );
-  const label = (doc.content || doc.caption || "").replace(/<[^>]+>/g, " ").trim().slice(0, 80);
+  const label = (doc[TEXT_FIELD[type]] || "").replace(/<[^>]+>/g, " ").trim().slice(0, 80);
   await audit(req, `content.${action}`, { targetType: type, targetId: doc._id, targetLabel: label, reason: req.body?.reason });
   res.json({ message: "Contenu mis à jour" });
 });
@@ -426,7 +431,9 @@ exports.listReports = asyncHandler(async (req, res) => {
     list.map(async (g) => {
       let preview = null;
       if (g.targetType === "shout") preview = await Shout.findById(g.targetId).select("content emotion hidden createdAt").lean();
-      if (g.targetType === "comment") preview = await Comment.findById(g.targetId).select("content hidden shout").lean();
+      if (g.targetType === "comment") preview = await Comment.findById(g.targetId).select("content audio hidden shout").lean();
+      if (g.targetType === "circle") preview = await Circle.findById(g.targetId).select("title description emotion hidden status").lean();
+      if (g.targetType === "circle_message") preview = await CircleMessage.findById(g.targetId).select("text audio hidden circle").lean();
       if (g.targetType === "post") preview = await Post.findById(g.targetId).select("mediaUrl mediaType caption hidden").lean();
       if (g.targetType === "message") preview = await Message.findById(g.targetId).select("text createdAt").lean();
       if (g.targetType === "user") preview = await User.findById(g.targetId).select("username avatar bio").lean();
@@ -478,7 +485,7 @@ exports.system = asyncHandler(async (req, res) => {
     /* statistiques indisponibles sur certaines offres */
   }
 
-  const models = { User, Shout, Comment, Post, Message, Conversation, MoodEntry, Notification, Report, AdminAction };
+  const models = { User, Shout, Comment, Post, Message, Conversation, MoodEntry, Notification, Report, AdminAction, Circle, CircleMessage };
   const counts = Object.fromEntries(
     await Promise.all(Object.entries(models).map(async ([name, M]) => [name, await M.estimatedDocumentCount().catch(() => null)]))
   );

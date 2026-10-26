@@ -21,6 +21,12 @@ export function notificationText(n) {
         : d.preview
         ? t("{actor} a répondu à ton shout : « {preview} »", { actor, preview: d.preview })
         : t("{actor} a répondu à ton shout", { actor });
+    case "reply":
+      return others
+        ? tp(others, "{actor} et {n} autre personne ont répondu à ton écho", "{actor} et {n} autres personnes ont répondu à ton écho", { actor })
+        : d.preview
+        ? t("{actor} a répondu à ton écho : « {preview} »", { actor, preview: d.preview })
+        : t("{actor} a répondu à ton écho", { actor });
     case "follow":
       return others
         ? tp(others, "{actor} et {n} autre personne ont commencé à te suivre", "{actor} et {n} autres personnes ont commencé à te suivre", { actor })

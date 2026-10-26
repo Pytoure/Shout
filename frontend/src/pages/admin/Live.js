@@ -39,11 +39,12 @@ export default function Live() {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{Array.from({ length: 4 }, (_, i) => <SkeletonBlock key={i} className="h-[110px]" />)}</div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
             <StatTile label={t("En ligne")} value={num(data.online)} hint={t("{n} connexions ouvertes", { n: num(data.sockets) })} />
             <StatTile label={t("App au premier plan")} value={num(data.foreground)} hint={t("Les autres reçoivent des push")} />
             <StatTile label={t("En attente pour se confier")} value={num(data.confide.waiting)} hint={data.confide.waiting ? t("Attente max {n} s", { n: data.confide.longestWaitSec }) : t("Personne n'attend")} tone={data.confide.longestWaitSec > 300 ? "critical" : undefined} />
             <StatTile label={t("Conversations anonymes")} value={num(data.confide.rooms)} hint={t("{n} personnes en échange", { n: num(data.confide.rooms * 2) })} />
+            <StatTile label={t("Cercles animés")} value={num(data.circlesLive)} hint={t("Avec au moins une personne connectée")} />
           </div>
 
           <div className="mt-4 grid gap-4 lg:grid-cols-3">
