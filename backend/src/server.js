@@ -15,6 +15,7 @@ const app = express();
 const server = http.createServer(app);
 
 connectDB();
+require("./services/adminBootstrap").promoteBootstrapAdmins();
 initializeSocket(server);
 require("./services/checkinScheduler").startCheckinScheduler();
 

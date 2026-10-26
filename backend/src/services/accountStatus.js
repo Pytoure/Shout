@@ -34,7 +34,7 @@ function canModerate(actor, target) {
 function bootstrapAdmins(env = process.env) {
   return (env.ADMIN_EMAILS || "")
     .split(",")
-    .map((s) => s.trim().toLowerCase())
+    .map((s) => s.trim().replace(/^["']|["']$/g, "").trim().toLowerCase())
     .filter(Boolean);
 }
 
