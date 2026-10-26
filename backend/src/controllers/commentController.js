@@ -62,7 +62,8 @@ exports.createComment = asyncHandler(async (req, res) => {
   const ownerId = shout.user.toString();
   const io = getIo();
   // Diffusion aux personnes qui regardent ce shout (l'auteur est masqué si anonyme).
-  io.to(`shout:${id}`).except(`user:${req.user.id}`).emit("commentAdded", formatComment(comment, null, ownerId));
+  // Diffusé à tous les lecteurs, y compris les autres appareils de l'auteur (dédoublonné côté client).
+  io.to(`shout:${id}`).emit("commentAdded", { ...formatComment(comment, null, ownerId), authorId: req.user.id });
   io.emit("shoutStats", { shoutId: id, delta: 1 });
 
   notify({

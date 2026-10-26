@@ -4,10 +4,12 @@ const { Server } = require("socket.io");
 const User = require("./models/User");
 const ConfideMessage = require("./models/ConfideMessage");
 const { allowedOrigins } = require("./config/env");
+const { accountBlock } = require("./services/accountStatus");
 
 let io = null;
 
 const onlineUsers = new Map(); // userId -> Set<socketId>
+const visibleSockets = new Map(); // userId -> Set<socketId> des onglets au premier plan
 const waitingQueue = new Map(); // userId -> { userId, gender, preferredGender, emotion, since }
 const activeRooms = new Map(); // roomId -> { members: [idA, idB], emotion, revealed: Set<userId> }
 const userRoom = new Map(); // userId -> roomId
@@ -21,6 +23,15 @@ function emitToUser(userId, event, data) {
 }
 
 const isOnline = (userId) => onlineUsers.has(userId?.toString());
+// L'utilisateur regarde l'app en ce moment (au moins un onglet visible) : pas besoin de push.
+const isActive = (userId) => (visibleSockets.get(userId?.toString())?.size || 0) > 0;
+
+function setVisible(userId, socketId, visible) {
+  if (!visibleSockets.has(userId)) visibleSockets.set(userId, new Set());
+  const set = visibleSockets.get(userId);
+  visible ? set.add(socketId) : set.delete(socketId);
+  if (!set.size) visibleSockets.delete(userId);
+}
 
 const isCompatible = (a, b) => {
   const genderOk =
@@ -106,8 +117,8 @@ function initializeSocket(server) {
       const token = socket.handshake.auth?.token;
       if (!token) return next(new Error("unauthorized"));
       const { id } = jwt.verify(token, process.env.JWT_SECRET);
-      const user = await User.findById(id).select("_id username avatar gender");
-      if (!user) return next(new Error("unauthorized"));
+      const user = await User.findById(id).select("_id username avatar gender status suspendedUntil");
+      if (!user || accountBlock(user)) return next(new Error("unauthorized"));
       socket.user = {
         id: user._id.toString(),
         username: user.username,
@@ -125,6 +136,8 @@ function initializeSocket(server) {
     socket.join(`user:${me.id}`);
     if (!onlineUsers.has(me.id)) onlineUsers.set(me.id, new Set());
     onlineUsers.get(me.id).add(socket.id);
+    setVisible(me.id, socket.id, socket.handshake.auth?.visible !== false);
+    socket.on("presence", ({ visible } = {}) => setVisible(me.id, socket.id, Boolean(visible)));
 
     // Reprise d'une conversation en cours (rafraîchissement, reconnexion mobile).
     const currentRoom = roomOf(me.id);
@@ -276,6 +289,7 @@ function initializeSocket(server) {
 
     // ---------------- Déconnexion ----------------
     socket.on("disconnect", () => {
+      setVisible(me.id, socket.id, false);
       const sockets = onlineUsers.get(me.id);
       if (!sockets) return;
       sockets.delete(socket.id);
@@ -304,4 +318,27 @@ function getIo() {
 const isRoomMember = (roomId, userId) => !!activeRooms.get(roomId)?.members.includes(userId);
 const getRoom = (roomId) => activeRooms.get(roomId) || null;
 
-module.exports = { initializeSocket, getIo, emitToUser, isOnline, isRoomMember, getRoom };
+/** Coupe toutes les connexions temps réel d'un compte (suspension). */
+function disconnectUser(userId) {
+  if (io) io.in(`user:${userId}`).disconnectSockets(true);
+}
+
+/** Instantané temps réel pour la console admin. */
+function realtimeStats() {
+  const emotions = {};
+  for (const w of waitingQueue.values()) emotions[w.emotion || "autre"] = (emotions[w.emotion || "autre"] || 0) + 1;
+  const waits = [...waitingQueue.values()].map((w) => Date.now() - (w.since || Date.now()));
+  return {
+    online: onlineUsers.size,
+    foreground: visibleSockets.size,
+    sockets: io ? io.engine.clientsCount : 0,
+    confide: {
+      waiting: waitingQueue.size,
+      rooms: activeRooms.size,
+      longestWaitSec: waits.length ? Math.round(Math.max(...waits) / 1000) : 0,
+      waitingByEmotion: emotions,
+    },
+  };
+}
+
+module.exports = { initializeSocket, getIo, emitToUser, isOnline, isActive, isRoomMember, getRoom, disconnectUser, realtimeStats };

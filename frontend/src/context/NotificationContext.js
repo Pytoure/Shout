@@ -4,6 +4,7 @@ import { notificationsApi } from "../lib/api";
 import { resumePush } from "../lib/push";
 import { playSound } from "../lib/sound";
 import { notificationText } from "../lib/notificationText";
+import { readCache, writeCache } from "../lib/cache";
 import { useAuth } from "./AuthContext";
 import { useSocketEvent } from "./SocketContext";
 
@@ -11,8 +12,8 @@ const NotificationContext = createContext(null);
 
 export const NotificationProvider = ({ children }) => {
   const { isAuthenticated } = useAuth();
-  const [list, setList] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [list, setList] = useState(() => readCache("notifications")?.data?.notifications || []);
+  const [unreadCount, setUnreadCount] = useState(() => readCache("notifications")?.data?.unreadCount || 0);
   const [loading, setLoading] = useState(false);
   const listRef = React.useRef(list);
   listRef.current = list;
@@ -24,6 +25,7 @@ export const NotificationProvider = ({ children }) => {
       const data = await notificationsApi.list();
       setList(data.notifications || []);
       setUnreadCount(data.unreadCount || 0);
+      writeCache("notifications", { notifications: (data.notifications || []).slice(0, 40), unreadCount: data.unreadCount || 0 });
     } catch {
       /* silencieux : la cloche restera simplement vide */
     } finally {
@@ -49,18 +51,9 @@ export const NotificationProvider = ({ children }) => {
     if (!existing || existing.isRead) setUnreadCount((c) => c + 1);
     playSound("message", 0.4);
     const text = notificationText(notif);
+    // Au premier plan : un toast. En arrière-plan, c'est le push du serveur qui prend le relais.
     if (document.visibilityState === "visible") {
       toast(text, { toastId: `${notif._id}-${notif.count || 1}`, autoClose: 3500 });
-    } else if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-      try {
-        const n = new Notification("Shout", { body: text, icon: "/Shout192.png", badge: "/icons/badge.png" });
-        n.onclick = () => {
-          window.focus();
-          if (notif.link) window.location.assign(notif.link);
-        };
-      } catch {
-        /* certains navigateurs mobiles n'autorisent que le service worker */
-      }
     }
   });
 

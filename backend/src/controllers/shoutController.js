@@ -20,17 +20,16 @@ const htmlToText = (html = "") => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, 
 // Normalise un shout pour l'API (compteurs + réaction de l'utilisateur courant).
 const formatShout = (shout, viewerId, extra = {}) => {
   const s = shout.toObject ? shout.toObject() : shout;
-  const reactions = {};
   const reactionCounts = {};
   let myReaction = null;
   REACTIONS.forEach((type) => {
     const ids = (s.reactions?.[type] || []).map((id) => id.toString());
-    reactions[type] = ids;
     reactionCounts[type] = ids.length;
     if (viewerId && ids.includes(viewerId)) myReaction = type;
   });
-  const { reportsCount, hidden, ...rest } = s;
-  return { ...rest, commentsCount: s.commentsCount || 0, reactions, reactionCounts, myReaction, ...extra };
+  // On n'envoie que les compteurs : la liste des personnes ayant réagi alourdirait chaque shout.
+  const { reportsCount, hidden, reactions: _r, ...rest } = s;
+  return { ...rest, commentsCount: s.commentsCount || 0, reactionCounts, myReaction, ...extra };
 };
 
 const populateUser = (query) => query.populate("user", "username avatar");
@@ -206,7 +205,7 @@ exports.reactToShout = asyncHandler(async (req, res) => {
   if (!hadSame) await Shout.updateOne({ _id: id }, { $addToSet: { [`reactions.${type}`]: userId } });
 
   const updated = formatShout(await populateUser(Shout.findById(id)), userId);
-  getIo().emit("updateReaction", { shoutId: id, reactions: updated.reactions, reactionCounts: updated.reactionCounts });
+  getIo().emit("updateReaction", { shoutId: id, reactionCounts: updated.reactionCounts });
 
   if (!hadSame) {
     notify({

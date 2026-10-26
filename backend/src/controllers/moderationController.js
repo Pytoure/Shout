@@ -4,6 +4,7 @@ const Comment = require("../models/Comment");
 const Post = require("../models/Post");
 const User = require("../models/User");
 const Message = require("../models/Message");
+const AdminAction = require("../models/AdminAction");
 const { getIo } = require("../socket");
 const { asyncHandler, HttpError, isValidId } = require("../utils/http");
 
@@ -55,45 +56,44 @@ exports.createReport = asyncHandler(async (req, res) => {
   res.status(201).json({ message: "Merci, notre équipe va examiner ce signalement" });
 });
 
-// ---------------- Administration ----------------
-exports.listReports = asyncHandler(async (req, res) => {
-  const status = ["open", "resolved", "dismissed"].includes(req.query.status) ? req.query.status : "open";
-  const reports = await Report.find({ status })
-    .sort({ createdAt: -1 })
-    .limit(100)
-    .populate("reporter", "username")
-    .populate("targetUser", "username avatar")
-    .lean();
-
-  // Aperçu du contenu signalé
-  const withPreview = await Promise.all(
-    reports.map(async (r) => {
-      let preview = null;
-      if (r.targetType === "shout") preview = (await Shout.findById(r.targetId).select("content emotion hidden").lean()) || null;
-      if (r.targetType === "comment") preview = (await Comment.findById(r.targetId).select("content hidden shout").lean()) || null;
-      if (r.targetType === "post") preview = (await Post.findById(r.targetId).select("mediaUrl mediaType caption hidden").lean()) || null;
-      if (r.targetType === "message") preview = (await Message.findById(r.targetId).select("text").lean()) || null;
-      return { ...r, preview };
-    })
-  );
-  res.json(withPreview);
-});
-
+// ---------------- Administration (console : /api/admin/reports/:id/resolve) ----------------
 exports.resolveReport = asyncHandler(async (req, res) => {
-  const { action } = req.body; // dismiss | hide | restore | delete
+  const { action, note } = req.body; // dismiss | hide | restore | delete
+  if (!["dismiss", "hide", "restore", "delete"].includes(action)) throw new HttpError(400, "Action invalide");
   const report = await Report.findById(req.params.id);
   if (!report) throw new HttpError(404, "Signalement introuvable");
   const Model = MODELS[report.targetType];
+  const io = getIo();
 
-  if (Model && action === "hide") await Model.updateOne({ _id: report.targetId }, { hidden: true });
+  if (Model && action === "hide") {
+    await Model.updateOne({ _id: report.targetId }, { hidden: true });
+    if (report.targetType === "shout") io.emit("shoutDeleted", { shoutId: report.targetId.toString() });
+  }
   if (Model && action === "restore") await Model.updateOne({ _id: report.targetId }, { hidden: false, reportsCount: 0 });
-  if (Model && action === "delete") await Model.deleteOne({ _id: report.targetId });
+  if (Model && action === "delete") {
+    const doc = await Model.findByIdAndDelete(report.targetId);
+    if (doc && report.targetType === "shout") {
+      await Comment.deleteMany({ shout: doc._id });
+      io.emit("shoutDeleted", { shoutId: doc._id.toString() });
+    }
+    if (doc && report.targetType === "comment") {
+      await Shout.updateOne({ _id: doc.shout, commentsCount: { $gt: 0 } }, { $inc: { commentsCount: -1 } });
+    }
+  }
   if (report.targetType === "message" && action === "delete") await Message.deleteOne({ _id: report.targetId });
 
   // Une décision s'applique à tous les signalements du même contenu.
-  await Report.updateMany(
+  const { modifiedCount } = await Report.updateMany(
     { targetType: report.targetType, targetId: report.targetId, status: "open" },
     { status: action === "dismiss" || action === "restore" ? "dismissed" : "resolved", resolution: action }
   );
+  await AdminAction.create({
+    actor: req.user.id,
+    action: `report.${action}`,
+    targetType: report.targetType,
+    targetId: report.targetId,
+    reason: (note || "").slice(0, 500),
+    meta: { reason: report.reason, reports: modifiedCount, targetUser: report.targetUser },
+  }).catch(() => {});
   res.json({ message: "Signalement traité" });
 });

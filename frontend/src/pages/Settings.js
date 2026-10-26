@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { BellRing, ChevronRight, LifeBuoy } from "lucide-react";
+import { BellRing, ChevronRight, Download, LifeBuoy, Send, ShieldCheck } from "lucide-react";
+import { IosInstallSheet } from "../components/push/PushPrompt";
+import { canInstall, onInstallAvailable, promptInstall } from "../lib/install";
 import { toast } from "react-toastify";
 import AppShell from "../components/layout/AppShell";
 import PageHeader from "../components/layout/PageHeader";
@@ -8,7 +10,7 @@ import Avatar from "../components/ui/Avatar";
 import { useAuth } from "../context/AuthContext";
 import { LANGUAGES, lang, setLanguage, t } from "../i18n";
 import { usersApi } from "../lib/api";
-import { enablePush, isPushConfigured } from "../lib/push";
+import { enablePush, pushStatus, sendTestPush } from "../lib/push";
 
 const DEFAULT_PREFS = {
   reactions: true, comments: true, follows: true, messages: true,
@@ -63,6 +65,27 @@ export default function Settings() {
   const [prefs, setPrefs] = useState({ ...DEFAULT_PREFS, ...(settings.notificationPrefs || {}) });
   const [dmPolicy, setDmPolicy] = useState(settings.dmPolicy || "everyone");
   const [blocked, setBlocked] = useState(null);
+  const [push, setPush] = useState(() => pushStatus());
+  const [iosHelp, setIosHelp] = useState(false);
+  const [installable, setInstallable] = useState(canInstall);
+
+  useEffect(() => onInstallAvailable(setInstallable), []);
+
+  const activatePush = async () => {
+    if (push === "ios_install") return setIosHelp(true);
+    const token = await enablePush();
+    setPush(pushStatus());
+    toast(token ? t("Notifications activées 🔔") : t("Impossible d'activer les notifications sur cet appareil"));
+  };
+
+  const testPush = async () => {
+    try {
+      await sendTestPush();
+      toast(t("Notification de test envoyée. Mets l'app en arrière-plan pour la voir."));
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
 
   useEffect(() => {
     usersApi.blocked().then(setBlocked).catch(() => setBlocked([]));
@@ -139,14 +162,28 @@ export default function Settings() {
           </div>
         </div>
 
-        {isPushConfigured() && (
-          <button
-            className="btn btn-outline btn-md mt-4 w-full"
-            onClick={async () => toast((await enablePush()) ? t("Notifications activées 🔔") : t("Impossible d'activer les notifications sur cet appareil"))}
-          >
-            <BellRing size={17} /> {t("Activer les notifications sur cet appareil")}
-          </button>
-        )}
+        <div className="mt-4 rounded-2xl border border-line p-4">
+          <p className="text-[15px] font-medium">{t("Notifications sur cet appareil")}</p>
+          <p className="text-[13px] text-muted">
+            {{
+              granted: t("Activées : tu les reçois même quand Shout est fermé."),
+              ok: t("Désactivées sur cet appareil."),
+              denied: t("Bloquées par ton navigateur. Autorise-les dans ses réglages, puis reviens ici."),
+              ios_install: t("Sur iPhone, ajoute Shout à ton écran d'accueil pour recevoir les notifications."),
+              unsupported: t("Ce navigateur ne prend pas en charge les notifications push."),
+              not_configured: t("Les notifications push ne sont pas encore disponibles."),
+            }[push]}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {(push === "ok" || push === "ios_install") && (
+              <button className="btn btn-primary btn-sm" onClick={activatePush}><BellRing size={15} /> {t("Activer")}</button>
+            )}
+            {push === "granted" && (
+              <button className="btn btn-outline btn-sm" onClick={testPush}><Send size={15} /> {t("Envoyer une notification de test")}</button>
+            )}
+          </div>
+        </div>
+        <IosInstallSheet open={iosHelp} onClose={() => setIosHelp(false)} />
       </Section>
 
       <Section title={t("Messages privés")} description={t("Qui peut t'écrire en privé ?")}>
@@ -185,11 +222,30 @@ export default function Settings() {
         )}
       </Section>
 
+      {installable && (
+        <button
+          onClick={async () => setInstallable(!(await promptInstall()) && canInstall())}
+          className="flex w-full items-center gap-3 border-b border-line px-4 py-4 text-left transition hover:bg-surface-2"
+        >
+          <Download size={20} className="text-accent" />
+          <span className="flex-1 font-medium">{t("Installer l'application Shout")}</span>
+          <ChevronRight size={18} className="text-subtle" />
+        </button>
+      )}
+
       <Link to="/aide" className="flex items-center gap-3 px-4 py-4 transition hover:bg-surface-2">
         <LifeBuoy size={20} className="text-danger" />
         <span className="flex-1 font-medium">{t("Besoin d'aide maintenant ?")}</span>
         <ChevronRight size={18} className="text-subtle" />
       </Link>
+
+      {(user?.role === "admin" || user?.role === "moderator") && (
+        <Link to="/admin" className="flex items-center gap-3 border-t border-line px-4 py-4 transition hover:bg-surface-2">
+          <ShieldCheck size={20} className="text-accent" />
+          <span className="flex-1 font-medium">{t("Console d'administration")}</span>
+          <ChevronRight size={18} className="text-subtle" />
+        </Link>
+      )}
     </AppShell>
   );
 }

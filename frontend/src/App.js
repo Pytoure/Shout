@@ -1,15 +1,17 @@
-import React, { Suspense, lazy } from "react";
+import React, { Suspense, lazy, useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Slide, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
-import { AuthProvider } from "./context/AuthContext";
+import { AuthProvider, useAuth } from "./context/AuthContext";
 import { SocketProvider } from "./context/SocketContext";
 import { NotificationProvider } from "./context/NotificationContext";
 import { MessagesProvider } from "./context/MessagesContext";
 import ErrorBoundary from "./components/ErrorBoundary";
 import ProtectedRoute, { PublicOnlyRoute } from "./components/ProtectedRoute";
 import Splash from "./components/Splash";
+import SwNavigator from "./components/SwNavigator";
+import NetworkBanner from "./components/NetworkBanner";
 
 // Découpage par page : chaque écran est chargé à la demande.
 const Welcome = lazy(() => import("./pages/Welcome"));
@@ -34,7 +36,7 @@ const Checkin = lazy(() => import("./pages/Checkin"));
 const Messages = lazy(() => import("./pages/Messages"));
 const NewMessage = lazy(() => import("./pages/NewMessage"));
 const Conversation = lazy(() => import("./pages/Conversation"));
-const AdminModeration = lazy(() => import("./pages/AdminModeration"));
+const AdminApp = lazy(() => import("./pages/admin/AdminApp"));
 
 const protectedRoutes = [
   ["/landing", Landing],
@@ -53,8 +55,33 @@ const protectedRoutes = [
   ["/messages", Messages],
   ["/messages/new", NewMessage],
   ["/messages/:id", Conversation],
-  ["/admin/moderation", AdminModeration],
+  ["/admin/*", AdminApp],
 ];
+
+// Une fois connecté, on précharge pendant les temps morts les écrans les plus visités :
+// changer d'onglet devient instantané, même sur un réseau lent.
+function RoutePrefetch() {
+  const { user } = useAuth();
+  useEffect(() => {
+    if (!user) return;
+    const run = () =>
+      [
+        () => import("./pages/Landing"),
+        () => import("./pages/NotificationsPage"),
+        () => import("./pages/Messages"),
+        () => import("./pages/Conversation"),
+        () => import("./pages/Profile"),
+        () => import("./pages/ShoutDetail"),
+        () => import("./pages/Videos"),
+        () => import("./pages/CreateShout"),
+      ].reduce((p, load) => p.then(() => load().catch(() => {})), Promise.resolve());
+    const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 1500));
+    const cancel = window.cancelIdleCallback || clearTimeout;
+    const id = idle(run, { timeout: 4000 });
+    return () => cancel(id);
+  }, [user]);
+  return null;
+}
 
 export default function App() {
   return (
@@ -64,6 +91,9 @@ export default function App() {
           <NotificationProvider>
             <MessagesProvider>
             <BrowserRouter>
+              <SwNavigator />
+              <RoutePrefetch />
+              <NetworkBanner />
               <Suspense fallback={<Splash />}>
                 <Routes>
                   <Route path="/" element={<PublicOnlyRoute><Welcome /></PublicOnlyRoute>} />

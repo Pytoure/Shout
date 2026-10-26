@@ -22,10 +22,24 @@ http.interceptors.request.use((config) => {
   return config;
 });
 
+const RETRYABLE_STATUS = [502, 503, 504];
+const MAX_RETRIES = 3;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 http.interceptors.response.use(
   (res) => res.data,
-  (error) => {
+  async (error) => {
+    const config = error.config || {};
     const status = error.response?.status;
+
+    // Lectures : nouvelles tentatives avec attente croissante (réseau instable, serveur qui se réveille).
+    const retryable = !error.response || RETRYABLE_STATUS.includes(status);
+    if (config.method === "get" && retryable && !config.noRetry && (config.__retries || 0) < MAX_RETRIES && navigator.onLine !== false) {
+      config.__retries = (config.__retries || 0) + 1;
+      await sleep(800 * 2 ** (config.__retries - 1));
+      return http(config);
+    }
+
     const message =
       error.response?.data?.message ||
       (error.code === "ECONNABORTED"
@@ -35,11 +49,17 @@ http.interceptors.response.use(
         : t("Une erreur est survenue"));
 
     // Session expirée : on prévient l'AuthContext (sauf pendant la connexion).
-    if (status === 401 && !error.config?.url?.startsWith("/auth/")) {
+    if (status === 401 && !config.url?.startsWith("/auth/")) {
       window.dispatchEvent(new Event("shout:unauthorized"));
+    }
+    // Compte suspendu ou désactivé par la modération : déconnexion avec explication.
+    if (status === 403 && error.response?.data?.code === "account_blocked" && !config.url?.startsWith("/auth/")) {
+      window.dispatchEvent(new CustomEvent("shout:unauthorized", { detail: { message } }));
     }
     const err = new Error(message);
     err.status = status;
+    // Aucune réponse : hors ligne ou réseau coupé (la requête peut être mise en file d'attente).
+    err.offline = !error.response;
     return Promise.reject(err);
   }
 );
@@ -64,6 +84,7 @@ export const usersApi = {
   update: (formData) => http.put("/users/profile", formData),
   toggleFollow: (id) => http.post(`/users/follow/${id}`),
   registerFcmToken: (token) => http.post("/users/fcm-token", { token }),
+  testPush: () => http.post("/users/push-test"),
   updateSettings: (settings) => http.put("/users/settings", settings),
   toggleBlock: (id) => http.post(`/users/block/${id}`),
   blocked: () => http.get("/users/blocked"),
@@ -91,8 +112,26 @@ export const commentsApi = {
 // ---------------- SÉCURITÉ ----------------
 export const reportsApi = {
   create: (data) => http.post("/reports", data),
-  list: (status) => http.get(`/admin/reports${qs({ status })}`),
-  resolve: (id, action) => http.post(`/admin/reports/${id}/resolve`, { action }),
+};
+
+// ---------------- CONSOLE D'ADMINISTRATION ----------------
+export const adminApi = {
+  overview: (days) => http.get(`/admin/overview${qs({ days })}`),
+  realtime: () => http.get("/admin/realtime", { noRetry: true }),
+  reports: (params) => http.get(`/admin/reports${qs(params)}`),
+  resolveReport: (id, action, note) => http.post(`/admin/reports/${id}/resolve`, { action, note }),
+  users: (params) => http.get(`/admin/users${qs(params)}`),
+  user: (id) => http.get(`/admin/users/${id}`),
+  suspend: (id, days, reason) => http.post(`/admin/users/${id}/suspend`, { days, reason }),
+  restore: (id, reason) => http.post(`/admin/users/${id}/restore`, { reason }),
+  hideAllContent: (id, reason) => http.post(`/admin/users/${id}/hide-content`, { reason }),
+  setRole: (id, role) => http.post(`/admin/users/${id}/role`, { role }),
+  content: (params) => http.get(`/admin/content${qs(params)}`),
+  moderate: (type, id, action, reason) => http.post(`/admin/content/${type}/${id}/${action}`, { reason }),
+  audit: (params) => http.get(`/admin/audit${qs(params)}`),
+  system: () => http.get("/admin/system"),
+  announcements: () => http.get("/admin/announcements"),
+  announce: (data) => http.post("/admin/announcements", data),
 };
 
 // ---------------- HUMEUR (check-in privé) ----------------

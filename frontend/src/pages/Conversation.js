@@ -12,6 +12,8 @@ import { useMessages } from "../context/MessagesContext";
 import { useSocket, useSocketEvent } from "../context/SocketContext";
 import { t } from "../i18n";
 import { conversationsApi, usersApi } from "../lib/api";
+import { readCache, writeCache } from "../lib/cache";
+import { sendOrQueue } from "../lib/outbox";
 import { clockTime, relativeDay } from "../lib/format";
 import { playSound } from "../lib/sound";
 
@@ -48,15 +50,22 @@ export default function Conversation() {
   useEffect(() => {
     let alive = true;
     setActiveConversation(id);
+    // Affichage immédiat de la dernière version connue (utile hors ligne), puis mise à jour.
+    const cached = readCache(`conv:${id}`)?.data;
+    if (cached) {
+      setConv(cached.conv);
+      setMessages(cached.messages);
+    }
     Promise.all([conversationsApi.get(id), conversationsApi.messages(id)])
       .then(([c, page]) => {
         if (!alive) return;
         setConv(c);
-        setMessages(page.items);
+        setMessages((prev) => [...page.items, ...prev.filter((m) => m.pending || m.queued)]);
         setCursor(page.nextCursor);
+        writeCache(`conv:${id}`, { conv: c, messages: page.items.slice(-50) });
         if (!c.isRequest) markRead();
       })
-      .catch((err) => alive && setError(err));
+      .catch((err) => alive && !(err.offline && cached) && setError(err));
     return () => {
       alive = false;
       setActiveConversation(null);
@@ -120,7 +129,12 @@ export default function Conversation() {
 
   const deliver = async (msg) => {
     try {
-      const saved = await conversationsApi.send(id, msg.text);
+      const { queued, data: saved } = await sendOrQueue({ method: "post", url: `/conversations/${id}/messages`, data: { text: msg.text } });
+      if (queued) {
+        // Hors ligne : le message part tout seul au retour du réseau.
+        setMessages((list) => list.map((m) => (m._id === msg._id ? { ...m, pending: true, queued: true } : m)));
+        return;
+      }
       setMessages((list) =>
         // Le temps réel a pu livrer le message avant la réponse HTTP : on évite le doublon.
         list.some((m) => m._id === saved._id)
@@ -264,7 +278,7 @@ export default function Conversation() {
                     ) : (
                       last && (
                         <span className="mt-1 px-1 text-[11px] text-subtle">
-                          {m.pending ? t("Envoi…") : i === lastMineIndex && seenAt ? t("Vu") : clockTime(m.createdAt)}
+                          {m.queued ? t("En attente de réseau") : m.pending ? t("Envoi…") : i === lastMineIndex && seenAt ? t("Vu") : clockTime(m.createdAt)}
                         </span>
                       )
                     )}

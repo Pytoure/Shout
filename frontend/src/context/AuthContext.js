@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { toast } from "react-toastify";
 import { authApi, tokenStore, usersApi } from "../lib/api";
 import { lang, t, timezone } from "../i18n";
+import { clearCache } from "../lib/cache";
 
 const AuthContext = createContext(null);
 const USER_KEY = "user";
@@ -35,6 +36,9 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem(USER_KEY);
     localStorage.removeItem("userId");
     sessionStorage.removeItem("confideRoom");
+    // Données hors ligne et actions en attente appartiennent au compte qui se déconnecte.
+    clearCache();
+    localStorage.removeItem("shout:outbox");
     setToken(null);
     setUser(null);
   }, []);
@@ -51,7 +55,7 @@ export const AuthProvider = ({ children }) => {
   const logout = useCallback(async () => {
     const fcmToken = localStorage.getItem("fcmToken");
     authApi.logout(fcmToken).catch(() => {});
-    localStorage.removeItem("fcmToken");
+    import("../lib/push").then((m) => m.disablePush());
     clearSession();
   }, [clearSession]);
 
@@ -90,10 +94,12 @@ export const AuthProvider = ({ children }) => {
 
   // Session expirée détectée par l'API.
   useEffect(() => {
-    const onUnauthorized = () => {
+    const onUnauthorized = (e) => {
       if (!tokenStore.get()) return;
       clearSession();
-      toast.info(t("Ta session a expiré, reconnecte-toi."), { toastId: "session-expired" });
+      const blocked = e.detail?.message;
+      if (blocked) toast.error(blocked, { toastId: "account-blocked", autoClose: 8000 });
+      else toast.info(t("Ta session a expiré, reconnecte-toi."), { toastId: "session-expired" });
     };
     window.addEventListener("shout:unauthorized", onUnauthorized);
     return () => window.removeEventListener("shout:unauthorized", onUnauthorized);

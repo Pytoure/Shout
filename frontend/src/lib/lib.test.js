@@ -33,17 +33,17 @@ describe("sanitize", () => {
 });
 
 describe("applyReaction", () => {
-  const base = { _id: "s1", myReaction: null, reactionCounts: { like: 2 }, reactions: { like: ["a", "b"] } };
+  const base = { _id: "s1", myReaction: null, reactionCounts: { like: 2 } };
 
   it("ajoute, change puis retire une réaction", () => {
-    const liked = applyReaction(base, "like", "me");
+    const liked = applyReaction(base, "like");
     expect(liked.myReaction).toBe("like");
     expect(liked.reactionCounts.like).toBe(3);
 
-    const switched = applyReaction(liked, "soutien", "me");
+    const switched = applyReaction(liked, "soutien");
     expect(switched.reactionCounts).toEqual({ like: 2, soutien: 1 });
 
-    const removed = applyReaction(switched, "soutien", "me");
+    const removed = applyReaction(switched, "soutien");
     expect(removed.myReaction).toBeNull();
     expect(removed.reactionCounts.soutien).toBe(0);
   });
@@ -64,5 +64,24 @@ describe("i18n et notifications", () => {
     expect(notificationText({ type: "reaction", count: 4, data: { actorName: "Kofi" } })).toBe("Kofi et 3 autres personnes ont réagi à ton shout");
     expect(notificationText({ type: "comment", count: 1, data: { anonymous: true, actorName: "Kofi", preview: "Courage" } })).toBe("Quelqu'un a répondu à ton shout : « Courage »");
     expect(notificationText({ type: "system", content: "Ancien format" })).toBe("Ancien format");
+  });
+});
+
+describe("media", () => {
+  const { imageUrl, avatarUrl, videoPoster } = require("./media");
+  const img = "https://res.cloudinary.com/demo/image/upload/v123/shout/a.jpg";
+  const vid = "https://res.cloudinary.com/demo/video/upload/v123/shout/b.mp4";
+
+  it("ajoute format, qualité et largeur aux images Cloudinary", () => {
+    expect(imageUrl(img, 300)).toMatch(/\/upload\/f_auto,q_auto,w_\d+,c_limit\/v123\/shout\/a\.jpg$/);
+  });
+  it("ne touche pas aux URL externes ni aux URL déjà transformées", () => {
+    expect(imageUrl("https://example.com/a.jpg")).toBe("https://example.com/a.jpg");
+    const once = avatarUrl(img, 40);
+    expect(avatarUrl(once, 40)).toBe(once);
+  });
+  it("produit une image d'aperçu pour une vidéo", () => {
+    expect(videoPoster(vid, 360)).toMatch(/\/upload\/so_0,f_auto,q_auto,w_360,c_limit\/v123\/shout\/b\.jpg$/);
+    expect(videoPoster(img.replace("cloudinary", "x"))).toBeUndefined();
   });
 });

@@ -158,10 +158,24 @@ exports.toggleFollow = asyncHandler(async (req, res) => {
   res.json({ following: !alreadyFollowing, followersCount: updated.followers.length });
 });
 
+// --- Notification push de test (pour vérifier la configuration d'un appareil) ---
+exports.testPush = asyncHandler(async (req, res) => {
+  const { isPushEnabled } = require("../config/firebase");
+  const { sendPushToUser } = require("../services/push");
+  if (!isPushEnabled()) throw new HttpError(503, "Les notifications push ne sont pas configurées sur le serveur");
+  const user = await User.findById(req.user.id).select("+fcmTokens notificationPrefs timezone language");
+  if (!user.fcmTokens?.length) throw new HttpError(400, "Aucun appareil enregistré pour les notifications");
+  const body = user.language === "en" ? "Notifications are working on this device 🎉" : "Les notifications fonctionnent sur cet appareil 🎉";
+  const result = await sendPushToUser(user, { body, link: "/settings", tag: "test", bypassQuiet: true, bypassCap: true });
+  res.json({ sent: result.sent });
+});
+
 // --- Enregistrement d'un jeton FCM ---
 exports.registerFcmToken = asyncHandler(async (req, res) => {
   const { token } = req.body;
   if (!token || typeof token !== "string") throw new HttpError(400, "Jeton manquant");
-  await User.updateOne({ _id: req.user.id }, { $addToSet: { fcmTokens: token } });
+  // 10 appareils max par compte : on garde les plus récents.
+  await User.updateOne({ _id: req.user.id }, { $pull: { fcmTokens: token } });
+  await User.updateOne({ _id: req.user.id }, { $push: { fcmTokens: { $each: [token], $slice: -10 } } });
   res.json({ ok: true });
 });

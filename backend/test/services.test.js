@@ -95,3 +95,62 @@ test("traduction des messages d'API", () => {
   assert.equal(translate("fr", "Shout introuvable"), "Shout introuvable");
   assert.equal(translate("en", "Message inconnu"), "Message inconnu");
 });
+
+test("push : messages data-only, regroupés par tag, urgence pour les messages privés", () => {
+  const { buildPushMessage, underPushCap } = require("../src/services/push");
+  const msg = buildPushMessage(["tok"], { title: "Kofi", body: "Salut", link: "/messages/c1", tag: "dm:c1", urgent: true });
+  assert.equal(msg.notification, undefined, "pas de bloc notification (sinon doublon)");
+  assert.equal(msg.data.link, "/messages/c1");
+  assert.equal(msg.data.tag, "dm:c1");
+  assert.equal(msg.webpush.headers.Urgency, "high");
+  assert.equal(buildPushMessage(["t"], { body: "x" }).data.tag, "/notifications");
+  const now = Date.now();
+  for (let i = 0; i < 6; i++) assert.ok(underPushCap("cap-user", now));
+  assert.ok(!underPushCap("cap-user", now), "plafond horaire respecté");
+});
+
+// ---------------------------------------------------------------- Console admin
+const { accountBlock, canModerate, bootstrapAdmins } = require("../src/services/accountStatus");
+const { fillDays, pctChange, median, valenceByDay, maskIdentifier, parsePeriod } = require("../src/services/adminStats");
+
+test("accountBlock : suspension active, expirée, bannissement", () => {
+  const now = new Date("2026-05-01T12:00:00Z");
+  assert.equal(accountBlock({ status: "active" }, now), null);
+  assert.equal(accountBlock({ status: "suspended", suspendedUntil: new Date("2026-04-30T00:00:00Z") }, now), null);
+  assert.equal(accountBlock({ status: "suspended", suspendedUntil: new Date("2026-05-03T00:00:00Z") }, now).status, "suspended");
+  assert.equal(accountBlock({ status: "banned" }, now).status, "banned");
+});
+
+test("canModerate : personne ne se sanctionne, les modérateurs ne touchent pas l'équipe", () => {
+  const admin = { id: "a", role: "admin" };
+  const mod = { id: "m", role: "moderator" };
+  assert.equal(canModerate(admin, { _id: "a", role: "admin" }), false);
+  assert.equal(canModerate(admin, { _id: "m", role: "moderator" }), true);
+  assert.equal(canModerate(mod, { _id: "u", role: "user" }), true);
+  assert.equal(canModerate(mod, { _id: "x", role: "admin" }), false);
+  assert.equal(canModerate({ id: "u", role: "user" }, { _id: "v", role: "user" }), false);
+});
+
+test("bootstrapAdmins lit ADMIN_EMAILS", () => {
+  assert.deepEqual(bootstrapAdmins({ ADMIN_EMAILS: " Me@Shout.app , +221770000000 " }), ["me@shout.app", "+221770000000"]);
+  assert.deepEqual(bootstrapAdmins({}), []);
+});
+
+test("statistiques admin : séries, variations, médiane, climat, masquage", () => {
+  const now = new Date("2026-05-10T10:00:00Z");
+  const series = fillDays([{ _id: "2026-05-09", count: 4 }], 3, now);
+  assert.deepEqual(series, [{ day: "2026-05-08", value: 0 }, { day: "2026-05-09", value: 4 }, { day: "2026-05-10", value: 0 }]);
+  assert.equal(pctChange(150, 100), 50);
+  assert.equal(pctChange(5, 0), null);
+  assert.equal(pctChange(0, 0), 0);
+  assert.equal(median([5, 1, 3]), 3);
+  assert.equal(median([1, 2, 3, 4]), 2.5);
+  assert.equal(median([]), null);
+  const v = valenceByDay([{ _id: { day: "2026-05-10", emotion: "joie" }, count: 1 }, { _id: { day: "2026-05-10", emotion: "tristesse" }, count: 1 }], 2, now);
+  assert.deepEqual(v[1], { day: "2026-05-10", value: 0, samples: 2 });
+  assert.equal(v[0].value, null);
+  assert.equal(maskIdentifier("louis@mail.com"), "lo•••@mail.com");
+  assert.equal(maskIdentifier("+221771234567"), "•••••••••4567");
+  assert.equal(parsePeriod("90"), 90);
+  assert.equal(parsePeriod("12"), 30);
+});

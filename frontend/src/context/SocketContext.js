@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { io } from "socket.io-client";
 import { SOCKET_URL } from "../lib/api";
+import { flushOutbox } from "../lib/outbox";
 import { useAuth } from "./AuthContext";
 
 const SocketContext = createContext({ socket: null, connected: false });
@@ -19,13 +20,17 @@ export const SocketProvider = ({ children }) => {
     }
 
     const s = io(SOCKET_URL, {
-      auth: { token },
+      auth: { token, visible: document.visibilityState === "visible" },
       transports: ["websocket", "polling"],
       reconnectionDelay: 1000,
       reconnectionDelayMax: 10000,
     });
 
-    const onConnect = () => setConnected(true);
+    // Au (re)branchement, on envoie les actions faites hors ligne.
+    const onConnect = () => {
+      setConnected(true);
+      flushOutbox();
+    };
     const onDisconnect = () => setConnected(false);
     s.on("connect", onConnect);
     s.on("disconnect", onDisconnect);
@@ -33,8 +38,14 @@ export const SocketProvider = ({ children }) => {
       if (process.env.NODE_ENV !== "production") console.warn("Socket:", err.message);
     });
 
-    // Sur mobile, on force la reconnexion au retour au premier plan.
-    const onVisible = () => document.visibilityState === "visible" && !s.connected && s.connect();
+    // Le serveur n'envoie de push que si l'app n'est pas au premier plan.
+    // Sur mobile, on force aussi la reconnexion au retour au premier plan.
+    const onVisible = () => {
+      const visible = document.visibilityState === "visible";
+      s.auth.visible = visible;
+      if (s.connected) s.emit("presence", { visible });
+      else if (visible) s.connect();
+    };
     document.addEventListener("visibilitychange", onVisible);
 
     setSocket(s);

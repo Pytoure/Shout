@@ -1,24 +1,34 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { readCache, writeCache } from "../lib/cache";
 
 /**
- * Pagination par curseur générique.
+ * Pagination par curseur générique, avec cache local optionnel de la première page
+ * (affichage instantané, même hors ligne, puis rafraîchissement en arrière-plan).
  * @param {(cursor: string|null) => Promise<{items: any[], nextCursor: string|null}>} fetchPage
  * @param {any[]} deps - recharge la liste quand elles changent
+ * @param {{ cacheKey?: string }} [options]
  */
-export default function useInfiniteList(fetchPage, deps = []) {
-  const [items, setItems] = useState([]);
-  const [cursor, setCursor] = useState(null);
+export default function useInfiniteList(fetchPage, deps = [], { cacheKey } = {}) {
+  const initial = cacheKey ? readCache(cacheKey)?.data : null;
+  const [items, setItems] = useState(() => initial?.items || []);
+  const [cursor, setCursor] = useState(() => initial?.nextCursor ?? null);
   const [hasMore, setHasMore] = useState(true);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initial);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const requestId = useRef(0);
   const fetchRef = useRef(fetchPage);
   fetchRef.current = fetchPage;
+  const cursorRef = useRef(cursor);
+  cursorRef.current = cursor;
+  const cacheKeyRef = useRef(cacheKey);
+  cacheKeyRef.current = cacheKey;
 
-  const load = useCallback(async (reset) => {
+  const load = useCallback(async (reset, { silent = false } = {}) => {
     const id = ++requestId.current;
-    reset ? setLoading(true) : setLoadingMore(true);
+    if (reset) silent ? setRefreshing(true) : setLoading(true);
+    else setLoadingMore(true);
     setError(null);
     try {
       const page = await fetchRef.current(reset ? null : cursorRef.current);
@@ -30,24 +40,25 @@ export default function useInfiniteList(fetchPage, deps = []) {
       });
       setCursor(page.nextCursor);
       setHasMore(Boolean(page.nextCursor));
+      if (reset && cacheKeyRef.current) writeCache(cacheKeyRef.current, { items: page.items.slice(0, 30), nextCursor: page.nextCursor });
     } catch (err) {
-      if (id === requestId.current) setError(err);
+      // Hors ligne avec des données en cache : on garde l'affichage sans erreur bloquante.
+      if (id === requestId.current && !(silent && err.offline)) setError(err);
     } finally {
       if (id === requestId.current) {
         setLoading(false);
         setLoadingMore(false);
+        setRefreshing(false);
       }
     }
   }, []);
 
-  const cursorRef = useRef(cursor);
-  cursorRef.current = cursor;
-
   useEffect(() => {
-    setItems([]);
-    setCursor(null);
+    const cached = cacheKey ? readCache(cacheKey)?.data : null;
+    setItems(cached?.items || []);
+    setCursor(cached?.nextCursor ?? null);
     setHasMore(true);
-    load(true);
+    load(true, { silent: Boolean(cached) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
@@ -55,7 +66,7 @@ export default function useInfiniteList(fetchPage, deps = []) {
     if (!loading && !loadingMore && hasMore) load(false);
   }, [loading, loadingMore, hasMore, load]);
 
-  const refresh = useCallback(() => load(true), [load]);
+  const refresh = useCallback(() => load(true, { silent: items.length > 0 }), [load, items.length]);
 
-  return { items, setItems, loading, loadingMore, hasMore, error, loadMore, refresh };
+  return { items, setItems, loading, loadingMore, refreshing, hasMore, error, loadMore, refresh };
 }

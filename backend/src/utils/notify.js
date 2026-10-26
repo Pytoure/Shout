@@ -3,43 +3,12 @@
 //  - plafond de push par heure, aucun push si l'utilisateur est déjà dans l'app.
 const Notification = require("../models/Notification");
 const User = require("../models/User");
-const { admin, isPushEnabled } = require("../config/firebase");
-const { emitToUser, isOnline } = require("../socket");
+const { emitToUser, isActive } = require("../socket");
 const { notificationText } = require("../services/notificationText");
-const { localNow, inRange } = require("../services/time");
+const { sendPushToUser } = require("../services/push");
 
 const PREF_BY_TYPE = { reaction: "reactions", comment: "comments", follow: "follows", message: "messages", checkin: "checkin" };
 const GROUP_WINDOW_MS = 24 * 3600 * 1000;
-const PUSH_PER_HOUR = 4;
-const pushLog = new Map(); // userId -> timestamps des push récents
-
-function underPushCap(userId) {
-  const now = Date.now();
-  const recent = (pushLog.get(userId) || []).filter((t) => now - t < 3600 * 1000);
-  if (recent.length >= PUSH_PER_HOUR) return false;
-  recent.push(now);
-  pushLog.set(userId, recent);
-  return true;
-}
-
-async function sendPush(user, { title = "Shout", body, link, bypassQuiet = false }) {
-  if (!isPushEnabled() || !user?.fcmTokens?.length) return;
-  const prefs = user.notificationPrefs || {};
-  if (!bypassQuiet && inRange(localNow(user.timezone).minutes, prefs.quietStart, prefs.quietEnd)) return;
-  if (!underPushCap(user._id.toString())) return;
-
-  const tokens = user.fcmTokens;
-  const res = await admin.messaging().sendEachForMulticast({
-    tokens,
-    notification: { title, body },
-    webpush: { fcmOptions: { link: link || "/notifications" } },
-    data: { link: link || "/notifications" },
-  });
-  const invalid = res.responses
-    .map((r, i) => (!r.success && /registration-token-not-registered|invalid-argument/.test(r.error?.code) ? tokens[i] : null))
-    .filter(Boolean);
-  if (invalid.length) await User.updateOne({ _id: user._id }, { $pull: { fcmTokens: { $in: invalid } } });
-}
 
 const loadRecipient = (userId) =>
   User.findById(userId).select("+fcmTokens notificationPrefs timezone language blocked");
@@ -113,11 +82,13 @@ async function notify({ userId, sender, type, data = {}, link, groupKey }) {
     };
     emitToUser(to, "notification", payload);
 
-    if (!isOnline(to)) {
-      sendPush(recipient, {
+    // Push seulement si l'app n'est pas ouverte au premier plan (onglet fermé, en arrière-plan, téléphone verrouillé).
+    if (!isActive(to)) {
+      sendPushToUser(recipient, {
         body: notificationText(recipient.language, type, notif.data, notif.count),
-        link,
-        bypassQuiet: type === "checkin",
+        link: link || "/notifications",
+        tag: groupKey || `${type}:${notif._id}`,
+        bypassQuiet: type === "checkin" || type === "system",
       }).catch((err) => console.error("❌ Push FCM:", err.message));
     }
     return notif;
@@ -128,14 +99,18 @@ async function notify({ userId, sender, type, data = {}, link, groupKey }) {
 }
 
 /** Push d'un message privé (pas d'entrée dans la liste des notifications : la messagerie a son propre badge). */
-async function pushDirectMessage(recipientId, sender, conversationId) {
+async function pushDirectMessage(recipientId, sender, conversationId, preview = "") {
   const to = recipientId.toString();
-  if (isOnline(to)) return;
+  if (isActive(to)) return;
   const recipient = await loadRecipient(to);
   if (!recipient || recipient.notificationPrefs?.messages === false) return;
-  sendPush(recipient, {
-    body: notificationText(recipient.language, "message", { actorName: sender.username }),
+  if ((recipient.blocked || []).some((b) => b.toString() === sender._id?.toString())) return;
+  sendPushToUser(recipient, {
+    title: sender.username,
+    body: preview || notificationText(recipient.language, "message", { actorName: sender.username }),
     link: `/messages/${conversationId}`,
+    tag: `dm:${conversationId}`,
+    urgent: true,
   }).catch((err) => console.error("❌ Push FCM:", err.message));
 }
 

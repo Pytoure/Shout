@@ -19,8 +19,12 @@ import { useAuth } from "../context/AuthContext";
 import useInfiniteList from "../hooks/useInfiniteList";
 import useShoutActions from "../hooks/useShoutActions";
 import { conversationsApi, postsApi, shoutsApi, usersApi } from "../lib/api";
+import { readCache, writeCache } from "../lib/cache";
+import { sendOrQueue } from "../lib/outbox";
+import { notifyQueued } from "../lib/offlineToast";
 import { compactNumber, plural } from "../lib/format";
-import { enablePush, isPushConfigured } from "../lib/push";
+import { enablePush, pushStatus } from "../lib/push";
+import { imageUrl, videoPoster } from "../lib/media";
 
 function ProfileHeaderSkeleton() {
   return (
@@ -52,11 +56,15 @@ function MediaGrid({ userId }) {
         <Link key={p._id} to={`/post/${p._id}`} className="group relative aspect-square overflow-hidden bg-surface-2">
           {p.mediaType === "video" ? (
             <>
-              <video src={`${p.mediaUrl}#t=0.1`} className="h-full w-full object-cover" muted preload="metadata" playsInline />
+              {videoPoster(p.mediaUrl, 360) ? (
+                <img src={videoPoster(p.mediaUrl, 360)} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />
+              ) : (
+                <video src={`${p.mediaUrl}#t=0.1`} className="h-full w-full object-cover" muted preload="metadata" playsInline />
+              )}
               <Play size={18} className="absolute right-2 top-2 text-white drop-shadow" fill="currentColor" />
             </>
           ) : (
-            <img src={p.mediaUrl} alt={p.caption || ""} className="h-full w-full object-cover" loading="lazy" />
+            <img src={imageUrl(p.mediaUrl, 360)} alt={p.caption || ""} className="h-full w-full object-cover" loading="lazy" decoding="async" />
           )}
           <div className="absolute inset-0 bg-black/0 transition group-hover:bg-black/20" />
         </Link>
@@ -84,22 +92,24 @@ export default function Profile() {
 
   useEffect(() => {
     let alive = true;
-    setProfile(null);
+    const key = `profile:${isMe ? "me" : id}`;
+    setProfile(readCache(key)?.data || null);
     setError(null);
     (isMe ? usersApi.me() : usersApi.get(id))
       .then((p) => {
         if (!alive) return;
         setProfile(p);
+        writeCache(key, p);
         if (isMe) updateUser(p);
       })
-      .catch((err) => alive && setError(err));
+      .catch((err) => alive && !(err.offline && readCache(key)) && setError(err));
     return () => {
       alive = false;
     };
   }, [id, isMe, updateUser]);
 
   const fetchShouts = useCallback((before) => shoutsApi.byUser(profileId, { before }), [profileId]);
-  const shouts = useInfiniteList(fetchShouts, [profileId]);
+  const shouts = useInfiniteList(fetchShouts, [profileId], { cacheKey: `profile-shouts:${profileId}` });
   const { react, remove } = useShoutActions(shouts.setItems, me?._id);
 
   const toggleFollow = async () => {
@@ -108,7 +118,8 @@ export default function Profile() {
     const was = profile.isFollowing;
     setProfile((p) => ({ ...p, isFollowing: !was, followersCount: p.followersCount + (was ? -1 : 1) }));
     try {
-      const res = await usersApi.toggleFollow(profile._id);
+      const { queued, data: res } = await sendOrQueue({ method: "post", url: `/users/follow/${profile._id}` });
+      if (queued) return notifyQueued();
       setProfile((p) => ({ ...p, isFollowing: res.following, followersCount: res.followersCount }));
     } catch (err) {
       setProfile((p) => ({ ...p, isFollowing: was, followersCount: p.followersCount + (was ? 1 : -1) }));
@@ -270,7 +281,7 @@ export default function Profile() {
           <SheetAction icon={UserRound} label={t("Modifier le profil")} onClick={() => { setMenuOpen(false); navigate("/edit-profile"); }} />
           <SheetAction icon={ChartSpline} label={t("Mon GEM émotionnel")} onClick={() => { setMenuOpen(false); navigate("/gem"); }} />
           <SheetAction icon={Settings} label={t("Paramètres et confidentialité")} onClick={() => { setMenuOpen(false); navigate("/settings"); }} />
-          {isPushConfigured() && <SheetAction icon={BellRing} label={t("Activer les notifications push")} onClick={turnOnPush} />}
+          {pushStatus() === "ok" && <SheetAction icon={BellRing} label={t("Activer les notifications push")} onClick={turnOnPush} />}
           <SheetAction icon={LifeBuoy} label={t("Besoin d'aide ?")} onClick={() => { setMenuOpen(false); navigate("/aide"); }} />
           <SheetAction icon={LogOut} label={t("Se déconnecter")} danger onClick={() => { setMenuOpen(false); logout(); }} />
         </div>

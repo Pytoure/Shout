@@ -8,6 +8,7 @@ const router = express.Router();
 router.get("/profile", protect, ctrl.getMe);
 router.put("/profile", protect, imageUpload.single("avatar"), ctrl.updateProfile);
 router.post("/fcm-token", protect, ctrl.registerFcmToken);
+router.post("/push-test", protect, ctrl.testPush);
 router.get("/search", optionalAuth, ctrl.searchUsers);
 router.put("/settings", protect, ctrl.updateSettings);
 router.get("/blocked", protect, ctrl.listBlocked);

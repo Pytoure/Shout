@@ -4,6 +4,7 @@ const express = require("express");
 const helmet = require("helmet");
 const morgan = require("morgan");
 const cors = require("cors");
+const compression = require("compression");
 const http = require("http");
 const mongoose = require("mongoose");
 const multer = require("multer");
@@ -32,6 +33,8 @@ app.use(
     allowedHeaders: ["Content-Type", "Authorization", "X-Shout-Lang"],
   })
 );
+// Réponses compressées : gros gain sur les réseaux mobiles lents.
+app.use(compression({ threshold: 1024 }));
 app.use(require("./services/messages").localizeMessages);
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
@@ -51,6 +54,7 @@ app.use("/api/confide", require("./routes/confideRoutes"));
 app.use("/api/notifications", require("./routes/notificationRoutes"));
 app.use("/api/conversations", require("./routes/conversationRoutes"));
 app.use("/api/mood", require("./routes/moodRoutes"));
+app.use("/api/admin", require("./routes/adminRoutes"));
 app.use("/api", require("./routes/commentRoutes"));
 app.use("/api", require("./routes/moderationRoutes"));
 

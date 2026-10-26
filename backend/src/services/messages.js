@@ -1,5 +1,20 @@
 // Traduction des messages renvoyés par l'API (le français sert de clé).
 const EN = {
+  "Ce compte a été désactivé": "This account has been disabled",
+  "Ton compte est temporairement suspendu": "Your account is temporarily suspended",
+  "Indique une raison": "Please give a reason",
+  "Seul un admin peut désactiver définitivement un compte": "Only an admin can permanently disable an account",
+  "Compte désactivé": "Account disabled",
+  "Compte suspendu": "Account suspended",
+  "Compte réactivé": "Account restored",
+  "Rôle invalide": "Invalid role",
+  "Tu ne peux pas modifier ton propre rôle": "You can't change your own role",
+  "Rôle mis à jour": "Role updated",
+  "Contenus masqués": "Content hidden",
+  "Action invalide": "Invalid action",
+  "Contenu mis à jour": "Content updated",
+  "Le message doit faire entre 1 et 280 caractères": "The message must be 1 to 280 characters",
+  "Annonce envoyée": "Announcement sent",
   "2000 caractères maximum": "2,000 characters maximum",
   "500 caractères maximum": "500 characters maximum",
   "Action impossible": "This action isn't possible",
@@ -71,6 +86,8 @@ const EN = {
   "Écris quelque chose ou enregistre un audio avant de publier": "Write something or record audio before posting",
   "Émotion invalide": "Invalid emotion",
   "Données invalides": "Invalid data",
+  "Les notifications push ne sont pas configurées sur le serveur": "Push notifications aren't configured on the server",
+  "Aucun appareil enregistré pour les notifications": "No device registered for notifications",
 };
 
 const langOf = (req) => {

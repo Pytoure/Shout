@@ -2,6 +2,7 @@ const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const { asyncHandler, HttpError } = require("../utils/http");
 const { safeZone } = require("../services/time");
+const { accountBlock, blockMessage, bootstrapAdmins } = require("../services/accountStatus");
 
 const generateToken = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: "30d" });
 
@@ -60,6 +61,17 @@ exports.loginUser = asyncHandler(async (req, res) => {
   // Message volontairement identique pour ne pas révéler l'existence d'un compte.
   if (!user || !(await user.matchPassword(password))) {
     throw new HttpError(401, "Identifiant ou mot de passe incorrect");
+  }
+
+  const block = accountBlock(user);
+  if (block) {
+    return res.status(403).json({ message: blockMessage(block), code: "account_blocked", status: block.status, until: block.until, reason: block.reason });
+  }
+
+  // Premier accès à la console : les identifiants listés dans ADMIN_EMAILS deviennent admin.
+  if (user.role !== "admin" && bootstrapAdmins().includes(user.emailOrPhone)) {
+    user.role = "admin";
+    await user.save();
   }
 
   res.json(sessionPayload(user));
