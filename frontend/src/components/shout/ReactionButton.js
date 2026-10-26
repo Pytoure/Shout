@@ -4,6 +4,7 @@ import { Heart } from "lucide-react";
 import { REACTIONS, REACTION_MAP } from "../../lib/constants";
 import { compactNumber } from "../../lib/format";
 import { vibrate } from "../../lib/sound";
+import { t } from "../../i18n";
 
 /**
  * Bouton de réaction à la Facebook : un tap = « J'aime » (ou retirer),
@@ -101,14 +102,14 @@ export default function ReactionButton({ myReaction, onReact, size = "md" }) {
         className={`flex select-none items-center gap-1.5 rounded-full font-semibold transition hover:bg-surface-2 active:scale-95 ${
           size === "lg" ? "px-4 py-2 text-[15px]" : "-ml-2 px-2 py-1.5 text-[13px]"
         } ${current ? current.color : "text-muted"}`}
-        aria-label={current ? `Réaction : ${current.label}` : "J'aime"}
+        aria-label={current ? t("Réaction : {label}", { label: current.label }) : t("J'aime")}
       >
         {current ? (
           <span key={current.key} className="animate-pop-in text-[18px] leading-none">{current.emoji}</span>
         ) : (
           <Heart size={18} />
         )}
-        <span>{current ? current.label : "J'aime"}</span>
+        <span>{current ? current.label : t("J'aime")}</span>
       </button>
     </div>
   );

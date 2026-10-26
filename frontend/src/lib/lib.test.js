@@ -48,3 +48,21 @@ describe("applyReaction", () => {
     expect(removed.reactionCounts.soutien).toBe(0);
   });
 });
+
+describe("i18n et notifications", () => {
+  const { t, tp } = require("../i18n");
+  const { notificationText } = require("./notificationText");
+
+  it("interpole les variables", () => {
+    expect(t("Bloquer {name}", { name: "Awa" })).toBe("Bloquer Awa");
+    expect(tp(1, "{n} écho", "{n} échos")).toBe("1 écho");
+    expect(tp(3, "{n} écho", "{n} échos")).toBe("3 échos");
+  });
+
+  it("construit le texte des notifications regroupées", () => {
+    expect(notificationText({ type: "follow", count: 1, data: { actorName: "Kofi" } })).toBe("Kofi a commencé à te suivre");
+    expect(notificationText({ type: "reaction", count: 4, data: { actorName: "Kofi" } })).toBe("Kofi et 3 autres personnes ont réagi à ton shout");
+    expect(notificationText({ type: "comment", count: 1, data: { anonymous: true, actorName: "Kofi", preview: "Courage" } })).toBe("Quelqu'un a répondu à ton shout : « Courage »");
+    expect(notificationText({ type: "system", content: "Ancien format" })).toBe("Ancien format");
+  });
+});

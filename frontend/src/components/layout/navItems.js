@@ -1,8 +1,10 @@
-import { Bell, Clapperboard, HeartHandshake, House } from "lucide-react";
+import { Bell, Clapperboard, HeartHandshake, House, Send } from "lucide-react";
+import { t } from "../../i18n";
 
 export const NAV_ITEMS = [
-  { to: "/landing", label: "Accueil", icon: House },
-  { to: "/videos", label: "Vidéos", icon: Clapperboard },
-  { to: "/meconfier", label: "Me confier", icon: HeartHandshake },
-  { to: "/notifications", label: "Notifications", icon: Bell, badge: "notifications" },
+  { to: "/landing", label: t("Accueil"), icon: House },
+  { to: "/videos", label: t("Vidéos"), icon: Clapperboard },
+  { to: "/meconfier", label: t("Me confier"), icon: HeartHandshake },
+  { to: "/messages", label: t("Messages"), icon: Send, badge: "messages" },
+  { to: "/notifications", label: t("Notifications"), icon: Bell, badge: "notifications" },
 ];

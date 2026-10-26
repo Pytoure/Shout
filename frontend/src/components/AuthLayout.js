@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import Logo from "./ui/Logo";
+import { t } from "../i18n";
 
 /** Mise en page commune connexion / inscription. */
 export default function AuthLayout({ title, subtitle, children, footer }) {
@@ -13,9 +14,9 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
         <div className="relative flex h-full flex-col justify-between p-12 text-white">
           <Link to="/"><Logo className="text-white" /></Link>
           <div>
-            <p className="font-display text-5xl font-extrabold leading-tight">Libère ta voix.<br />Trouve les tiens.</p>
+            <p className="font-display text-5xl font-extrabold leading-tight">{t("Libère ta voix.")}<br />{t("Trouve les tiens.")}</p>
             <p className="mt-4 max-w-md text-lg text-white/80">
-              Un espace bienveillant où chaque émotion compte. Partage, réagis, confie-toi.
+              {t("Un espace bienveillant où chaque émotion compte. Partage, réagis, confie-toi.")}
             </p>
           </div>
         </div>
@@ -67,9 +68,9 @@ export function PasswordField({ value, onChange, show, onToggle, ...rest }) {
         type="button"
         onClick={onToggle}
         className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-3 py-1.5 text-sm font-semibold text-muted hover:text-ink"
-        aria-label={show ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+        aria-label={show ? t("Masquer le mot de passe") : t("Afficher le mot de passe")}
       >
-        {show ? "Masquer" : "Afficher"}
+        {show ? t("Masquer") : t("Afficher")}
       </button>
     </div>
   );

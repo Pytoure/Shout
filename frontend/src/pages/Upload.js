@@ -8,6 +8,7 @@ import { useAuth } from "../context/AuthContext";
 import { postsApi } from "../lib/api";
 import { MEDIA_LIMITS, uploadMedia } from "../lib/cloudinaryUpload";
 import { EMOTIONS } from "../lib/constants";
+import { t } from "../i18n";
 
 const MAX_FILES = 10;
 
@@ -35,17 +36,17 @@ export default function Upload() {
     const accepted = [];
     for (const file of incoming) {
       if (!/^(image|video)\//.test(file.type)) {
-        toast.error(`${file.name} n'est ni une photo ni une vidéo`);
+        toast.error(t("{name} n'est ni une photo ni une vidéo", { name: file.name }));
       } else if (file.size > MEDIA_LIMITS[file.type.startsWith("video") ? "video" : "image"]) {
-        const max = file.type.startsWith("video") ? "100 Mo pour une vidéo" : "10 Mo pour une photo";
-        toast.error(`${file.name} est trop lourd (${max} maximum)`);
+        const max = file.type.startsWith("video") ? t("100 Mo pour une vidéo") : t("10 Mo pour une photo");
+        toast.error(t("{name} est trop lourd ({max} maximum)", { name: file.name, max }));
       } else {
         accepted.push({ file, url: URL.createObjectURL(file), type: file.type.startsWith("video") ? "video" : "image", id: `${file.name}-${file.size}-${Math.random()}` });
       }
     }
     setFiles((prev) => {
       const next = [...prev, ...accepted].slice(0, MAX_FILES);
-      if (prev.length + accepted.length > MAX_FILES) toast(`${MAX_FILES} médias maximum par publication`);
+      if (prev.length + accepted.length > MAX_FILES) toast(t("{n} médias maximum par publication", { n: MAX_FILES }));
       return next;
     });
   };
@@ -86,7 +87,7 @@ export default function Upload() {
       }
       await postsApi.create({ media, caption: caption.trim(), tags, emotions });
       setProgress(100);
-      toast("Publication partagée 🎉");
+      toast(t("Publication partagée 🎉"));
       navigate("/videos", { replace: true });
     } catch (err) {
       toast.error(err.message);
@@ -104,14 +105,14 @@ export default function Upload() {
 
       <div className="mx-auto flex min-h-screen-d max-w-[900px] flex-col overflow-hidden bg-bg sm:min-h-0 sm:rounded-3xl sm:border sm:border-line sm:shadow-card">
         <header className="flex h-14 items-center justify-between border-b border-line px-2 pt-safe">
-          <button className="icon-btn" onClick={step === "details" ? () => setStep("select") : close} aria-label="Retour">
+          <button className="icon-btn" onClick={step === "details" ? () => setStep("select") : close} aria-label={t("Retour")}>
             {step === "details" ? <ArrowLeft size={22} /> : <X size={22} />}
           </button>
-          <span className="font-display text-[17px] font-bold">{step === "select" ? "Nouvelle publication" : "Détails"}</span>
+          <span className="font-display text-[17px] font-bold">{step === "select" ? t("Nouvelle publication") : t("Détails")}</span>
           {step === "select" ? (
-            <button className="btn btn-ghost btn-sm font-bold text-accent" disabled={!files.length} onClick={() => setStep("details")}>Suivant</button>
+            <button className="btn btn-ghost btn-sm font-bold text-accent" disabled={!files.length} onClick={() => setStep("details")}>{t("Suivant")}</button>
           ) : (
-            <button className="btn btn-ghost btn-sm font-bold text-accent" disabled={progress !== null} onClick={publish}>Partager</button>
+            <button className="btn btn-ghost btn-sm font-bold text-accent" disabled={progress !== null} onClick={publish}>{t("Partager")}</button>
           )}
         </header>
 
@@ -132,13 +133,13 @@ export default function Upload() {
           >
             <ImagePlus size={72} strokeWidth={1} className="text-ink" />
             <div>
-              <p className="font-display text-xl font-bold">Partage tes photos et vidéos</p>
-              <p className="mt-1 text-muted">Glisse-les ici ou choisis-les dans ta galerie (10 max · vidéo 100 Mo · photo 10 Mo).</p>
+              <p className="font-display text-xl font-bold">{t("Partage tes photos et vidéos")}</p>
+              <p className="mt-1 text-muted">{t("Glisse-les ici ou choisis-les dans ta galerie (10 max · vidéo 100 Mo · photo 10 Mo).")}</p>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
-              <button className="btn btn-accent btn-md" onClick={() => galleryRef.current?.click()}>Choisir dans la galerie</button>
+              <button className="btn btn-accent btn-md" onClick={() => galleryRef.current?.click()}>{t("Choisir dans la galerie")}</button>
               <button className="btn btn-secondary btn-md sm:hidden" onClick={() => cameraRef.current?.click()}>
-                <Camera size={18} /> Appareil photo
+                <Camera size={18} /> {t("Appareil photo")}
               </button>
             </div>
           </div>
@@ -156,10 +157,10 @@ export default function Upload() {
                 </motion.div>
               </AnimatePresence>
               {index > 0 && (
-                <button className="absolute left-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-black shadow" onClick={() => setIndex(index - 1)} aria-label="Précédent"><ChevronLeft size={18} /></button>
+                <button className="absolute left-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-black shadow" onClick={() => setIndex(index - 1)} aria-label={t("Précédent")}><ChevronLeft size={18} /></button>
               )}
               {index < files.length - 1 && (
-                <button className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-black shadow" onClick={() => setIndex(index + 1)} aria-label="Suivant"><ChevronRight size={18} /></button>
+                <button className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-black shadow" onClick={() => setIndex(index + 1)} aria-label={t("Suivant")}><ChevronRight size={18} /></button>
               )}
               {files.length > 1 && (
                 <div className="absolute bottom-3 flex gap-1">
@@ -177,13 +178,13 @@ export default function Upload() {
                       <button className="h-full w-full" onClick={() => setIndex(i)}>
                         {f.type === "video" ? <video src={f.url} className="h-full w-full object-cover" muted /> : <img src={f.url} alt="" className="h-full w-full object-cover" />}
                       </button>
-                      <button onClick={() => removeFile(f.id)} className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white" aria-label="Retirer">
+                      <button onClick={() => removeFile(f.id)} className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white" aria-label={t("Retirer")}>
                         <X size={12} />
                       </button>
                     </div>
                   ))}
                   {files.length < MAX_FILES && (
-                    <button onClick={() => galleryRef.current?.click()} className="flex aspect-square items-center justify-center rounded-lg border-2 border-dashed border-line text-muted hover:border-accent hover:text-accent" aria-label="Ajouter">
+                    <button onClick={() => galleryRef.current?.click()} className="flex aspect-square items-center justify-center rounded-lg border-2 border-dashed border-line text-muted hover:border-accent hover:text-accent" aria-label={t("Ajouter")}>
                       <Plus size={22} />
                     </button>
                   )}
@@ -198,7 +199,7 @@ export default function Upload() {
                     <textarea
                       value={caption}
                       onChange={(e) => setCaption(e.target.value.slice(0, 2200))}
-                      placeholder="Écris une légende…"
+                      placeholder={t("Écris une légende…")}
                       rows={5}
                       className="w-full resize-none bg-transparent text-[15px] placeholder:text-subtle focus:outline-none"
                       autoFocus
@@ -207,11 +208,11 @@ export default function Upload() {
                   </div>
 
                   <div>
-                    <h3 className="label">Hashtags</h3>
+                    <h3 className="label">{t("Hashtags")}</h3>
                     <div className="flex flex-wrap gap-1.5">
-                      {tags.map((t) => (
-                        <button key={t} onClick={() => setTags(tags.filter((x) => x !== t))} className="chip chip-active !py-1 text-[13px]">
-                          #{t} <X size={12} />
+                      {tags.map((tag) => (
+                        <button key={tag} onClick={() => setTags(tags.filter((x) => x !== tag))} className="chip chip-active !py-1 text-[13px]">
+                          #{tag} <X size={12} />
                         </button>
                       ))}
                     </div>
@@ -225,13 +226,13 @@ export default function Upload() {
                         }
                       }}
                       onBlur={addTag}
-                      placeholder="#vacances, #amis…"
+                      placeholder={t("#vacances, #amis…")}
                       className="input mt-2 !py-2.5"
                     />
                   </div>
 
                   <div>
-                    <h3 className="label">Ambiance (3 max)</h3>
+                    <h3 className="label">{t("Ambiance (3 max)")}</h3>
                     <div className="flex flex-wrap gap-1.5">
                       {EMOTIONS.map((e) => (
                         <button
@@ -247,7 +248,7 @@ export default function Upload() {
                   </div>
 
                   <button className="btn btn-accent btn-lg w-full" onClick={publish} disabled={progress !== null}>
-                    {progress !== null ? `Publication… ${progress}%` : "Partager"}
+                    {progress !== null ? t("Publication… {n} %", { n: progress }) : t("Partager")}
                   </button>
                 </div>
               )}

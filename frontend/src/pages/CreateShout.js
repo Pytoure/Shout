@@ -14,6 +14,7 @@ import useRecorder from "../hooks/useRecorder";
 import { shoutsApi } from "../lib/api";
 import { CATEGORIES, EMOTIONS, SHOUT_MAX_CHARS, getEmotion } from "../lib/constants";
 import { formatDuration } from "../lib/format";
+import { t } from "../i18n";
 
 const DRAFT_KEY = "shout:draft";
 const MAX_RECORD = 60;
@@ -64,7 +65,7 @@ export default function CreateShout() {
   const location = useLocation();
   const { user } = useAuth();
   const draft = useMemo(readDraft, []);
-  const [emotion, setEmotion] = useState(draft.emotion || "");
+  const [emotion, setEmotion] = useState(location.state?.emotion || draft.emotion || "");
   const [category, setCategory] = useState(draft.category || "confession");
   const [publishing, setPublishing] = useState(false);
   const recorder = useRecorder({ maxSeconds: MAX_RECORD });
@@ -74,7 +75,7 @@ export default function CreateShout() {
     extensions: [
       StarterKit.configure({ heading: false, code: false, codeBlock: false, horizontalRule: false, link: false }),
       TextAlign.configure({ types: ["paragraph"] }),
-      Placeholder.configure({ placeholder: wantsVoice ? "Ajoute un mot à ton vocal (facultatif)…" : "Qu'est-ce que tu ressens ?" }),
+      Placeholder.configure({ placeholder: wantsVoice ? t("Ajoute un mot à ton vocal (facultatif)…") : t("Qu'est-ce que tu ressens ?") }),
       CharacterCount,
     ],
     content: draft.content || "",
@@ -111,10 +112,13 @@ export default function CreateShout() {
       form.append("emotion", emotion);
       form.append("category", category);
       if (recorder.file) form.append("audio", recorder.file);
-      await shoutsApi.create(form);
+      const created = await shoutsApi.create(form);
       localStorage.removeItem(DRAFT_KEY);
-      toast("Ton shout est publié ✨");
-      navigate("/landing", { replace: true });
+      toast(t("Ton shout est publié ✨"));
+      navigate("/landing", {
+        replace: true,
+        state: { created: { emotion: created.emotion, resonanceCount: created.resonanceCount, support: created.support } },
+      });
     } catch (err) {
       toast.error(err.message);
       setPublishing(false);
@@ -134,12 +138,12 @@ export default function CreateShout() {
         )}
 
         <header className="relative z-10 flex h-14 items-center justify-between px-2 pt-safe sm:px-3">
-          <button className="icon-btn" onClick={close} aria-label="Fermer">
+          <button className="icon-btn" onClick={close} aria-label={t("Fermer")}>
             <X size={22} />
           </button>
-          <span className="font-display text-[17px] font-bold">Nouveau shout</span>
+          <span className="font-display text-[17px] font-bold">{t("Nouveau shout")}</span>
           <button className="btn btn-primary btn-sm mr-1 min-w-[84px]" disabled={!canPublish} onClick={publish}>
-            {publishing ? <Spinner size={16} /> : "Publier"}
+            {publishing ? <Spinner size={16} /> : t("Publier")}
           </button>
         </header>
 
@@ -149,7 +153,7 @@ export default function CreateShout() {
             <div className="min-w-0 flex-1">
               {current && (
                 <span className="mb-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ backgroundColor: `${current.color}1f`, color: current.color }}>
-                  {current.emoji} se sent {current.label.toLowerCase()}
+                  {current.emoji} {t("se sent {emotion}", { emotion: current.label.toLowerCase() })}
                 </span>
               )}
               <EditorContent editor={editor} />
@@ -168,17 +172,17 @@ export default function CreateShout() {
                   {formatDuration(recorder.seconds)} <span className="font-normal text-muted">/ {formatDuration(MAX_RECORD)}</span>
                 </span>
                 <button className="btn btn-danger btn-sm" onClick={recorder.stop}>
-                  <Square size={14} fill="currentColor" /> Arrêter
+                  <Square size={14} fill="currentColor" /> {t("Arrêter")}
                 </button>
               </div>
             )}
             {recorder.status === "done" && recorder.url && (
               <div className="flex items-center gap-2">
                 <AudioPlayer src={recorder.url} accent={current?.color} className="flex-1" />
-                <button className="icon-btn text-muted" onClick={() => { recorder.reset(); recorder.start(); }} aria-label="Réenregistrer">
+                <button className="icon-btn text-muted" onClick={() => { recorder.reset(); recorder.start(); }} aria-label={t("Réenregistrer")}>
                   <RotateCcw size={19} />
                 </button>
-                <button className="icon-btn text-danger" onClick={recorder.reset} aria-label="Supprimer le vocal">
+                <button className="icon-btn text-danger" onClick={recorder.reset} aria-label={t("Supprimer le vocal")}>
                   <Trash2 size={19} />
                 </button>
               </div>
@@ -186,7 +190,7 @@ export default function CreateShout() {
             {recorder.status === "idle" && wantsVoice && (
               <button onClick={recorder.start} className="flex w-full items-center justify-center gap-3 rounded-2xl border border-dashed border-line py-6 text-[15px] font-semibold text-muted transition hover:border-accent hover:text-accent">
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-danger text-white shadow-lg shadow-danger/30"><Mic size={22} /></span>
-                Appuie pour enregistrer (60 s max)
+                {t("Appuie pour enregistrer (60 s max)")}
               </button>
             )}
             {recorder.error && <p className="mt-2 text-sm text-danger">{recorder.error}</p>}
@@ -195,17 +199,17 @@ export default function CreateShout() {
           {/* Barre d'outils */}
           <div className="mt-4 flex items-center justify-between border-y border-line py-1.5">
             <div className="flex items-center">
-              <ToolButton label="Gras" active={editor?.isActive("bold")} onClick={() => editor?.chain().focus().toggleBold().run()}><Bold size={18} /></ToolButton>
-              <ToolButton label="Italique" active={editor?.isActive("italic")} onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic size={18} /></ToolButton>
-              <ToolButton label="Barré" active={editor?.isActive("strike")} onClick={() => editor?.chain().focus().toggleStrike().run()}><Strikethrough size={18} /></ToolButton>
+              <ToolButton label={t("Gras")} active={editor?.isActive("bold")} onClick={() => editor?.chain().focus().toggleBold().run()}><Bold size={18} /></ToolButton>
+              <ToolButton label={t("Italique")} active={editor?.isActive("italic")} onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic size={18} /></ToolButton>
+              <ToolButton label={t("Barré")} active={editor?.isActive("strike")} onClick={() => editor?.chain().focus().toggleStrike().run()}><Strikethrough size={18} /></ToolButton>
               <span className="mx-1 h-5 w-px bg-line" />
-              <ToolButton label="Aligner à gauche" active={editor?.isActive({ textAlign: "left" })} onClick={() => editor?.chain().focus().setTextAlign("left").run()}><AlignLeft size={18} /></ToolButton>
-              <ToolButton label="Centrer" active={editor?.isActive({ textAlign: "center" })} onClick={() => editor?.chain().focus().setTextAlign("center").run()}><AlignCenter size={18} /></ToolButton>
-              <ToolButton label="Aligner à droite" active={editor?.isActive({ textAlign: "right" })} onClick={() => editor?.chain().focus().setTextAlign("right").run()}><AlignRight size={18} /></ToolButton>
+              <ToolButton label={t("Aligner à gauche")} active={editor?.isActive({ textAlign: "left" })} onClick={() => editor?.chain().focus().setTextAlign("left").run()}><AlignLeft size={18} /></ToolButton>
+              <ToolButton label={t("Centrer")} active={editor?.isActive({ textAlign: "center" })} onClick={() => editor?.chain().focus().setTextAlign("center").run()}><AlignCenter size={18} /></ToolButton>
+              <ToolButton label={t("Aligner à droite")} active={editor?.isActive({ textAlign: "right" })} onClick={() => editor?.chain().focus().setTextAlign("right").run()}><AlignRight size={18} /></ToolButton>
               {recorder.status === "idle" && !wantsVoice && (
                 <>
                   <span className="mx-1 h-5 w-px bg-line" />
-                  <ToolButton label="Enregistrer un vocal" onClick={recorder.start}><Mic size={18} /></ToolButton>
+                  <ToolButton label={t("Enregistrer un vocal")} onClick={recorder.start}><Mic size={18} /></ToolButton>
                 </>
               )}
             </div>
@@ -215,7 +219,7 @@ export default function CreateShout() {
           {/* Émotion */}
           <section className="mt-5">
             <h2 className="mb-2.5 text-[13px] font-semibold uppercase tracking-wide text-muted">
-              Ton émotion {!emotion && <span className="normal-case tracking-normal text-danger">· requis</span>}
+              {t("Ton émotion")} {!emotion && <span className="normal-case tracking-normal text-danger">· {t("requis")}</span>}
             </h2>
             <div className="flex flex-wrap gap-2">
               {EMOTIONS.map((e) => {
@@ -237,7 +241,7 @@ export default function CreateShout() {
 
           {/* Catégorie */}
           <section className="mt-5">
-            <h2 className="mb-2.5 text-[13px] font-semibold uppercase tracking-wide text-muted">Catégorie</h2>
+            <h2 className="mb-2.5 text-[13px] font-semibold uppercase tracking-wide text-muted">{t("Catégorie")}</h2>
             <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
               {CATEGORIES.map((c) => (
                 <button key={c.key} onClick={() => setCategory(c.key)} className={`chip ${category === c.key ? "chip-active" : ""}`} aria-pressed={category === c.key}>

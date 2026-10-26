@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
+import { t } from "../../i18n";
 
 /** Feuille modale : bottom sheet sur mobile, boîte centrée sur desktop. */
 export default function Sheet({ open, onClose, title, children, className = "" }) {
@@ -43,7 +44,7 @@ export default function Sheet({ open, onClose, title, children, className = "" }
             {title && (
               <div className="flex items-center justify-between px-5 pb-2 pt-3">
                 <h2 className="font-display text-lg font-bold">{title}</h2>
-                <button className="icon-btn -mr-2" onClick={onClose} aria-label="Fermer">
+                <button className="icon-btn -mr-2" onClick={onClose} aria-label={t("Fermer")}>
                   <X size={20} />
                 </button>
               </div>

@@ -1,9 +1,12 @@
 import React, { memo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Ellipsis, Link2, Share, Trash2 } from "lucide-react";
+import { Ban, Ellipsis, Flag, Link2, MessageCircle, MessageCircleOff, Share, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "react-toastify";
+import { t } from "../../i18n";
+import { shoutsApi, usersApi } from "../../lib/api";
 import { getCategory, getEmotion } from "../../lib/constants";
-import { fullDate, timeAgo } from "../../lib/format";
+import { compactNumber, fullDate, timeAgo } from "../../lib/format";
+import ReportSheet from "../safety/ReportSheet";
 import Avatar from "../ui/Avatar";
 import Confirm from "../ui/Confirm";
 import Sheet, { SheetAction } from "../ui/Sheet";
@@ -17,7 +20,7 @@ export async function shareLink(path, title = "Shout") {
     if (navigator.share) await navigator.share({ title, url });
     else {
       await navigator.clipboard.writeText(url);
-      toast("Lien copié dans le presse-papiers");
+      toast(t("Lien copié dans le presse-papiers"));
     }
   } catch {
     /* partage annulé */
@@ -37,15 +40,26 @@ export function EmotionChip({ emotion, className = "" }) {
   );
 }
 
-function ShoutCard({ shout, currentUserId, onReact, onDelete, detail = false }) {
+// « Pourquoi je vois ça ? » — transparence de l'algorithme d'écho.
+const REASONS = {
+  resonance: { icon: "🫂", label: "Ressent la même chose que toi" },
+  unanswered: { icon: "🌱", label: "N'a pas encore reçu d'écho" },
+  following: { icon: "👤", label: "Tu suis cette personne" },
+  popular: { icon: "✨", label: "Touche beaucoup de monde" },
+};
+
+function ShoutCard({ shout, currentUserId, onReact, onDelete, onBlockAuthor, detail = false }) {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirm, setConfirm] = useState(null); // "delete" | "block"
+  const [reportOpen, setReportOpen] = useState(false);
+  const [commentsDisabled, setCommentsDisabled] = useState(Boolean(shout.commentsDisabled));
   const author = shout.user || {};
   const authorId = author._id || author.id;
   const isMine = currentUserId && authorId === currentUserId;
   const emotion = getEmotion(shout.emotion);
   const category = getCategory(shout.category);
+  const reason = !detail && REASONS[shout.reason];
 
   const openDetail = (e) => {
     // Ignore les clics venant des portails (menus) et les sélections de texte.
@@ -54,13 +68,41 @@ function ShoutCard({ shout, currentUserId, onReact, onDelete, detail = false }) 
     navigate(`/shout/${shout._id}`);
   };
 
+  const toggleComments = async () => {
+    setMenuOpen(false);
+    try {
+      const res = await shoutsApi.toggleComments(shout._id);
+      setCommentsDisabled(res.commentsDisabled);
+      toast(res.commentsDisabled ? t("Échos désactivés") : t("Échos réactivés"));
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const block = async () => {
+    setConfirm(null);
+    try {
+      await usersApi.toggleBlock(authorId);
+      toast(t("{name} est bloqué·e", { name: author.username }));
+      onBlockAuthor?.(authorId);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
   return (
     <article
       onClick={openDetail}
       className={`relative border-b border-line px-4 transition-colors ${detail ? "py-4" : "cursor-pointer py-3 hover:bg-surface-2/40"}`}
     >
+      {reason && (
+        <p className="mb-1 ml-[52px] flex items-center gap-1.5 text-[12px] font-medium text-subtle" title={t("Pourquoi je vois ça ?")}>
+          <span aria-hidden="true">{reason.icon}</span>
+          {t(reason.label)}
+        </p>
+      )}
       <div className="flex gap-3">
-        <Link to={`/u/${authorId}`} className="shrink-0" aria-label={`Profil de ${author.username}`}>
+        <Link to={`/u/${authorId}`} className="shrink-0" aria-label={t("Profil de {name}", { name: author.username })}>
           <Avatar user={author} size={detail ? "lg" : "md"} />
         </Link>
 
@@ -68,7 +110,7 @@ function ShoutCard({ shout, currentUserId, onReact, onDelete, detail = false }) 
           <div className="flex items-start gap-2">
             <div className={`min-w-0 flex-1 ${detail ? "" : "flex flex-wrap items-center gap-x-1.5"}`}>
               <Link to={`/u/${authorId}`} className="truncate text-[15px] font-bold hover:underline">
-                {author.username || "Utilisateur"}
+                {author.username || t("Utilisateur")}
               </Link>
               {!detail && (
                 <time className="text-[14px] text-muted" dateTime={shout.createdAt} title={fullDate(shout.createdAt)}>
@@ -86,7 +128,7 @@ function ShoutCard({ shout, currentUserId, onReact, onDelete, detail = false }) 
                 e.stopPropagation();
                 setMenuOpen(true);
               }}
-              aria-label="Plus d'options"
+              aria-label={t("Plus d'options")}
             >
               <Ellipsis size={18} />
             </button>
@@ -107,16 +149,26 @@ function ShoutCard({ shout, currentUserId, onReact, onDelete, detail = false }) 
           <div className={`flex items-center justify-between ${detail ? "py-2" : "mt-2"}`}>
             <div className="flex items-center gap-1">
               <ReactionButton myReaction={shout.myReaction} onReact={(type) => onReact?.(shout, type)} size={detail ? "lg" : "md"} />
+              {!detail && (
+                <Link
+                  to={`/shout/${shout._id}#echos`}
+                  className="flex items-center gap-1.5 rounded-full px-2 py-1.5 text-[13px] font-semibold text-muted transition hover:bg-surface-2 active:scale-95"
+                  aria-label={t("Répondre")}
+                >
+                  <MessageCircle size={17} />
+                  {shout.commentsCount > 0 ? compactNumber(shout.commentsCount) : <span className="hidden sm:inline">{t("Répondre")}</span>}
+                </Link>
+              )}
               <button
                 className="flex items-center gap-1.5 rounded-full px-2 py-1.5 text-[13px] font-semibold text-muted transition hover:bg-surface-2 active:scale-95"
                 onClick={(e) => {
                   e.stopPropagation();
                   shareLink(`/shout/${shout._id}`);
                 }}
-                aria-label="Partager"
+                aria-label={t("Partager")}
               >
                 <Share size={17} />
-                <span className="hidden sm:inline">Partager</span>
+                <span className="hidden sm:inline">{t("Partager")}</span>
               </button>
             </div>
             <ReactionSummary counts={shout.reactionCounts} />
@@ -126,39 +178,70 @@ function ShoutCard({ shout, currentUserId, onReact, onDelete, detail = false }) 
 
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)}>
         <div className="py-2">
+          {reason && (
+            <div className="flex items-center gap-3 border-b border-line px-5 pb-3 pt-1 text-[14px] text-muted">
+              <Sparkles size={18} className="shrink-0 text-accent" />
+              <span>
+                <span className="block font-semibold text-ink">{t("Pourquoi je vois ça ?")}</span>
+                {t(reason.label)}. {t("Shout met en avant les émotions proches des tiennes et les personnes qui attendent encore un écho.")}
+              </span>
+            </div>
+          )}
           <SheetAction
             icon={Link2}
-            label="Copier le lien"
+            label={t("Copier le lien")}
             onClick={async () => {
               setMenuOpen(false);
               await navigator.clipboard?.writeText(`${window.location.origin}/shout/${shout._id}`);
-              toast("Lien copié");
+              toast(t("Lien copié"));
             }}
           />
-          {isMine && onDelete && (
-            <SheetAction
-              icon={Trash2}
-              label="Supprimer"
-              danger
-              onClick={() => {
-                setMenuOpen(false);
-                setConfirmOpen(true);
-              }}
-            />
+          {isMine ? (
+            <>
+              <SheetAction
+                icon={commentsDisabled ? MessageCircle : MessageCircleOff}
+                label={commentsDisabled ? t("Réactiver les échos") : t("Désactiver les échos")}
+                onClick={toggleComments}
+              />
+              {onDelete && (
+                <SheetAction icon={Trash2} label={t("Supprimer")} danger onClick={() => { setMenuOpen(false); setConfirm("delete"); }} />
+              )}
+            </>
+          ) : (
+            currentUserId && (
+              <>
+                <SheetAction icon={Flag} label={t("Signaler ce shout")} danger onClick={() => { setMenuOpen(false); setReportOpen(true); }} />
+                <SheetAction icon={Ban} label={t("Bloquer {name}", { name: author.username })} danger onClick={() => { setMenuOpen(false); setConfirm("block"); }} />
+              </>
+            )
           )}
         </div>
       </Sheet>
       <Confirm
-        open={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
+        open={confirm === "delete"}
+        onClose={() => setConfirm(null)}
         onConfirm={() => {
-          setConfirmOpen(false);
+          setConfirm(null);
           onDelete(shout);
         }}
-        title="Supprimer ce shout ?"
-        description="Cette action est définitive. Le shout disparaîtra de ton profil et du fil."
-        confirmLabel="Supprimer"
+        title={t("Supprimer ce shout ?")}
+        description={t("Cette action est définitive. Le shout disparaîtra de ton profil et du fil.")}
+        confirmLabel={t("Supprimer")}
         danger
+      />
+      <Confirm
+        open={confirm === "block"}
+        onClose={() => setConfirm(null)}
+        onConfirm={block}
+        title={t("Bloquer {name} ?", { name: author.username })}
+        description={t("Vous ne verrez plus vos contenus respectifs et ne pourrez plus vous écrire. Cette personne ne sera pas prévenue.")}
+        confirmLabel={t("Bloquer")}
+        danger
+      />
+      <ReportSheet
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+        target={{ type: "shout", id: shout._id }}
       />
     </article>
   );

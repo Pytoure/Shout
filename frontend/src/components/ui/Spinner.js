@@ -1,4 +1,5 @@
 import React from "react";
+import { t } from "../../i18n";
 
 export default function Spinner({ size = 20, className = "" }) {
   return (
@@ -9,7 +10,7 @@ export default function Spinner({ size = 20, className = "" }) {
       viewBox="0 0 24 24"
       fill="none"
       role="status"
-      aria-label="Chargement"
+      aria-label={t("Chargement")}
     >
       <circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.2" strokeWidth="3" />
       <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />

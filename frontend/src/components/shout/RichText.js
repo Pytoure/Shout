@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { sanitizeHtml } from "../../lib/sanitize";
+import { t } from "../../i18n";
 
 /** Contenu HTML assaini, replié au-delà de `clamp` lignes avec « Afficher plus ». */
 export default function RichText({ html, clamp = 0, className = "" }) {
@@ -30,7 +31,7 @@ export default function RichText({ html, clamp = 0, className = "" }) {
             setExpanded(true);
           }}
         >
-          Afficher plus
+          {t("Afficher plus")}
         </button>
       )}
     </div>

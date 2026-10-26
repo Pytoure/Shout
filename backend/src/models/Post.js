@@ -29,6 +29,8 @@ const PostSchema = new mongoose.Schema(
     tags: [TagSchema],
     emotions: [EmotionSchema],
     reactions: { type: [ReactionSchema], default: [] },
+    hidden: { type: Boolean, default: false },
+    reportsCount: { type: Number, default: 0 },
   },
   { timestamps: true }
 );

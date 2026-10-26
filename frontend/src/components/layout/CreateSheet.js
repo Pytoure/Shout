@@ -1,6 +1,7 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import { Feather, Images, Mic } from "lucide-react";
+import { Feather, Images, Mic, SmilePlus } from "lucide-react";
+import { t } from "../../i18n";
 import Sheet, { SheetAction } from "../ui/Sheet";
 
 export default function CreateSheet({ open, onClose }) {
@@ -11,11 +12,12 @@ export default function CreateSheet({ open, onClose }) {
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Créer">
+    <Sheet open={open} onClose={onClose} title={t("Créer")}>
       <div className="pb-4">
-        <SheetAction icon={Feather} label="Shout" description="Exprime ce que tu ressens, en texte" onClick={() => go("/createshout")} />
-        <SheetAction icon={Mic} label="Shout vocal" description="Enregistre ta voix jusqu'à 60 s" onClick={() => go("/createshout", { voice: true })} />
-        <SheetAction icon={Images} label="Photo ou vidéo" description="Partage un moment avec la communauté" onClick={() => go("/upload")} />
+        <SheetAction icon={Feather} label={t("Shout")} description={t("Exprime ce que tu ressens, en texte")} onClick={() => go("/createshout")} />
+        <SheetAction icon={Mic} label={t("Shout vocal")} description={t("Enregistre ta voix jusqu'à 60 s")} onClick={() => go("/createshout", { voice: true })} />
+        <SheetAction icon={Images} label={t("Photo ou vidéo")} description={t("Partage un moment avec la communauté")} onClick={() => go("/upload")} />
+        <SheetAction icon={SmilePlus} label={t("Check-in du jour")} description={t("Note ton humeur, en privé")} onClick={() => go("/checkin")} />
       </div>
     </Sheet>
   );

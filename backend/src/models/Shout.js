@@ -17,6 +17,11 @@ const shoutSchema = new mongoose.Schema(
     emotion: { type: String, enum: EMOTIONS, default: "autre" },
     category: { type: String, enum: CATEGORIES, default: "confession" },
     user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    commentsCount: { type: Number, default: 0 },
+    commentsDisabled: { type: Boolean, default: false },
+    // Modération : masqué automatiquement après plusieurs signalements, ou par un admin.
+    hidden: { type: Boolean, default: false },
+    reportsCount: { type: Number, default: 0 },
     reactions: {
       like: userRefs,
       empathie: userRefs,

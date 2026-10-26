@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Bell, BellRing, CheckCheck, Heart, MessageCircle, Sparkles, UserPlus, X } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Bell, BellRing, CheckCheck, Heart, MessageCircle, Settings, SmilePlus, Sparkles, UserPlus, X } from "lucide-react";
+import { notificationText } from "../lib/notificationText";
 import AppShell from "../components/layout/AppShell";
 import PageHeader from "../components/layout/PageHeader";
 import Avatar from "../components/ui/Avatar";
@@ -9,6 +10,7 @@ import { Skeleton } from "../components/ui/Skeleton";
 import { useNotifications } from "../context/NotificationContext";
 import { timeAgo } from "../lib/format";
 import { enablePush, isPushConfigured } from "../lib/push";
+import { t } from "../i18n";
 
 const TYPE_STYLE = {
   reaction: { icon: Heart, bg: "bg-rose-500" },
@@ -16,6 +18,8 @@ const TYPE_STYLE = {
   message: { icon: MessageCircle, bg: "bg-emerald-500" },
   pair_request: { icon: MessageCircle, bg: "bg-emerald-500" },
   pair_accepted: { icon: MessageCircle, bg: "bg-emerald-500" },
+  comment: { icon: MessageCircle, bg: "bg-accent" },
+  checkin: { icon: SmilePlus, bg: "bg-pink-500" },
   system: { icon: Sparkles, bg: "bg-amber-500" },
 };
 
@@ -40,17 +44,17 @@ function NotificationRow({ notif, onOpen, onRemove }) {
       </div>
       <div className="min-w-0 flex-1 pt-0.5">
         <p className="text-[15px] leading-snug">
-          {notif.content} <span className="whitespace-nowrap text-muted">· {timeAgo(notif.createdAt)}</span>
+          {notificationText(notif)} <span className="whitespace-nowrap text-muted">· {timeAgo(notif.createdAt)}</span>
         </p>
       </div>
-      {!notif.isRead && <span className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-accent" aria-label="Non lue" />}
+      {!notif.isRead && <span className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-accent" aria-label={t("Non lue")} />}
       <button
         onClick={(e) => {
           e.stopPropagation();
           onRemove(notif._id);
         }}
         className="icon-btn h-8 w-8 shrink-0 text-subtle opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
-        aria-label="Supprimer la notification"
+        aria-label={t("Supprimer la notification")}
       >
         <X size={16} />
       </button>
@@ -80,14 +84,19 @@ export default function NotificationsPage() {
   return (
     <AppShell>
       <PageHeader
-        title="Notifications"
+        title={t("Notifications")}
         back={false}
         right={
-          unreadCount > 0 && (
-            <button className="btn btn-ghost btn-sm text-accent" onClick={markAllRead}>
-              <CheckCheck size={17} /> Tout lire
-            </button>
-          )
+          <>
+            {unreadCount > 0 && (
+              <button className="btn btn-ghost btn-sm text-accent" onClick={markAllRead}>
+                <CheckCheck size={17} /> {t("Tout lire")}
+              </button>
+            )}
+            <Link to="/settings#notifications" className="icon-btn" aria-label={t("Réglages des notifications")}>
+              <Settings size={20} />
+            </Link>
+          </>
         }
       />
 
@@ -95,10 +104,10 @@ export default function NotificationsPage() {
         <div className="m-4 flex items-center gap-3 rounded-2xl border border-line p-4">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent"><BellRing size={20} /></span>
           <div className="flex-1 text-[14px]">
-            <p className="font-semibold">Ne rate rien</p>
-            <p className="text-muted">Reçois une alerte quand on réagit à tes shouts.</p>
+            <p className="font-semibold">{t("Ne rate rien")}</p>
+            <p className="text-muted">{t("Reçois une alerte quand on répond à tes shouts. Jamais la nuit, jamais pour rien.")}</p>
           </div>
-          <button className="btn btn-primary btn-sm" onClick={async () => { await enablePush(); setPushAsk(false); }}>Activer</button>
+          <button className="btn btn-primary btn-sm" onClick={async () => { await enablePush(); setPushAsk(false); }}>{t("Activer")}</button>
         </div>
       )}
 
@@ -110,18 +119,18 @@ export default function NotificationsPage() {
           </div>
         ))
       ) : !list.length ? (
-        <EmptyState icon={Bell} title="Rien de neuf pour l'instant" description="Quand quelqu'un réagit à tes shouts ou te suit, tu le verras ici." />
+        <EmptyState icon={Bell} title={t("Rien de neuf pour l'instant")} description={t("Quand quelqu'un réagit à tes shouts ou te suit, tu le verras ici.")} />
       ) : (
         <>
           {fresh.length > 0 && (
             <>
-              <h2 className="px-4 pb-1 pt-4 font-display text-[17px] font-bold">Nouvelles</h2>
+              <h2 className="px-4 pb-1 pt-4 font-display text-[17px] font-bold">{t("Nouvelles")}</h2>
               {fresh.map((n) => <NotificationRow key={n._id} notif={n} onOpen={open} onRemove={remove} />)}
             </>
           )}
           {older.length > 0 && (
             <>
-              <h2 className="px-4 pb-1 pt-5 font-display text-[17px] font-bold">Plus tôt</h2>
+              <h2 className="px-4 pb-1 pt-5 font-display text-[17px] font-bold">{t("Plus tôt")}</h2>
               {older.map((n) => <NotificationRow key={n._id} notif={n} onOpen={open} onRemove={remove} />)}
             </>
           )}

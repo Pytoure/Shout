@@ -13,6 +13,7 @@ import { postsApi, usersApi } from "../lib/api";
 import { REACTIONS, getEmotion } from "../lib/constants";
 import { compactNumber, timeAgo } from "../lib/format";
 import { vibrate } from "../lib/sound";
+import { t } from "../i18n";
 
 function applyPostReaction(post, type) {
   const prev = post.myReaction;
@@ -87,7 +88,7 @@ function Reel({ post, active, muted, onToggleMute, onReact, onFollow, isMe }) {
             onTimeUpdate={(e) => e.currentTarget.duration && setProgress(e.currentTarget.currentTime / e.currentTarget.duration)}
           />
         ) : (
-          <img src={post.mediaUrl} alt={post.caption || "Publication"} className="h-full w-full object-contain" loading="lazy" />
+          <img src={post.mediaUrl} alt={post.caption || t("Publication")} className="h-full w-full object-contain" loading="lazy" />
         )}
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/70 to-transparent" />
@@ -114,7 +115,7 @@ function Reel({ post, active, muted, onToggleMute, onReact, onFollow, isMe }) {
             <span className="text-[13px] text-white/70">· {timeAgo(post.createdAt)}</span>
             {!isMe && author._id && (
               <button onClick={() => onFollow(author._id)} className={`ml-1 rounded-lg border px-3 py-1 text-[13px] font-semibold ${author.isFollowed ? "border-white/30 text-white/80" : "border-white"}`}>
-                {author.isFollowed ? "Abonné" : "Suivre"}
+                {author.isFollowed ? t("Abonné") : t("Suivre")}
               </button>
             )}
           </div>
@@ -125,7 +126,7 @@ function Reel({ post, active, muted, onToggleMute, onReact, onFollow, isMe }) {
           )}
           {(post.tags?.length > 0 || post.emotions?.length > 0) && (
             <div className="mt-2 flex flex-wrap gap-1.5 text-[13px] font-semibold">
-              {post.tags?.map((t) => <span key={t}>#{t}</span>)}
+              {post.tags?.map((tag) => <span key={tag}>#{tag}</span>)}
               {post.emotions?.map((e) => {
                 const emo = getEmotion(e);
                 return <span key={e} className="rounded-full bg-white/15 px-2 backdrop-blur">{emo.emoji} {emo.label}</span>;
@@ -147,12 +148,12 @@ function Reel({ post, active, muted, onToggleMute, onReact, onFollow, isMe }) {
               </button>
             );
           })}
-          <button onClick={() => shareLink(`/post/${post._id}`)} className="flex flex-col items-center gap-0.5" aria-label="Partager">
+          <button onClick={() => shareLink(`/post/${post._id}`)} className="flex flex-col items-center gap-0.5" aria-label={t("Partager")}>
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/20 backdrop-blur-sm"><Share size={22} /></span>
-            <span className="text-[12px] font-semibold">Partager</span>
+            <span className="text-[12px] font-semibold">{t("Partager")}</span>
           </button>
           {isVideo && (
-            <button onClick={onToggleMute} className="flex h-11 w-11 items-center justify-center rounded-full bg-black/20 backdrop-blur-sm" aria-label={muted ? "Activer le son" : "Couper le son"}>
+            <button onClick={onToggleMute} className="flex h-11 w-11 items-center justify-center rounded-full bg-black/20 backdrop-blur-sm" aria-label={muted ? t("Activer le son") : t("Couper le son")}>
               {muted ? <VolumeX size={22} /> : <Volume2 size={22} />}
             </button>
           )}
@@ -163,7 +164,7 @@ function Reel({ post, active, muted, onToggleMute, onReact, onFollow, isMe }) {
             <div className="h-full bg-white" style={{ width: `${progress * 100}%` }} />
           </div>
         )}
-        <span className="sr-only">{totalReactions} réactions</span>
+        <span className="sr-only">{t("{n} réactions", { n: totalReactions })}</span>
       </div>
     </section>
   );
@@ -232,8 +233,8 @@ export default function Videos() {
   return (
     <AppShell immersive>
       <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between p-3 pt-safe text-white sm:hidden">
-        <h1 className="font-display text-xl font-bold drop-shadow">Vidéos</h1>
-        <button className="flex h-10 w-10 items-center justify-center rounded-full" onClick={() => navigate("/upload")} aria-label="Publier">
+        <h1 className="font-display text-xl font-bold drop-shadow">{t("Vidéos")}</h1>
+        <button className="flex h-10 w-10 items-center justify-center rounded-full" onClick={() => navigate("/upload")} aria-label={t("Publier")}>
           <Camera size={24} />
         </button>
       </div>
@@ -243,12 +244,12 @@ export default function Videos() {
       ) : !items.length ? (
         <div className="flex h-full flex-col items-center justify-center px-8 text-center text-white">
           <Clapperboard size={56} strokeWidth={1.2} />
-          <h2 className="mt-5 font-display text-2xl font-bold">{feed.error ? "Impossible de charger les vidéos" : "Rien à voir pour l'instant"}</h2>
-          <p className="mt-2 text-white/70">{feed.error ? feed.error.message : "Partage la première photo ou vidéo de la communauté."}</p>
+          <h2 className="mt-5 font-display text-2xl font-bold">{feed.error ? t("Impossible de charger les vidéos") : t("Rien à voir pour l'instant")}</h2>
+          <p className="mt-2 text-white/70">{feed.error ? feed.error.message : t("Partage la première photo ou vidéo de la communauté.")}</p>
           {feed.error ? (
-            <button className="btn btn-md mt-6 bg-white text-black" onClick={feed.refresh}>Réessayer</button>
+            <button className="btn btn-md mt-6 bg-white text-black" onClick={feed.refresh}>{t("Réessayer")}</button>
           ) : (
-            <button className="btn btn-spark btn-md mt-6" onClick={() => navigate("/upload")}><Plus size={18} /> Publier</button>
+            <button className="btn btn-spark btn-md mt-6" onClick={() => navigate("/upload")}><Plus size={18} /> {t("Publier")}</button>
           )}
         </div>
       ) : (

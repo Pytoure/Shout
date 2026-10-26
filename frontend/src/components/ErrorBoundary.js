@@ -1,5 +1,6 @@
 import React from "react";
 import { LogoMark } from "./ui/Logo";
+import { t } from "../i18n";
 
 export default class ErrorBoundary extends React.Component {
   state = { error: null };
@@ -22,13 +23,13 @@ export default class ErrorBoundary extends React.Component {
       <div className="flex h-screen-d flex-col items-center justify-center px-8 text-center">
         <LogoMark size={56} />
         <h1 className="mt-6 font-display text-2xl font-bold">
-          {isChunkError ? "Une nouvelle version est disponible" : "Oups, quelque chose s'est mal passé"}
+          {isChunkError ? t("Une nouvelle version est disponible") : t("Oups, quelque chose s'est mal passé")}
         </h1>
         <p className="mt-2 max-w-sm text-muted">
-          {isChunkError ? "Recharge la page pour profiter des dernières améliorations." : "Ce n'est pas toi, c'est nous. Recharge la page pour continuer."}
+          {isChunkError ? t("Recharge la page pour profiter des dernières améliorations.") : t("Ce n'est pas toi, c'est nous. Recharge la page pour continuer.")}
         </p>
         <button className="btn btn-primary btn-lg mt-8" onClick={() => window.location.reload()}>
-          Recharger
+          {t("Recharger")}
         </button>
       </div>
     );

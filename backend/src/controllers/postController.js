@@ -1,6 +1,7 @@
 const Post = require("../models/Post");
 const { uploadBuffer, signUpload, isOwnCloudinaryUrl } = require("../config/cloudinary");
 const { notify } = require("../utils/notify");
+const { getHiddenUserIds } = require("../services/blocks");
 const { asyncHandler, HttpError, isValidId, parsePagination } = require("../utils/http");
 
 const { REACTIONS } = Post;
@@ -93,7 +94,9 @@ exports.createPost = asyncHandler(async (req, res) => {
 // --- Fil des posts ---
 exports.getPosts = asyncHandler(async (req, res) => {
   const { limit, before } = parsePagination(req.query, { defaultLimit: 10 });
-  const filter = before ? { createdAt: { $lt: before } } : {};
+  const hiddenUsers = await getHiddenUserIds(req.user?.id);
+  const filter = { hidden: { $ne: true }, ...(hiddenUsers.size ? { userId: { $nin: [...hiddenUsers] } } : {}) };
+  if (before) filter.createdAt = { $lt: before };
   if (req.query.type === "video" || req.query.type === "image") filter.mediaType = req.query.type;
 
   const posts = await populateAuthor(Post.find(filter).sort({ createdAt: -1 }).limit(limit + 1));
@@ -105,7 +108,9 @@ exports.getPosts = asyncHandler(async (req, res) => {
 // --- Posts d'un utilisateur ---
 exports.getUserPosts = asyncHandler(async (req, res) => {
   if (!isValidId(req.params.userId)) throw new HttpError(404, "Utilisateur introuvable");
-  const posts = await populateAuthor(Post.find({ userId: req.params.userId }).sort({ createdAt: -1 }).limit(100));
+  const hiddenUsers = await getHiddenUserIds(req.user?.id);
+  if (hiddenUsers.has(req.params.userId)) return res.json([]);
+  const posts = await populateAuthor(Post.find({ userId: req.params.userId, hidden: { $ne: true } }).sort({ createdAt: -1 }).limit(100));
   res.json(posts.map((p) => formatPost(p, req.user?.id)));
 });
 
@@ -113,7 +118,7 @@ exports.getUserPosts = asyncHandler(async (req, res) => {
 exports.getPost = asyncHandler(async (req, res) => {
   if (!isValidId(req.params.id)) throw new HttpError(404, "Post introuvable");
   const post = await populateAuthor(Post.findById(req.params.id));
-  if (!post) throw new HttpError(404, "Post introuvable");
+  if (!post || post.hidden) throw new HttpError(404, "Post introuvable");
   res.json(formatPost(post, req.user?.id));
 });
 
@@ -145,8 +150,9 @@ exports.reactToPost = asyncHandler(async (req, res) => {
       userId: post.userId.toString(),
       sender: req.user,
       type: "reaction",
-      content: `${req.user.username} a réagi à ta publication`,
+      data: { target: "post", reaction: type },
       link: `/post/${postId}`,
+      groupKey: `reaction:post:${postId}`,
     });
   }
 

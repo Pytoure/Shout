@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import { formatDuration } from "../../lib/format";
+import { t } from "../../i18n";
 
 const BARS = 36;
 
@@ -70,11 +71,11 @@ export default function AudioPlayer({ src, accent = "#2563eb", className = "" })
         onClick={toggle}
         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white shadow-sm transition active:scale-90"
         style={{ backgroundColor: accent }}
-        aria-label={playing ? "Pause" : "Lecture"}
+        aria-label={playing ? t("Pause") : t("Lecture")}
       >
         {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
       </button>
-      <div className="flex h-8 flex-1 cursor-pointer items-center gap-[2px]" onClick={seek} role="slider" aria-label="Progression" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
+      <div className="flex h-8 flex-1 cursor-pointer items-center gap-[2px]" onClick={seek} role="slider" aria-label={t("Progression")} aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
         {wave.map((h, i) => (
           <span
             key={i}

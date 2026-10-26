@@ -13,6 +13,7 @@ exports.getRoom = asyncHandler(async (req, res) => {
   res.json({
     roomId,
     emotion: room.emotion,
+    conversationId: room.conversationId || null,
     messages: messages.map((m) => ({
       _id: m._id,
       roomId,

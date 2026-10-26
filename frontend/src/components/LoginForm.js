@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { authApi } from "../lib/api";
 import AuthLayout, { FormError, PasswordField } from "./AuthLayout";
 import Spinner from "./ui/Spinner";
+import { t } from "../i18n";
 
 export default function LoginForm() {
   const navigate = useNavigate();
@@ -34,14 +35,14 @@ export default function LoginForm() {
 
   return (
     <AuthLayout
-      title="Content de te revoir"
-      subtitle="Connecte-toi pour retrouver ton fil et tes proches."
-      footer={<>Pas encore de compte ? <Link to="/register" className="font-semibold text-accent hover:underline">Inscris-toi</Link></>}
+      title={t("Content de te revoir")}
+      subtitle={t("Connecte-toi pour retrouver ton fil et tes proches.")}
+      footer={<>{t("Pas encore de compte ?")} <Link to="/register" className="font-semibold text-accent hover:underline">{t("Inscris-toi")}</Link></>}
     >
       <FormError>{error}</FormError>
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <div>
-          <label htmlFor="emailOrPhone" className="label">Email ou téléphone</label>
+          <label htmlFor="emailOrPhone" className="label">{t("Email ou téléphone")}</label>
           <input
             id="emailOrPhone"
             name="emailOrPhone"
@@ -55,7 +56,7 @@ export default function LoginForm() {
           />
         </div>
         <div>
-          <label htmlFor="password" className="label">Mot de passe</label>
+          <label htmlFor="password" className="label">{t("Mot de passe")}</label>
           <PasswordField
             id="password"
             name="password"
@@ -67,7 +68,7 @@ export default function LoginForm() {
           />
         </div>
         <button type="submit" disabled={!canSubmit} className="btn btn-primary btn-lg mt-2 w-full">
-          {loading ? <Spinner /> : "Se connecter"}
+          {loading ? <Spinner /> : t("Se connecter")}
         </button>
       </form>
     </AuthLayout>

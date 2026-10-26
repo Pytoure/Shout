@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const { asyncHandler, HttpError } = require("../utils/http");
+const { safeZone } = require("../services/time");
 
 const generateToken = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: "30d" });
 
@@ -13,7 +14,7 @@ const sessionPayload = (user) => ({
 
 // -------------------- INSCRIPTION --------------------
 exports.registerUser = asyncHandler(async (req, res) => {
-  const { username, emailOrPhone, birthDate, gender, password } = req.body;
+  const { username, emailOrPhone, birthDate, gender, password, language, timezone } = req.body;
 
   if (!username?.trim() || !emailOrPhone?.trim() || !password) {
     throw new HttpError(400, "Nom d'utilisateur, identifiant et mot de passe sont requis");
@@ -36,6 +37,8 @@ exports.registerUser = asyncHandler(async (req, res) => {
     birthDate: birthDate || undefined,
     gender: User.GENDERS.includes(gender) ? gender : "autre",
     password,
+    language: User.LANGUAGES.includes(language) ? language : "fr",
+    timezone: safeZone(timezone || "UTC"),
   });
 
   res.status(201).json(sessionPayload(user));

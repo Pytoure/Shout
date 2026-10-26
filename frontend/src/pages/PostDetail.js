@@ -15,6 +15,7 @@ import { useAuth } from "../context/AuthContext";
 import { postsApi, usersApi } from "../lib/api";
 import { REACTIONS, getEmotion } from "../lib/constants";
 import { fullDate, timeAgo } from "../lib/format";
+import { t } from "../i18n";
 
 export default function PostDetail() {
   const { id } = useParams();
@@ -37,7 +38,7 @@ export default function PostDetail() {
 
   const requireAuth = () => {
     if (isAuthenticated) return true;
-    toast("Connecte-toi pour interagir");
+    toast(t("Connecte-toi pour interagir"));
     navigate("/login", { state: { from: `/post/${id}` } });
     return false;
   };
@@ -77,7 +78,7 @@ export default function PostDetail() {
     setConfirmOpen(false);
     try {
       await postsApi.remove(post._id);
-      toast("Publication supprimée");
+      toast(t("Publication supprimée"));
       navigate("/profile", { replace: true });
     } catch (err) {
       toast.error(err.message);
@@ -88,9 +89,9 @@ export default function PostDetail() {
 
   return (
     <MaybeShell>
-      <PageHeader title="Publication" />
+      <PageHeader title={t("Publication")} />
       {error ? (
-        <EmptyState icon={ImageOff} title="Publication introuvable" description="Elle a peut-être été supprimée." action={<Link to="/" className="btn btn-primary btn-md">Retour</Link>} />
+        <EmptyState icon={ImageOff} title={t("Publication introuvable")} description={t("Elle a peut-être été supprimée.")} action={<Link to="/" className="btn btn-primary btn-md">{t("Retour")}</Link>} />
       ) : !post ? (
         <div>
           <div className="flex items-center gap-3 p-4"><Skeleton className="h-9 w-9 rounded-full" /><Skeleton className="h-4 w-32" /></div>
@@ -104,18 +105,18 @@ export default function PostDetail() {
               <Link to={`/u/${post.user?._id}`} className="text-[15px] font-semibold hover:underline">{post.user?.username}</Link>
               {!isMine && post.user && (
                 <button onClick={follow} className={`ml-2 text-[14px] font-semibold ${post.user.isFollowed ? "text-muted" : "text-accent"}`}>
-                  · {post.user.isFollowed ? "Abonné" : "Suivre"}
+                  · {post.user.isFollowed ? t("Abonné") : t("Suivre")}
                 </button>
               )}
             </div>
-            <button className="icon-btn" onClick={() => setMenuOpen(true)} aria-label="Options"><Ellipsis size={20} /></button>
+            <button className="icon-btn" onClick={() => setMenuOpen(true)} aria-label={t("Options")}><Ellipsis size={20} /></button>
           </div>
 
           <div className="flex max-h-[80vh] items-center justify-center bg-black">
             {post.mediaType === "video" ? (
               <video src={post.mediaUrl} controls playsInline className="max-h-[80vh] w-full" />
             ) : (
-              <img src={post.mediaUrl} alt={post.caption || "Publication"} className="max-h-[80vh] w-full object-contain" />
+              <img src={post.mediaUrl} alt={post.caption || t("Publication")} className="max-h-[80vh] w-full object-contain" />
             )}
           </div>
 
@@ -134,7 +135,7 @@ export default function PostDetail() {
                   </button>
                 ))}
               </div>
-              <button className="icon-btn" onClick={() => shareLink(`/post/${post._id}`)} aria-label="Partager"><Share size={21} /></button>
+              <button className="icon-btn" onClick={() => shareLink(`/post/${post._id}`)} aria-label={t("Partager")}><Share size={21} /></button>
             </div>
             <ReactionSummary counts={post.reactionCounts} className="mt-1" />
 
@@ -146,7 +147,7 @@ export default function PostDetail() {
             )}
             {(post.tags?.length > 0 || post.emotions?.length > 0) && (
               <div className="mt-2 flex flex-wrap gap-1.5 text-[14px]">
-                {post.tags.map((t) => <span key={t} className="font-medium text-accent">#{t}</span>)}
+                {post.tags.map((tag) => <span key={tag} className="font-medium text-accent">#{tag}</span>)}
                 {post.emotions.map((e) => {
                   const emo = getEmotion(e);
                   return <span key={e} className="rounded-full px-2 text-[13px] font-semibold" style={{ backgroundColor: `${emo.color}1f`, color: emo.color }}>{emo.emoji} {emo.label}</span>;
@@ -160,11 +161,11 @@ export default function PostDetail() {
 
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)}>
         <div className="py-2">
-          <SheetAction icon={Link2} label="Copier le lien" onClick={async () => { setMenuOpen(false); await navigator.clipboard?.writeText(window.location.href); toast("Lien copié"); }} />
-          {isMine && <SheetAction icon={Trash2} label="Supprimer" danger onClick={() => { setMenuOpen(false); setConfirmOpen(true); }} />}
+          <SheetAction icon={Link2} label={t("Copier le lien")} onClick={async () => { setMenuOpen(false); await navigator.clipboard?.writeText(window.location.href); toast(t("Lien copié")); }} />
+          {isMine && <SheetAction icon={Trash2} label={t("Supprimer")} danger onClick={() => { setMenuOpen(false); setConfirmOpen(true); }} />}
         </div>
       </Sheet>
-      <Confirm open={confirmOpen} onClose={() => setConfirmOpen(false)} onConfirm={remove} title="Supprimer la publication ?" description="Cette action est définitive." confirmLabel="Supprimer" danger />
+      <Confirm open={confirmOpen} onClose={() => setConfirmOpen(false)} onConfirm={remove} title={t("Supprimer la publication ?")} description={t("Cette action est définitive.")} confirmLabel={t("Supprimer")} danger />
     </MaybeShell>
   );
 }

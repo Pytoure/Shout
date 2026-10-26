@@ -6,6 +6,7 @@ import "react-toastify/dist/ReactToastify.css";
 import { AuthProvider } from "./context/AuthContext";
 import { SocketProvider } from "./context/SocketContext";
 import { NotificationProvider } from "./context/NotificationContext";
+import { MessagesProvider } from "./context/MessagesContext";
 import ErrorBoundary from "./components/ErrorBoundary";
 import ProtectedRoute, { PublicOnlyRoute } from "./components/ProtectedRoute";
 import Splash from "./components/Splash";
@@ -27,6 +28,13 @@ const NotificationsPage = lazy(() => import("./pages/NotificationsPage"));
 const ShoutDetail = lazy(() => import("./pages/ShoutDetail"));
 const PostDetail = lazy(() => import("./pages/PostDetail"));
 const NotFound = lazy(() => import("./pages/NotFound"));
+const Help = lazy(() => import("./pages/Help"));
+const Settings = lazy(() => import("./pages/Settings"));
+const Checkin = lazy(() => import("./pages/Checkin"));
+const Messages = lazy(() => import("./pages/Messages"));
+const NewMessage = lazy(() => import("./pages/NewMessage"));
+const Conversation = lazy(() => import("./pages/Conversation"));
+const AdminModeration = lazy(() => import("./pages/AdminModeration"));
 
 const protectedRoutes = [
   ["/landing", Landing],
@@ -40,6 +48,12 @@ const protectedRoutes = [
   ["/chatconfie", ChatConfie],
   ["/gem", GEM],
   ["/notifications", NotificationsPage],
+  ["/settings", Settings],
+  ["/checkin", Checkin],
+  ["/messages", Messages],
+  ["/messages/new", NewMessage],
+  ["/messages/:id", Conversation],
+  ["/admin/moderation", AdminModeration],
 ];
 
 export default function App() {
@@ -48,6 +62,7 @@ export default function App() {
       <AuthProvider>
         <SocketProvider>
           <NotificationProvider>
+            <MessagesProvider>
             <BrowserRouter>
               <Suspense fallback={<Splash />}>
                 <Routes>
@@ -59,6 +74,7 @@ export default function App() {
                   {/* Pages partageables, visibles sans compte */}
                   <Route path="/shout/:id" element={<ShoutDetail />} />
                   <Route path="/post/:id" element={<PostDetail />} />
+                  <Route path="/aide" element={<Help />} />
 
                   {protectedRoutes.map(([path, Page]) => (
                     <Route key={path} path={path} element={<ProtectedRoute><Page /></ProtectedRoute>} />
@@ -68,6 +84,7 @@ export default function App() {
                 </Routes>
               </Suspense>
             </BrowserRouter>
+            </MessagesProvider>
             <ToastContainer
               position="top-center"
               autoClose={2800}
