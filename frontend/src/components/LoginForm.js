@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { authApi } from "../lib/api";
+import GoogleSignIn, { OrDivider } from "./GoogleSignIn";
 import AuthLayout, { FormError, PasswordField } from "./AuthLayout";
 import Spinner from "./ui/Spinner";
 import { t } from "../i18n";
@@ -40,6 +41,8 @@ export default function LoginForm() {
       footer={<>{t("Pas encore de compte ?")} <Link to="/register" className="font-semibold text-accent hover:underline">{t("Inscris-toi")}</Link></>}
     >
       <FormError>{error}</FormError>
+      <GoogleSignIn onError={setError} />
+      <OrDivider />
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <div>
           <label htmlFor="emailOrPhone" className="label">{t("Email ou téléphone")}</label>

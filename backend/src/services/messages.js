@@ -1,5 +1,9 @@
 // Traduction des messages renvoyés par l'API (le français sert de clé).
 const EN = {
+  "La connexion avec Google n'est pas encore disponible": "Sign in with Google isn't available yet",
+  "Connexion Google invalide, réessaie": "Google sign-in failed, please try again",
+  "Ton compte Google n'a pas d'adresse e-mail vérifiée": "Your Google account has no verified email address",
+  "Ton nom doit faire entre 2 et 30 caractères": "Your name must be 2 to 30 characters",
   "Aucun enregistrement reçu": "No recording received",
   "Trop de messages vocaux, réessaie dans quelques minutes": "Too many voice messages, try again in a few minutes",
   "Message vocal invalide": "Invalid voice message",

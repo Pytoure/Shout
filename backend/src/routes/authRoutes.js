@@ -1,5 +1,5 @@
 const express = require("express");
-const { registerUser, loginUser, logoutUser } = require("../controllers/authController");
+const { registerUser, loginUser, logoutUser, googleAuth } = require("../controllers/authController");
 const { protect } = require("../middleware/authMiddleware");
 const rateLimit = require("../middleware/rateLimit");
 
@@ -12,6 +12,7 @@ const authLimiter = rateLimit({
 
 router.post("/register", authLimiter, registerUser);
 router.post("/login", authLimiter, loginUser);
+router.post("/google", authLimiter, googleAuth);
 router.post("/logout", protect, logoutUser);
 
 module.exports = router;
