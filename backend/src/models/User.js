@@ -79,6 +79,8 @@ userSchema.virtual("isMinor").get(function () {
 // Représentation publique d'un utilisateur (jamais de secret).
 userSchema.methods.toPublic = function (viewerId) {
   const followers = this.followers || [];
+  // Valeurs distinctes : un doublon éventuel ne gonfle jamais un compteur.
+  const distinct = (list) => new Set(list.map((f) => String(f._id || f))).size;
   return {
     _id: this._id,
     id: this._id,
@@ -87,8 +89,8 @@ userSchema.methods.toPublic = function (viewerId) {
     bio: this.bio,
     gender: this.gender,
     createdAt: this.createdAt,
-    followersCount: followers.length,
-    followingCount: (this.following || []).length,
+    followersCount: distinct(followers),
+    followingCount: distinct(this.following || []),
     isFollowing: viewerId ? followers.some((f) => (f._id || f).toString() === viewerId) : false,
   };
 };

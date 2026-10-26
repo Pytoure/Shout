@@ -196,3 +196,23 @@ test("cercles : public, adhésion, hôte, muet", () => {
   assert.equal(isMuted({ mutedUntil: new Date(Date.now() + 60000) }), true);
   assert.equal(isMuted({ mutedUntil: null }), false);
 });
+
+// ---------------------------------------------------------------- Abonnements
+const { rebuildFollowGraph } = require("../src/services/follows");
+
+test("abonnements : graphe cohérent malgré des données abîmées", () => {
+  const users = [
+    // A suit B (enregistré des deux côtés), A en double, A se suit lui-même, A suit un compte supprimé.
+    { _id: "A", following: ["B", "B", "A", "ghost"], followers: [] },
+    // B : le lien de A est bien présent ; C suit B mais seul B l'a enregistré (lien à moitié écrit).
+    { _id: "B", following: [], followers: ["A", "C"] },
+    // C suit D, mais D a bloqué C : le lien ne compte pas.
+    { _id: "C", following: ["D"], followers: [] },
+    { _id: "D", following: [], followers: ["C"], blocked: ["C"] },
+  ];
+  const g = rebuildFollowGraph(users);
+  assert.deepEqual(g.get("A"), { following: ["B"], followers: [] });
+  assert.deepEqual(g.get("B").followers.sort(), ["A", "C"]);
+  assert.deepEqual(g.get("C"), { following: ["B"], followers: [] });
+  assert.deepEqual(g.get("D"), { following: [], followers: [] });
+});

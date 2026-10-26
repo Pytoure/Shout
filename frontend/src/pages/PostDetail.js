@@ -12,8 +12,9 @@ import EmptyState from "../components/ui/EmptyState";
 import Sheet, { SheetAction } from "../components/ui/Sheet";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
-import { postsApi, usersApi } from "../lib/api";
+import { postsApi } from "../lib/api";
 import { sendOrQueue } from "../lib/outbox";
+import { toggleFollow } from "../lib/follow";
 import { notifyQueued } from "../lib/offlineToast";
 import { REACTIONS, getEmotion } from "../lib/constants";
 import { fullDate, timeAgo } from "../lib/format";
@@ -70,8 +71,8 @@ export default function PostDetail() {
     const was = post.user.isFollowed;
     setPost((p) => ({ ...p, user: { ...p.user, isFollowed: !was } }));
     try {
-      const res = await usersApi.toggleFollow(post.user._id);
-      setPost((p) => ({ ...p, user: { ...p.user, isFollowed: res.following } }));
+      const res = await toggleFollow(post.user._id);
+      if (!res.queued) setPost((p) => ({ ...p, user: { ...p.user, isFollowed: res.following } }));
     } catch (err) {
       setPost((p) => ({ ...p, user: { ...p.user, isFollowed: was } }));
       toast.error(err.message);

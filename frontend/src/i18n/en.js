@@ -478,6 +478,7 @@ const EN = {
   "Vous vous êtes révélés : retrouvez-vous dans vos messages privés 💬": "You both revealed yourselves: continue in your direct messages 💬",
   "Vous êtes connectés": "You're connected",
   "Vu": "Seen",
+  "abonnement": "following",
   "abonnements": "following",
   "abonné": "follower",
   "abonnés": "followers",
