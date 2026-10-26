@@ -7,6 +7,7 @@ import AppShell from "../components/layout/AppShell";
 import InfiniteSentinel from "../components/InfiniteSentinel";
 import CheckinCard from "../components/mood/CheckinCard";
 import SupportSheet from "../components/safety/SupportSheet";
+import PushPrompt, { shouldAskPush } from "../components/push/PushPrompt";
 import ShoutCard from "../components/shout/ShoutCard";
 import Avatar from "../components/ui/Avatar";
 import EmptyState from "../components/ui/EmptyState";
@@ -107,6 +108,7 @@ export default function Landing() {
   const [filter, setFilter] = useState("all");
   const [pending, setPending] = useState([]);
   const [supportOpen, setSupportOpen] = useState(false);
+  const [pushAsk, setPushAsk] = useState(false);
   const echoMode = tab === "all" && filter === "all";
 
   const fetchPage = useCallback(
@@ -123,7 +125,7 @@ export default function Landing() {
     [tab, filter, echoMode]
   );
 
-  const feed = useInfiniteList(fetchPage, [tab, filter]);
+  const feed = useInfiniteList(fetchPage, [tab, filter], { cacheKey: `feed:${tab}:${filter}` });
   const { react, remove, hideAuthor } = useShoutActions(feed.setItems, user?._id);
 
   // Retour d'une publication : « tu n'es pas seul·e », et soutien si besoin.
@@ -140,6 +142,8 @@ export default function Landing() {
       );
     }
     if (created.support) setTimeout(() => setSupportOpen(true), 600);
+    // Moment idéal pour proposer le push : on vient de partager et on attend des réponses.
+    else if (shouldAskPush()) setTimeout(() => setPushAsk(true), 1500);
   }, [location, navigate]);
 
   // Nouveaux shouts en direct : insérés si on est en haut du fil, sinon derrière une pastille (comme X).
@@ -277,6 +281,7 @@ export default function Landing() {
       {!feed.loading && !feed.hasMore && feed.items.length > 0 && echoMode && <CaughtUp onHelp={() => changeFilter("unanswered")} />}
 
       <SupportSheet open={supportOpen} onClose={() => setSupportOpen(false)} />
+      <PushPrompt variant="sheet" open={pushAsk} onClose={() => setPushAsk(false)} reason={t("Veux-tu être prévenu·e quand quelqu'un répond à ton shout ?")} />
     </AppShell>
   );
 }

@@ -7,6 +7,7 @@ import PageHeader from "../components/layout/PageHeader";
 import Spinner from "../components/ui/Spinner";
 import { locale, t } from "../i18n";
 import { moodApi } from "../lib/api";
+import { sendOrQueue } from "../lib/outbox";
 import { EMOTIONS, getEmotion } from "../lib/constants";
 
 export default function Checkin() {
@@ -33,8 +34,8 @@ export default function Checkin() {
     if (!emotion || saving) return;
     setSaving(true);
     try {
-      await moodApi.checkin({ emotion, note });
-      toast(t("Check-in enregistré 💛"));
+      const { queued } = await sendOrQueue({ method: "post", url: "/mood", data: { emotion, note } });
+      toast(queued ? t("Check-in enregistré, il sera synchronisé au retour du réseau 💛") : t("Check-in enregistré 💛"));
       const e = getEmotion(emotion);
       navigate(e.score <= -2 ? "/meconfier" : "/gem", { replace: true });
     } catch (err) {

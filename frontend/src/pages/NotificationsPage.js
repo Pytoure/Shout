@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Bell, BellRing, CheckCheck, Heart, MessageCircle, Settings, SmilePlus, Sparkles, UserPlus, X } from "lucide-react";
+import { Bell, CheckCheck, Heart, MessageCircle, Settings, SmilePlus, Sparkles, UserPlus, X } from "lucide-react";
 import { notificationText } from "../lib/notificationText";
 import AppShell from "../components/layout/AppShell";
 import PageHeader from "../components/layout/PageHeader";
@@ -9,7 +9,7 @@ import EmptyState from "../components/ui/EmptyState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useNotifications } from "../context/NotificationContext";
 import { timeAgo } from "../lib/format";
-import { enablePush, isPushConfigured } from "../lib/push";
+import PushPrompt from "../components/push/PushPrompt";
 import { t } from "../i18n";
 
 const TYPE_STYLE = {
@@ -65,9 +65,6 @@ function NotificationRow({ notif, onOpen, onRemove }) {
 export default function NotificationsPage() {
   const navigate = useNavigate();
   const { list, unreadCount, loading, refresh, markRead, markAllRead, remove } = useNotifications();
-  const [pushAsk, setPushAsk] = useState(
-    () => isPushConfigured() && typeof Notification !== "undefined" && Notification.permission === "default"
-  );
 
   useEffect(() => {
     refresh();
@@ -100,16 +97,7 @@ export default function NotificationsPage() {
         }
       />
 
-      {pushAsk && (
-        <div className="m-4 flex items-center gap-3 rounded-2xl border border-line p-4">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent"><BellRing size={20} /></span>
-          <div className="flex-1 text-[14px]">
-            <p className="font-semibold">{t("Ne rate rien")}</p>
-            <p className="text-muted">{t("Reçois une alerte quand on répond à tes shouts. Jamais la nuit, jamais pour rien.")}</p>
-          </div>
-          <button className="btn btn-primary btn-sm" onClick={async () => { await enablePush(); setPushAsk(false); }}>{t("Activer")}</button>
-        </div>
-      )}
+      <PushPrompt reason={t("Ne rate aucune réponse")} />
 
       {loading && !list.length ? (
         Array.from({ length: 6 }, (_, i) => (

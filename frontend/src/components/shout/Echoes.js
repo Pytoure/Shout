@@ -7,6 +7,8 @@ import { useAuth } from "../../context/AuthContext";
 import { useSocket, useSocketEvent } from "../../context/SocketContext";
 import { t, tp } from "../../i18n";
 import { commentsApi } from "../../lib/api";
+import { sendOrQueue } from "../../lib/outbox";
+import { notifyQueued } from "../../lib/offlineToast";
 import { timeAgo } from "../../lib/format";
 import ReportSheet from "../safety/ReportSheet";
 import Avatar from "../ui/Avatar";
@@ -20,6 +22,14 @@ const STARTERS = [
 ];
 const MAX = 500;
 
+// Ajoute un écho sans doublon ; remplace la version « en attente » envoyée hors ligne.
+function upsertEcho(list, echo) {
+  if (list.some((c) => c._id === echo._id)) return list;
+  const pending = list.findIndex((c) => c.pending && c.isMine && c.content === echo.content);
+  if (pending !== -1 && echo.isMine) return list.map((c, i) => (i === pending ? echo : c));
+  return [...list, echo];
+}
+
 function Echo({ echo, onDelete, onReport }) {
   const anonymous = !echo.user;
   return (
@@ -28,7 +38,7 @@ function Echo({ echo, onDelete, onReport }) {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, height: 0 }}
-      className="group flex gap-3 px-4 py-3"
+      className={`group flex gap-3 px-4 py-3 ${echo.pending ? "opacity-60" : ""}`}
     >
       {anonymous ? (
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-3 text-base">🎭</span>
@@ -43,7 +53,7 @@ function Echo({ echo, onDelete, onReport }) {
             <Link to={`/u/${echo.user._id}`} className="font-semibold hover:underline">{echo.user.username}</Link>
           )}
           {echo.isMine && echo.anonymous && <span className="ml-1.5 text-[12px] text-subtle">({t("toi, en anonyme")})</span>}
-          <span className="text-muted"> · {timeAgo(echo.createdAt)}</span>
+          <span className="text-muted"> · {echo.queued ? t("En attente de réseau") : timeAgo(echo.createdAt)}</span>
         </p>
         <p className="mt-0.5 whitespace-pre-wrap break-words text-[15px] leading-snug">{echo.content}</p>
       </div>
@@ -101,9 +111,11 @@ export default function Echoes({ shout, onCountChange }) {
     };
   }, [socket, shout._id]);
 
-  useSocketEvent("commentAdded", (echo) => {
-    if (echo.shout !== shout._id) return;
-    setItems((list) => (list.some((c) => c._id === echo._id) ? list : [...list, echo]));
+  useSocketEvent("commentAdded", (incoming) => {
+    if (incoming.shout !== shout._id) return;
+    const mine = incoming.authorId === user?._id;
+    const echo = mine ? { ...incoming, user: incoming.anonymous ? null : user, isMine: true, canDelete: true } : incoming;
+    setItems((list) => upsertEcho(list, echo));
   });
   useSocketEvent("commentRemoved", ({ commentId }) => setItems((list) => list.filter((c) => c._id !== commentId)));
 
@@ -130,16 +142,22 @@ export default function Echoes({ shout, onCountChange }) {
     const content = text.trim();
     if (!content || sending) return;
     setSending(true);
+    const tmp = { _id: `tmp-${Date.now()}`, content, anonymous, user: anonymous ? null : user, isMine: true, canDelete: false, pending: true, createdAt: new Date().toISOString() };
     try {
-      const echo = await commentsApi.create(shout._id, { content, anonymous });
-      setItems((list) => [...list, echo]);
+      const { queued, data: echo } = await sendOrQueue({ method: "post", url: `/shouts/${shout._id}/comments`, data: { content, anonymous } });
       setText("");
+      if (queued) {
+        setItems((list) => [...list, { ...tmp, queued: true }]);
+        notifyQueued();
+      } else {
+        setItems((list) => upsertEcho(list, echo));
+      }
     } catch (err) {
       toast.error(err.message);
     } finally {
       setSending(false);
     }
-  }, [text, sending, shout._id, anonymous]);
+  }, [text, sending, shout._id, anonymous, user]);
 
   const remove = async (echo) => {
     setItems((list) => list.filter((c) => c._id !== echo._id));

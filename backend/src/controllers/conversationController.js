@@ -139,7 +139,7 @@ async function appendMessage(conv, senderId, text, { notifyPush = true } = {}) {
   emitToUser(senderId.toString(), "dm:message", payload);
   if (notifyPush) {
     const sender = await User.findById(senderId).select("username").lean();
-    pushDirectMessage(otherId, sender, conv._id);
+    pushDirectMessage(otherId, sender, conv._id, text.slice(0, 120));
   }
   return message;
 }

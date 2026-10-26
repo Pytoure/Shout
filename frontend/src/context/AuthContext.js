@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { toast } from "react-toastify";
 import { authApi, tokenStore, usersApi } from "../lib/api";
 import { lang, t, timezone } from "../i18n";
+import { clearCache } from "../lib/cache";
 
 const AuthContext = createContext(null);
 const USER_KEY = "user";
@@ -35,6 +36,9 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem(USER_KEY);
     localStorage.removeItem("userId");
     sessionStorage.removeItem("confideRoom");
+    // Données hors ligne et actions en attente appartiennent au compte qui se déconnecte.
+    clearCache();
+    localStorage.removeItem("shout:outbox");
     setToken(null);
     setUser(null);
   }, []);
@@ -51,7 +55,7 @@ export const AuthProvider = ({ children }) => {
   const logout = useCallback(async () => {
     const fcmToken = localStorage.getItem("fcmToken");
     authApi.logout(fcmToken).catch(() => {});
-    localStorage.removeItem("fcmToken");
+    import("../lib/push").then((m) => m.disablePush());
     clearSession();
   }, [clearSession]);
 

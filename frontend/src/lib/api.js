@@ -22,10 +22,24 @@ http.interceptors.request.use((config) => {
   return config;
 });
 
+const RETRYABLE_STATUS = [502, 503, 504];
+const MAX_RETRIES = 3;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 http.interceptors.response.use(
   (res) => res.data,
-  (error) => {
+  async (error) => {
+    const config = error.config || {};
     const status = error.response?.status;
+
+    // Lectures : nouvelles tentatives avec attente croissante (réseau instable, serveur qui se réveille).
+    const retryable = !error.response || RETRYABLE_STATUS.includes(status);
+    if (config.method === "get" && retryable && !config.noRetry && (config.__retries || 0) < MAX_RETRIES && navigator.onLine !== false) {
+      config.__retries = (config.__retries || 0) + 1;
+      await sleep(800 * 2 ** (config.__retries - 1));
+      return http(config);
+    }
+
     const message =
       error.response?.data?.message ||
       (error.code === "ECONNABORTED"
@@ -35,11 +49,13 @@ http.interceptors.response.use(
         : t("Une erreur est survenue"));
 
     // Session expirée : on prévient l'AuthContext (sauf pendant la connexion).
-    if (status === 401 && !error.config?.url?.startsWith("/auth/")) {
+    if (status === 401 && !config.url?.startsWith("/auth/")) {
       window.dispatchEvent(new Event("shout:unauthorized"));
     }
     const err = new Error(message);
     err.status = status;
+    // Aucune réponse : hors ligne ou réseau coupé (la requête peut être mise en file d'attente).
+    err.offline = !error.response;
     return Promise.reject(err);
   }
 );
@@ -64,6 +80,7 @@ export const usersApi = {
   update: (formData) => http.put("/users/profile", formData),
   toggleFollow: (id) => http.post(`/users/follow/${id}`),
   registerFcmToken: (token) => http.post("/users/fcm-token", { token }),
+  testPush: () => http.post("/users/push-test"),
   updateSettings: (settings) => http.put("/users/settings", settings),
   toggleBlock: (id) => http.post(`/users/block/${id}`),
   blocked: () => http.get("/users/blocked"),

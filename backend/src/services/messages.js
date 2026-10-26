@@ -71,6 +71,8 @@ const EN = {
   "Écris quelque chose ou enregistre un audio avant de publier": "Write something or record audio before posting",
   "Émotion invalide": "Invalid emotion",
   "Données invalides": "Invalid data",
+  "Les notifications push ne sont pas configurées sur le serveur": "Push notifications aren't configured on the server",
+  "Aucun appareil enregistré pour les notifications": "No device registered for notifications",
 };
 
 const langOf = (req) => {

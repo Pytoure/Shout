@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { t, tp } from "../../i18n";
 import { moodApi, shoutsApi } from "../../lib/api";
+import { sendOrQueue } from "../../lib/outbox";
 import { EMOTIONS, getEmotion } from "../../lib/constants";
 
 const QUICK = ["joie", "amour", "humour", "stress", "tristesse", "solitude", "colere", "nostalgie"];
@@ -28,7 +29,8 @@ export default function CheckinCard() {
     setEmotion(key);
     setState("done");
     try {
-      await moodApi.checkin({ emotion: key });
+      const { queued } = await sendOrQueue({ method: "post", url: "/mood", data: { emotion: key } });
+      if (queued) return;
       const r = await shoutsApi.resonance(key);
       setResonance(r.count || 0);
     } catch {

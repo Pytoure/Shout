@@ -12,6 +12,7 @@ import Spinner from "../components/ui/Spinner";
 import { useAuth } from "../context/AuthContext";
 import useRecorder from "../hooks/useRecorder";
 import { shoutsApi } from "../lib/api";
+import { enqueue } from "../lib/outbox";
 import { CATEGORIES, EMOTIONS, SHOUT_MAX_CHARS, getEmotion } from "../lib/constants";
 import { formatDuration } from "../lib/format";
 import { t } from "../i18n";
@@ -106,6 +107,13 @@ export default function CreateShout() {
   const publish = async () => {
     if (!canPublish) return;
     setPublishing(true);
+    // Hors ligne et sans vocal : le shout est gardé et publié au retour du réseau.
+    if (navigator.onLine === false && !recorder.file) {
+      enqueue({ method: "post", url: "/shouts", data: { content: editor.getHTML(), emotion, category } });
+      localStorage.removeItem(DRAFT_KEY);
+      toast(t("Hors ligne : ton shout sera publié dès le retour du réseau"));
+      return navigate("/landing", { replace: true });
+    }
     try {
       const form = new FormData();
       form.append("content", hasText ? editor.getHTML() : "");

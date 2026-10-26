@@ -8,6 +8,7 @@ const { allowedOrigins } = require("./config/env");
 let io = null;
 
 const onlineUsers = new Map(); // userId -> Set<socketId>
+const visibleSockets = new Map(); // userId -> Set<socketId> des onglets au premier plan
 const waitingQueue = new Map(); // userId -> { userId, gender, preferredGender, emotion, since }
 const activeRooms = new Map(); // roomId -> { members: [idA, idB], emotion, revealed: Set<userId> }
 const userRoom = new Map(); // userId -> roomId
@@ -21,6 +22,15 @@ function emitToUser(userId, event, data) {
 }
 
 const isOnline = (userId) => onlineUsers.has(userId?.toString());
+// L'utilisateur regarde l'app en ce moment (au moins un onglet visible) : pas besoin de push.
+const isActive = (userId) => (visibleSockets.get(userId?.toString())?.size || 0) > 0;
+
+function setVisible(userId, socketId, visible) {
+  if (!visibleSockets.has(userId)) visibleSockets.set(userId, new Set());
+  const set = visibleSockets.get(userId);
+  visible ? set.add(socketId) : set.delete(socketId);
+  if (!set.size) visibleSockets.delete(userId);
+}
 
 const isCompatible = (a, b) => {
   const genderOk =
@@ -125,6 +135,8 @@ function initializeSocket(server) {
     socket.join(`user:${me.id}`);
     if (!onlineUsers.has(me.id)) onlineUsers.set(me.id, new Set());
     onlineUsers.get(me.id).add(socket.id);
+    setVisible(me.id, socket.id, socket.handshake.auth?.visible !== false);
+    socket.on("presence", ({ visible } = {}) => setVisible(me.id, socket.id, Boolean(visible)));
 
     // Reprise d'une conversation en cours (rafraîchissement, reconnexion mobile).
     const currentRoom = roomOf(me.id);
@@ -276,6 +288,7 @@ function initializeSocket(server) {
 
     // ---------------- Déconnexion ----------------
     socket.on("disconnect", () => {
+      setVisible(me.id, socket.id, false);
       const sockets = onlineUsers.get(me.id);
       if (!sockets) return;
       sockets.delete(socket.id);
@@ -304,4 +317,4 @@ function getIo() {
 const isRoomMember = (roomId, userId) => !!activeRooms.get(roomId)?.members.includes(userId);
 const getRoom = (roomId) => activeRooms.get(roomId) || null;
 
-module.exports = { initializeSocket, getIo, emitToUser, isOnline, isRoomMember, getRoom };
+module.exports = { initializeSocket, getIo, emitToUser, isOnline, isActive, isRoomMember, getRoom };

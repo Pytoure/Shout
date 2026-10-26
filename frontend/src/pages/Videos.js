@@ -9,11 +9,15 @@ import Avatar from "../components/ui/Avatar";
 import Spinner from "../components/ui/Spinner";
 import { useAuth } from "../context/AuthContext";
 import useInfiniteList from "../hooks/useInfiniteList";
-import { postsApi, usersApi } from "../lib/api";
+import { postsApi } from "../lib/api";
+import { sendOrQueue } from "../lib/outbox";
+import { notifyQueued } from "../lib/offlineToast";
 import { REACTIONS, getEmotion } from "../lib/constants";
 import { compactNumber, timeAgo } from "../lib/format";
 import { vibrate } from "../lib/sound";
 import { t } from "../i18n";
+import { imageUrl, videoPoster, videoUrl } from "../lib/media";
+import { useNetwork } from "../lib/network";
 
 function applyPostReaction(post, type) {
   const prev = post.myReaction;
@@ -34,6 +38,7 @@ function Reel({ post, active, muted, onToggleMute, onReact, onFollow, isMe }) {
   const [progress, setProgress] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const isVideo = post.mediaType === "video";
+  const { slow } = useNetwork();
 
   useEffect(() => {
     const v = videoRef.current;
@@ -79,16 +84,17 @@ function Reel({ post, active, muted, onToggleMute, onReact, onFollow, isMe }) {
         {isVideo ? (
           <video
             ref={videoRef}
-            src={post.mediaUrl}
+            src={videoUrl(post.mediaUrl)}
+            poster={videoPoster(post.mediaUrl)}
             className="h-full w-full object-cover"
             loop
             muted={muted}
             playsInline
-            preload={active ? "auto" : "metadata"}
+            preload={active ? (slow ? "metadata" : "auto") : slow ? "none" : "metadata"}
             onTimeUpdate={(e) => e.currentTarget.duration && setProgress(e.currentTarget.currentTime / e.currentTarget.duration)}
           />
         ) : (
-          <img src={post.mediaUrl} alt={post.caption || t("Publication")} className="h-full w-full object-contain" loading="lazy" />
+          <img src={imageUrl(post.mediaUrl, 720)} alt={post.caption || t("Publication")} className="h-full w-full object-contain" loading="lazy" decoding="async" />
         )}
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/70 to-transparent" />
@@ -178,7 +184,7 @@ export default function Videos() {
   const [muted, setMuted] = useState(() => sessionStorage.getItem("reels:muted") !== "0");
 
   const fetchPage = useCallback((before) => postsApi.feed({ before, limit: 8 }), []);
-  const feed = useInfiniteList(fetchPage, []);
+  const feed = useInfiniteList(fetchPage, [], { cacheKey: "reels" });
   const { items, setItems, loadMore } = feed;
 
   // Détermine la publication visible pour la lecture automatique.
@@ -208,7 +214,8 @@ export default function Videos() {
   const react = async (post, type) => {
     setItems((list) => list.map((p) => (p._id === post._id ? applyPostReaction(p, type) : p)));
     try {
-      const res = await postsApi.react(post._id, type);
+      const { queued, data: res } = await sendOrQueue({ method: "post", url: "/posts/react", data: { postId: post._id, type } });
+      if (queued) return notifyQueued();
       setItems((list) => list.map((p) => (p._id === post._id ? { ...p, ...res } : p)));
     } catch (err) {
       setItems((list) => list.map((p) => (p._id === post._id ? post : p)));
@@ -222,7 +229,8 @@ export default function Videos() {
     const was = items.find((p) => p.user?._id === authorId)?.user?.isFollowed;
     setFollowed(!was);
     try {
-      const res = await usersApi.toggleFollow(authorId);
+      const { queued, data: res } = await sendOrQueue({ method: "post", url: `/users/follow/${authorId}` });
+      if (queued) return notifyQueued();
       setFollowed(res.following);
     } catch (err) {
       setFollowed(was);

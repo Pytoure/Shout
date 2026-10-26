@@ -12,6 +12,7 @@ import { useMessages } from "../context/MessagesContext";
 import { useSocketEvent } from "../context/SocketContext";
 import { t } from "../i18n";
 import { conversationsApi } from "../lib/api";
+import { readCache, writeCache } from "../lib/cache";
 import { timeAgo } from "../lib/format";
 
 function Row({ conv, me }) {
@@ -46,17 +47,23 @@ export default function Messages() {
   const navigate = useNavigate();
   const { requests, refresh: refreshBadge } = useMessages();
   const [box, setBox] = useState("primary");
-  const [items, setItems] = useState(null);
+  const [items, setItems] = useState(() => readCache("inbox:primary")?.data || null);
 
   const load = useCallback(() => {
-    conversationsApi.list(box).then(setItems).catch(() => setItems([]));
+    conversationsApi
+      .list(box)
+      .then((list) => {
+        setItems(list);
+        writeCache(`inbox:${box}`, list.slice(0, 50));
+      })
+      .catch((err) => setItems((prev) => (err.offline && prev ? prev : [])));
   }, [box]);
 
   useEffect(() => {
-    setItems(null);
+    setItems(readCache(`inbox:${box}`)?.data || null);
     load();
     refreshBadge();
-  }, [load, refreshBadge]);
+  }, [box, load, refreshBadge]);
 
   useSocketEvent("dm:message", load);
   useSocketEvent("dm:accepted", load);

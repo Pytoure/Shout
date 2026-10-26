@@ -13,9 +13,12 @@ import Sheet, { SheetAction } from "../components/ui/Sheet";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
 import { postsApi, usersApi } from "../lib/api";
+import { sendOrQueue } from "../lib/outbox";
+import { notifyQueued } from "../lib/offlineToast";
 import { REACTIONS, getEmotion } from "../lib/constants";
 import { fullDate, timeAgo } from "../lib/format";
 import { t } from "../i18n";
+import { imageUrl, videoPoster, videoUrl } from "../lib/media";
 
 export default function PostDetail() {
   const { id } = useParams();
@@ -53,7 +56,8 @@ export default function PostDetail() {
     if (next) counts[next] = (counts[next] || 0) + 1;
     setPost({ ...post, myReaction: next, reactionCounts: counts });
     try {
-      const res = await postsApi.react(post._id, type);
+      const { queued, data: res } = await sendOrQueue({ method: "post", url: "/posts/react", data: { postId: post._id, type } });
+      if (queued) return notifyQueued();
       setPost((p) => ({ ...p, ...res }));
     } catch (err) {
       setPost(before);
@@ -114,9 +118,9 @@ export default function PostDetail() {
 
           <div className="flex max-h-[80vh] items-center justify-center bg-black">
             {post.mediaType === "video" ? (
-              <video src={post.mediaUrl} controls playsInline className="max-h-[80vh] w-full" />
+              <video src={videoUrl(post.mediaUrl, 1080)} poster={videoPoster(post.mediaUrl)} controls playsInline preload="metadata" className="max-h-[80vh] w-full" />
             ) : (
-              <img src={post.mediaUrl} alt={post.caption || t("Publication")} className="max-h-[80vh] w-full object-contain" />
+              <img src={imageUrl(post.mediaUrl, 1080)} alt={post.caption || t("Publication")} className="max-h-[80vh] w-full object-contain" decoding="async" />
             )}
           </div>
 

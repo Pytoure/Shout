@@ -95,3 +95,16 @@ test("traduction des messages d'API", () => {
   assert.equal(translate("fr", "Shout introuvable"), "Shout introuvable");
   assert.equal(translate("en", "Message inconnu"), "Message inconnu");
 });
+
+test("push : messages data-only, regroupés par tag, urgence pour les messages privés", () => {
+  const { buildPushMessage, underPushCap } = require("../src/services/push");
+  const msg = buildPushMessage(["tok"], { title: "Kofi", body: "Salut", link: "/messages/c1", tag: "dm:c1", urgent: true });
+  assert.equal(msg.notification, undefined, "pas de bloc notification (sinon doublon)");
+  assert.equal(msg.data.link, "/messages/c1");
+  assert.equal(msg.data.tag, "dm:c1");
+  assert.equal(msg.webpush.headers.Urgency, "high");
+  assert.equal(buildPushMessage(["t"], { body: "x" }).data.tag, "/notifications");
+  const now = Date.now();
+  for (let i = 0; i < 6; i++) assert.ok(underPushCap("cap-user", now));
+  assert.ok(!underPushCap("cap-user", now), "plafond horaire respecté");
+});
