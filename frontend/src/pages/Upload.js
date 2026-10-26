@@ -6,10 +6,10 @@ import { toast } from "react-toastify";
 import Avatar from "../components/ui/Avatar";
 import { useAuth } from "../context/AuthContext";
 import { postsApi } from "../lib/api";
+import { MEDIA_LIMITS, uploadMedia } from "../lib/cloudinaryUpload";
 import { EMOTIONS } from "../lib/constants";
 
 const MAX_FILES = 10;
-const MAX_SIZE_MB = 200;
 
 export default function Upload() {
   const navigate = useNavigate();
@@ -36,8 +36,9 @@ export default function Upload() {
     for (const file of incoming) {
       if (!/^(image|video)\//.test(file.type)) {
         toast.error(`${file.name} n'est ni une photo ni une vidéo`);
-      } else if (file.size > MAX_SIZE_MB * 1024 * 1024) {
-        toast.error(`${file.name} dépasse ${MAX_SIZE_MB} Mo`);
+      } else if (file.size > MEDIA_LIMITS[file.type.startsWith("video") ? "video" : "image"]) {
+        const max = file.type.startsWith("video") ? "100 Mo pour une vidéo" : "10 Mo pour une photo";
+        toast.error(`${file.name} est trop lourd (${max} maximum)`);
       } else {
         accepted.push({ file, url: URL.createObjectURL(file), type: file.type.startsWith("video") ? "video" : "image", id: `${file.name}-${file.size}-${Math.random()}` });
       }
@@ -69,14 +70,22 @@ export default function Upload() {
 
   const publish = async () => {
     if (!files.length || progress !== null) return;
-    const form = new FormData();
-    files.forEach((f) => form.append("file", f.file));
-    form.append("caption", caption.trim());
-    form.append("tags", JSON.stringify(tags));
-    form.append("emotions", JSON.stringify(emotions));
+    const total = files.reduce((sum, f) => sum + f.file.size, 0);
+    const sent = files.map(() => 0);
     setProgress(0);
     try {
-      await postsApi.create(form, (e) => e.total && setProgress(Math.round((e.loaded / e.total) * 100)));
+      // Chaque média part directement vers Cloudinary, puis on crée les publications.
+      const media = [];
+      for (const [i, f] of files.entries()) {
+        media.push(
+          await uploadMedia(f.file, (loaded) => {
+            sent[i] = loaded;
+            setProgress(Math.min(99, Math.round((sent.reduce((a, b) => a + b, 0) / total) * 100)));
+          })
+        );
+      }
+      await postsApi.create({ media, caption: caption.trim(), tags, emotions });
+      setProgress(100);
       toast("Publication partagée 🎉");
       navigate("/videos", { replace: true });
     } catch (err) {
@@ -124,7 +133,7 @@ export default function Upload() {
             <ImagePlus size={72} strokeWidth={1} className="text-ink" />
             <div>
               <p className="font-display text-xl font-bold">Partage tes photos et vidéos</p>
-              <p className="mt-1 text-muted">Glisse-les ici ou choisis-les dans ta galerie (10 max).</p>
+              <p className="mt-1 text-muted">Glisse-les ici ou choisis-les dans ta galerie (10 max · vidéo 100 Mo · photo 10 Mo).</p>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
               <button className="btn btn-accent btn-md" onClick={() => galleryRef.current?.click()}>Choisir dans la galerie</button>

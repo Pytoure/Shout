@@ -15,7 +15,7 @@ const createUploader = ({ maxSizeMb, accept }) =>
   });
 
 module.exports = {
-  mediaUpload: createUploader({ maxSizeMb: 200, accept: ["image/", "video/"] }),
+  mediaUpload: createUploader({ maxSizeMb: 50, accept: ["image/", "video/"] }),
   imageUpload: createUploader({ maxSizeMb: 5, accept: ["image/"] }),
   audioUpload: createUploader({ maxSizeMb: 50, accept: ["audio/", "video/webm"] }),
 };

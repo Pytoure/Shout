@@ -79,8 +79,8 @@ export const postsApi = {
   feed: (params) => http.get(`/posts${qs(params)}`),
   byUser: (userId) => http.get(`/posts/user/${userId}`),
   get: (id) => http.get(`/posts/${id}`),
-  create: (formData, onUploadProgress) =>
-    http.post("/posts", formData, { timeout: 10 * 60 * 1000, onUploadProgress }),
+  uploadSignature: () => http.post("/posts/upload-signature"),
+  create: (data) => http.post("/posts", data),
   react: (postId, type) => http.post("/posts/react", { postId, type }),
   remove: (id) => http.delete(`/posts/${id}`),
 };
