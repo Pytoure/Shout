@@ -1,13 +1,77 @@
 const User = require("../models/User");
 const { uploadBuffer } = require("../config/cloudinary");
 const { notify } = require("../utils/notify");
+const { getHiddenUserIds } = require("../services/blocks");
+const { safeZone } = require("../services/time");
 const { asyncHandler, HttpError, isValidId } = require("../utils/http");
 
 // --- Mon profil ---
+const settingsOf = (user) => ({
+  language: user.language,
+  timezone: user.timezone,
+  dmPolicy: user.dmPolicy,
+  notificationPrefs: user.notificationPrefs,
+});
+
 exports.getMe = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user.id);
   if (!user) throw new HttpError(404, "Utilisateur introuvable");
-  res.json({ ...user.toPublic(req.user.id), emailOrPhone: user.emailOrPhone, birthDate: user.birthDate });
+  res.json({
+    ...user.toPublic(req.user.id),
+    emailOrPhone: user.emailOrPhone,
+    birthDate: user.birthDate,
+    role: user.role,
+    isMinor: user.isMinor,
+    settings: settingsOf(user),
+  });
+});
+
+// --- Réglages : langue, fuseau, messages privés, notifications ---
+exports.updateSettings = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user.id);
+  if (!user) throw new HttpError(404, "Utilisateur introuvable");
+  const { language, timezone, dmPolicy, notificationPrefs } = req.body;
+
+  if (language && User.LANGUAGES.includes(language)) user.language = language;
+  if (timezone) user.timezone = safeZone(timezone);
+  if (["everyone", "following", "none"].includes(dmPolicy)) user.dmPolicy = dmPolicy;
+  if (notificationPrefs && typeof notificationPrefs === "object") {
+    const time = /^([01]\d|2[0-3]):[0-5]\d$/;
+    ["reactions", "comments", "follows", "messages", "checkin"].forEach((k) => {
+      if (typeof notificationPrefs[k] === "boolean") user.notificationPrefs[k] = notificationPrefs[k];
+    });
+    ["checkinTime", "quietStart", "quietEnd"].forEach((k) => {
+      if (time.test(notificationPrefs[k] || "")) user.notificationPrefs[k] = notificationPrefs[k];
+    });
+  }
+  await user.save();
+  res.json({ settings: settingsOf(user) });
+});
+
+// --- Bloquer / débloquer ---
+exports.toggleBlock = asyncHandler(async (req, res) => {
+  const targetId = req.params.userId;
+  const meId = req.user.id;
+  if (!isValidId(targetId) || targetId === meId) throw new HttpError(400, "Action impossible");
+  if (!(await User.exists({ _id: targetId }))) throw new HttpError(404, "Utilisateur introuvable");
+
+  const me = await User.findById(meId).select("blocked");
+  const isBlocked = me.blocked.some((b) => b.toString() === targetId);
+  if (isBlocked) {
+    await User.updateOne({ _id: meId }, { $pull: { blocked: targetId } });
+  } else {
+    // Bloquer coupe aussi les abonnements dans les deux sens.
+    await Promise.all([
+      User.updateOne({ _id: meId }, { $addToSet: { blocked: targetId }, $pull: { following: targetId, followers: targetId } }),
+      User.updateOne({ _id: targetId }, { $pull: { following: meId, followers: meId } }),
+    ]);
+  }
+  res.json({ blocked: !isBlocked });
+});
+
+exports.listBlocked = asyncHandler(async (req, res) => {
+  const me = await User.findById(req.user.id).select("blocked").populate("blocked", "username avatar");
+  res.json(me?.blocked || []);
 });
 
 // --- Profil public ---
@@ -15,7 +79,14 @@ exports.getUser = asyncHandler(async (req, res) => {
   if (!isValidId(req.params.id)) throw new HttpError(404, "Utilisateur introuvable");
   const user = await User.findById(req.params.id);
   if (!user) throw new HttpError(404, "Utilisateur introuvable");
-  res.json(user.toPublic(req.user?.id));
+  if (req.user) {
+    const me = await User.findById(req.user.id).select("blocked").lean();
+    const iBlocked = (me?.blocked || []).some((b) => b.toString() === req.params.id);
+    const blockedMe = (user.blocked || []).some((b) => b.toString() === req.user.id);
+    if (blockedMe) throw new HttpError(404, "Utilisateur introuvable");
+    return res.json({ ...user.toPublic(req.user.id), isBlocked: iBlocked, dmPolicy: user.dmPolicy });
+  }
+  res.json(user.toPublic());
 });
 
 // --- Recherche par nom ---
@@ -23,7 +94,8 @@ exports.searchUsers = asyncHandler(async (req, res) => {
   const q = (req.query.q || "").trim();
   if (q.length < 2) return res.json([]);
   const safe = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const users = await User.find({ username: { $regex: safe, $options: "i" } }).limit(20);
+  const hidden = await getHiddenUserIds(req.user?.id);
+  const users = await User.find({ username: { $regex: safe, $options: "i" }, _id: { $nin: [...hidden] } }).limit(20);
   res.json(users.map((u) => u.toPublic(req.user?.id)));
 });
 
@@ -64,8 +136,11 @@ exports.toggleFollow = asyncHandler(async (req, res) => {
   if (!isValidId(targetId)) throw new HttpError(404, "Utilisateur introuvable");
   if (targetId === meId) throw new HttpError(400, "Impossible de se suivre soi-même");
 
-  const target = await User.findById(targetId).select("followers");
+  const target = await User.findById(targetId).select("followers blocked");
   if (!target) throw new HttpError(404, "Utilisateur introuvable");
+  const me = await User.findById(meId).select("blocked").lean();
+  const blocked = (target.blocked || []).some((b) => b.toString() === meId) || (me?.blocked || []).some((b) => b.toString() === targetId);
+  if (blocked) throw new HttpError(403, "Action non autorisée");
 
   const alreadyFollowing = target.followers.some((f) => f.toString() === meId);
   const op = alreadyFollowing ? "$pull" : "$addToSet";
@@ -76,13 +151,7 @@ exports.toggleFollow = asyncHandler(async (req, res) => {
   ]);
 
   if (!alreadyFollowing) {
-    notify({
-      userId: targetId,
-      sender: req.user,
-      type: "follow",
-      content: `${req.user.username} a commencé à te suivre`,
-      link: `/u/${meId}`,
-    });
+    notify({ userId: targetId, sender: req.user, type: "follow", link: `/u/${meId}`, groupKey: "follow" });
   }
 
   const updated = await User.findById(targetId).select("followers");

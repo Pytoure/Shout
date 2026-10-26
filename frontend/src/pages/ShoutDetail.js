@@ -4,11 +4,13 @@ import { Feather } from "lucide-react";
 import { toast } from "react-toastify";
 import MaybeShell from "../components/layout/MaybeShell";
 import PageHeader from "../components/layout/PageHeader";
+import Echoes from "../components/shout/Echoes";
 import ShoutCard from "../components/shout/ShoutCard";
 import EmptyState from "../components/ui/EmptyState";
 import { ShoutSkeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
 import useShoutActions from "../hooks/useShoutActions";
+import { t } from "../i18n";
 import { shoutsApi } from "../lib/api";
 import { getEmotion } from "../lib/constants";
 
@@ -40,14 +42,14 @@ export default function ShoutDetail() {
   const shout = items[0];
   const emotion = useMemo(() => getEmotion(shout?.emotion), [shout?.emotion]);
 
-  // Si le shout est supprimé (par moi ou ailleurs), on sort.
+  // Si le shout est supprimé ou l'auteur bloqué, on sort.
   useEffect(() => {
     if (state === "ready" && !shout) navigate(-1);
   }, [state, shout, navigate]);
 
   const onReact = (s, type) => {
     if (!isAuthenticated) {
-      toast("Connecte-toi pour réagir");
+      toast(t("Connecte-toi pour réagir"));
       return navigate("/login", { state: { from: `/shout/${id}` } });
     }
     actions.react(s, type);
@@ -55,25 +57,35 @@ export default function ShoutDetail() {
 
   return (
     <MaybeShell>
-      <PageHeader title="Shout" />
+      <PageHeader title={t("Shout")} />
       {state === "loading" && <ShoutSkeleton />}
       {state === "error" && (
         <EmptyState
           icon={Feather}
-          title="Ce shout n'existe plus"
-          description="Il a peut-être été supprimé par son auteur."
-          action={<Link to="/" className="btn btn-primary btn-md">Retour</Link>}
+          title={t("Ce shout n'existe plus")}
+          description={t("Il a peut-être été supprimé par son auteur.")}
+          action={<Link to="/" className="btn btn-primary btn-md">{t("Retour")}</Link>}
         />
       )}
       {shout && (
-        <div style={{ background: `linear-gradient(180deg, ${emotion.color}14 0%, transparent 260px)` }}>
-          <ShoutCard shout={shout} currentUserId={user?._id} onReact={onReact} onDelete={actions.remove} detail />
-        </div>
+        <>
+          <div style={{ background: `linear-gradient(180deg, ${emotion.color}14 0%, transparent 260px)` }}>
+            <ShoutCard
+              shout={shout}
+              currentUserId={user?._id}
+              onReact={onReact}
+              onDelete={actions.remove}
+              onBlockAuthor={actions.hideAuthor}
+              detail
+            />
+          </div>
+          <Echoes shout={shout} />
+        </>
       )}
       {shout && !isAuthenticated && (
         <div className="p-6 text-center">
-          <p className="font-display text-lg font-bold">Toi aussi, exprime ce que tu ressens</p>
-          <Link to="/register" className="btn btn-spark btn-md mt-4">Rejoindre Shout</Link>
+          <p className="font-display text-lg font-bold">{t("Toi aussi, exprime ce que tu ressens")}</p>
+          <Link to="/register" className="btn btn-spark btn-md mt-4">{t("Rejoindre Shout")}</Link>
         </div>
       )}
     </MaybeShell>

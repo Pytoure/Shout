@@ -1,0 +1,360 @@
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, ArrowUp, Ban, EyeOff, Flag, RotateCcw, UserRound } from "lucide-react";
+import { toast } from "react-toastify";
+import ReportSheet from "../components/safety/ReportSheet";
+import Avatar from "../components/ui/Avatar";
+import Confirm from "../components/ui/Confirm";
+import Sheet, { SheetAction } from "../components/ui/Sheet";
+import Spinner from "../components/ui/Spinner";
+import { useAuth } from "../context/AuthContext";
+import { useMessages } from "../context/MessagesContext";
+import { useSocket, useSocketEvent } from "../context/SocketContext";
+import { t } from "../i18n";
+import { conversationsApi, usersApi } from "../lib/api";
+import { clockTime, relativeDay } from "../lib/format";
+import { playSound } from "../lib/sound";
+
+const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+
+export default function Conversation() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { socket } = useSocket();
+  const { setActiveConversation, refresh: refreshBadge } = useMessages();
+  const [conv, setConv] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [cursor, setCursor] = useState(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [error, setError] = useState(null);
+  const [input, setInput] = useState("");
+  const [peerTyping, setPeerTyping] = useState(false);
+  const [seenAt, setSeenAt] = useState(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirm, setConfirm] = useState(null); // block | hide
+  const [reportOpen, setReportOpen] = useState(false);
+  const scrollRef = useRef(null);
+  const inputRef = useRef(null);
+  const stickToBottom = useRef(true);
+  const typingTimer = useRef(null);
+  const typingSent = useRef(false);
+  const me = user?._id;
+
+  const markRead = useCallback(() => {
+    conversationsApi.markRead(id).then(refreshBadge).catch(() => {});
+  }, [id, refreshBadge]);
+
+  useEffect(() => {
+    let alive = true;
+    setActiveConversation(id);
+    Promise.all([conversationsApi.get(id), conversationsApi.messages(id)])
+      .then(([c, page]) => {
+        if (!alive) return;
+        setConv(c);
+        setMessages(page.items);
+        setCursor(page.nextCursor);
+        if (!c.isRequest) markRead();
+      })
+      .catch((err) => alive && setError(err));
+    return () => {
+      alive = false;
+      setActiveConversation(null);
+    };
+  }, [id, markRead, setActiveConversation]);
+
+  const loadOlder = async () => {
+    if (!cursor || loadingOlder) return;
+    setLoadingOlder(true);
+    const el = scrollRef.current;
+    const prevHeight = el?.scrollHeight || 0;
+    try {
+      const page = await conversationsApi.messages(id, { before: cursor });
+      stickToBottom.current = false;
+      setMessages((list) => [...page.items, ...list]);
+      setCursor(page.nextCursor);
+      requestAnimationFrame(() => el && (el.scrollTop = el.scrollHeight - prevHeight));
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+
+  useSocketEvent("dm:message", ({ conversationId, message }) => {
+    if (conversationId !== id) return;
+    setMessages((list) => {
+      if (list.some((m) => m._id === message._id)) return list;
+      // Mon propre message revenu par le temps réel : on remplace la version temporaire.
+      const tmp = list.findIndex((m) => m.pending && m.sender === message.sender && m.text === message.text);
+      if (tmp !== -1) return list.map((m, i) => (i === tmp ? message : m));
+      return [...list, message];
+    });
+    if (message.sender !== me) {
+      setPeerTyping(false);
+      stickToBottom.current = true;
+      if (document.visibilityState === "visible") markRead();
+      else playSound("message", 0.35);
+    }
+  });
+  useSocketEvent("dm:typing", ({ conversationId, isTyping }) => conversationId === id && setPeerTyping(isTyping));
+  useSocketEvent("dm:read", ({ conversationId, readAt }) => conversationId === id && setSeenAt(readAt));
+  useSocketEvent("dm:accepted", ({ conversationId }) => conversationId === id && setConv((c) => ({ ...c, status: "active", pendingMine: false })));
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (el && stickToBottom.current) el.scrollTop = el.scrollHeight;
+    stickToBottom.current = true;
+  }, [messages, peerTyping]);
+
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+  }, [input]);
+
+  const sendTyping = (isTyping) => {
+    if (!socket || typingSent.current === isTyping) return;
+    typingSent.current = isTyping;
+    socket.emit("dm:typing", { conversationId: id, isTyping });
+  };
+
+  const deliver = async (msg) => {
+    try {
+      const saved = await conversationsApi.send(id, msg.text);
+      setMessages((list) =>
+        // Le temps réel a pu livrer le message avant la réponse HTTP : on évite le doublon.
+        list.some((m) => m._id === saved._id)
+          ? list.filter((m) => m._id !== msg._id)
+          : list.map((m) => (m._id === msg._id ? saved : m))
+      );
+      if (conv?.isRequest) setConv((c) => ({ ...c, isRequest: false, status: "active" }));
+    } catch (err) {
+      setMessages((list) => list.map((m) => (m._id === msg._id ? { ...m, pending: false, failed: true } : m)));
+      toast.error(err.message);
+    }
+  };
+
+  const send = () => {
+    const text = input.trim();
+    if (!text) return;
+    const msg = { _id: `tmp-${Date.now()}`, sender: me, text, createdAt: new Date().toISOString(), pending: true };
+    setMessages((list) => [...list, msg]);
+    setInput("");
+    clearTimeout(typingTimer.current);
+    sendTyping(false);
+    setSeenAt(null);
+    deliver(msg);
+    inputRef.current?.focus();
+  };
+
+  const accept = async () => {
+    try {
+      setConv(await conversationsApi.accept(id));
+      markRead();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const hide = async () => {
+    setConfirm(null);
+    try {
+      await conversationsApi.remove(id);
+      refreshBadge();
+      navigate("/messages", { replace: true });
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const block = async () => {
+    setConfirm(null);
+    try {
+      await usersApi.toggleBlock(conv.other._id);
+      await conversationsApi.remove(id).catch(() => {});
+      toast(t("{name} est bloqué·e", { name: conv.other.username }));
+      refreshBadge();
+      navigate("/messages", { replace: true });
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  if (error) {
+    return (
+      <div className="flex h-screen-d flex-col items-center justify-center gap-4 px-8 text-center">
+        <p className="font-display text-xl font-bold">{t("Conversation introuvable")}</p>
+        <Link to="/messages" className="btn btn-primary btn-md">{t("Retour aux messages")}</Link>
+      </div>
+    );
+  }
+
+  const other = conv?.other;
+  const lastMineIndex = messages.map((m) => m.sender).lastIndexOf(me);
+
+  return (
+    <div className="flex h-screen-d flex-col bg-bg">
+      <header className="glass z-20 border-b border-line pt-safe">
+        <div className="mx-auto flex h-[60px] max-w-3xl items-center gap-2 px-2">
+          <button className="icon-btn" onClick={() => navigate("/messages")} aria-label={t("Retour")}><ArrowLeft size={22} /></button>
+          {other && (
+            <Link to={`/u/${other._id}`} className="flex min-w-0 flex-1 items-center gap-2.5">
+              <Avatar user={other} size="md" />
+              <span className="min-w-0">
+                <span className="block truncate text-[16px] font-bold leading-tight">{other.username}</span>
+                <span className="block truncate text-[13px] text-muted">
+                  {peerTyping ? <span className="text-accent">{t("en train d'écrire…")}</span> : conv.origin === "confide" ? `🎭 ${t("Rencontré·e via Me confier")}` : t("Voir le profil")}
+                </span>
+              </span>
+            </Link>
+          )}
+          {!conv && <div className="flex-1" />}
+          <button className="icon-btn" onClick={() => setMenuOpen(true)} aria-label={t("Options")} disabled={!conv}>
+            <span className="text-xl leading-none">⋯</span>
+          </button>
+        </div>
+      </header>
+
+      <div
+        ref={scrollRef}
+        className="flex-1 overflow-y-auto"
+        onScroll={(e) => e.currentTarget.scrollTop < 60 && loadOlder()}
+        role="log"
+        aria-live="polite"
+      >
+        <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-end gap-0.5 px-3 py-4">
+          {!conv && <div className="flex justify-center py-8 text-muted"><Spinner /></div>}
+          {loadingOlder && <div className="flex justify-center py-2 text-muted"><Spinner size={16} /></div>}
+          {conv && !cursor && other && (
+            <div className="mx-auto mb-6 flex flex-col items-center text-center">
+              <Avatar user={other} size="xl" />
+              <p className="mt-2 font-display text-lg font-bold">{other.username}</p>
+              <Link to={`/u/${other._id}`} className="btn btn-secondary btn-sm mt-2">{t("Voir le profil")}</Link>
+            </div>
+          )}
+
+          {messages.map((m, i) => {
+            const mine = m.sender === me;
+            const prev = messages[i - 1];
+            const next = messages[i + 1];
+            const newDay = !prev || !sameDay(prev.createdAt, m.createdAt);
+            const first = newDay || prev.sender !== m.sender;
+            const last = !next || next.sender !== m.sender || !sameDay(next.createdAt, m.createdAt);
+            const radius = [
+              "rounded-3xl",
+              !first && (mine ? "rounded-tr-md" : "rounded-tl-md"),
+              !last && (mine ? "rounded-br-md" : "rounded-bl-md"),
+            ].filter(Boolean).join(" ");
+            return (
+              <React.Fragment key={m._id}>
+                {newDay && <p className="my-3 text-center text-[12px] font-medium text-subtle">{relativeDay(m.createdAt)}</p>}
+                <div className={`flex items-end gap-2 ${mine ? "justify-end" : "justify-start"} ${first ? "mt-2" : ""}`}>
+                  {!mine && <div className="w-7 shrink-0">{last && <Avatar user={other} size="xs" className="!h-7 !w-7" />}</div>}
+                  <div className={`flex max-w-[78%] flex-col ${mine ? "items-end" : "items-start"}`}>
+                    <div
+                      title={clockTime(m.createdAt)}
+                      className={`whitespace-pre-wrap break-words px-4 py-2.5 text-[15px] leading-snug ${radius} ${mine ? "bg-accent text-white" : "bg-surface-2 text-ink"} ${m.pending ? "opacity-70" : ""} ${m.failed ? "!bg-danger/80" : ""}`}
+                    >
+                      {m.text}
+                    </div>
+                    {m.failed ? (
+                      <button onClick={() => { setMessages((l) => l.map((x) => (x._id === m._id ? { ...x, failed: false, pending: true } : x))); deliver(m); }} className="mt-1 flex items-center gap-1 text-[12px] font-medium text-danger">
+                        <RotateCcw size={12} /> {t("Échec de l'envoi · Réessayer")}
+                      </button>
+                    ) : (
+                      last && (
+                        <span className="mt-1 px-1 text-[11px] text-subtle">
+                          {m.pending ? t("Envoi…") : i === lastMineIndex && seenAt ? t("Vu") : clockTime(m.createdAt)}
+                        </span>
+                      )
+                    )}
+                  </div>
+                </div>
+              </React.Fragment>
+            );
+          })}
+
+          {peerTyping && (
+            <div className="mt-2 flex items-end gap-2">
+              <Avatar user={other} size="xs" className="!h-7 !w-7" />
+              <div className="flex gap-1 rounded-3xl rounded-bl-md bg-surface-2 px-4 py-3.5">
+                {[0, 0.15, 0.3].map((d) => <span key={d} className="h-2 w-2 animate-typing-dot rounded-full bg-muted" style={{ animationDelay: `${d}s` }} />)}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {conv?.isRequest ? (
+        <div className="border-t border-line bg-bg px-4 py-4 pb-safe text-center">
+          <p className="text-[14px] text-muted">{t("{name} souhaite t'envoyer un message. Accepter lui permet de voir que tu as lu ses messages.", { name: other?.username })}</p>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <button className="btn btn-outline btn-md text-danger" onClick={() => setConfirm("block")}>{t("Bloquer")}</button>
+            <button className="btn btn-outline btn-md" onClick={hide}>{t("Refuser")}</button>
+            <button className="btn btn-primary btn-md" onClick={accept}>{t("Accepter")}</button>
+          </div>
+        </div>
+      ) : (
+        conv && (
+          <div className="border-t border-line bg-bg pb-safe">
+            {conv.pendingMine && (
+              <p className="px-4 pt-2 text-center text-[12px] text-subtle">{t("Demande envoyée · tu pourras écrire librement une fois acceptée")}</p>
+            )}
+            <form className="mx-auto flex max-w-3xl items-end gap-2 px-3 py-2.5" onSubmit={(e) => { e.preventDefault(); send(); }}>
+              <textarea
+                ref={inputRef}
+                rows={1}
+                value={input}
+                onChange={(e) => {
+                  setInput(e.target.value.slice(0, 2000));
+                  sendTyping(true);
+                  clearTimeout(typingTimer.current);
+                  typingTimer.current = setTimeout(() => sendTyping(false), 2000);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    send();
+                  }
+                }}
+                placeholder={t("Écris un message…")}
+                aria-label={t("Message")}
+                className="max-h-[140px] flex-1 resize-none rounded-3xl border border-line bg-surface-2/60 px-4 py-2.5 text-[15px] leading-snug placeholder:text-subtle focus:border-accent focus:outline-none"
+              />
+              <button type="submit" disabled={!input.trim()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-white transition active:scale-90 disabled:bg-surface-3 disabled:text-subtle" aria-label={t("Envoyer")}>
+                <ArrowUp size={20} strokeWidth={2.6} />
+              </button>
+            </form>
+          </div>
+        )
+      )}
+
+      <Sheet open={menuOpen} onClose={() => setMenuOpen(false)}>
+        <div className="py-2">
+          <SheetAction icon={UserRound} label={t("Voir le profil")} onClick={() => { setMenuOpen(false); navigate(`/u/${other?._id}`); }} />
+          <SheetAction icon={EyeOff} label={t("Masquer la conversation")} onClick={() => { setMenuOpen(false); setConfirm("hide"); }} />
+          <SheetAction icon={Flag} label={t("Signaler")} danger onClick={() => { setMenuOpen(false); setReportOpen(true); }} />
+          <SheetAction icon={Ban} label={t("Bloquer {name}", { name: other?.username })} danger onClick={() => { setMenuOpen(false); setConfirm("block"); }} />
+        </div>
+      </Sheet>
+      <Confirm
+        open={confirm === "hide"}
+        onClose={() => setConfirm(null)}
+        onConfirm={hide}
+        title={t("Masquer la conversation ?")}
+        description={t("Elle réapparaîtra si un nouveau message arrive.")}
+        confirmLabel={t("Masquer")}
+      />
+      <Confirm
+        open={confirm === "block"}
+        onClose={() => setConfirm(null)}
+        onConfirm={block}
+        title={t("Bloquer {name} ?", { name: other?.username })}
+        description={t("Vous ne verrez plus vos contenus respectifs et ne pourrez plus vous écrire. Cette personne ne sera pas prévenue.")}
+        confirmLabel={t("Bloquer")}
+        danger
+      />
+      <ReportSheet open={reportOpen} onClose={() => setReportOpen(false)} target={other ? { type: "user", id: other._id } : null} />
+    </div>
+  );
+}

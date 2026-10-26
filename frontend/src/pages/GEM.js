@@ -9,11 +9,12 @@ import EmptyState from "../components/ui/EmptyState";
 import { Skeleton } from "../components/ui/Skeleton";
 import Spinner from "../components/ui/Spinner";
 import { useAuth } from "../context/AuthContext";
-import { shoutsApi } from "../lib/api";
+import { moodApi, shoutsApi } from "../lib/api";
+import { locale, t, tp } from "../i18n";
 import { getEmotion } from "../lib/constants";
 
-const MOOD_LABELS = { 3: "Rayonnant", 2: "Bien", 1: "Plutôt bien", 0: "Neutre", "-1": "Mitigé", "-2": "Difficile", "-3": "Très dur" };
-const moodLabel = (score) => MOOD_LABELS[Math.round(score)] || "Neutre";
+const MOOD_LABELS = { 3: t("Rayonnant"), 2: t("Bien"), 1: t("Plutôt bien"), 0: t("Neutre"), "-1": t("Mitigé"), "-2": t("Difficile"), "-3": t("Très dur") };
+const moodLabel = (score) => MOOD_LABELS[Math.round(score)] || t("Neutre");
 
 // Agrège les shouts des 7 derniers jours (aujourd'hui inclus).
 function buildWeek(shouts) {
@@ -21,7 +22,7 @@ function buildWeek(shouts) {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
     d.setDate(d.getDate() - (6 - i));
-    return { date: d, label: d.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", ""), items: [] };
+    return { date: d, label: d.toLocaleDateString(locale, { weekday: "short" }).replace(".", ""), items: [] };
   });
   shouts.forEach((s) => {
     const d = new Date(s.createdAt);
@@ -46,9 +47,9 @@ function ChartTooltip({ active, payload }) {
   return (
     <div className="rounded-xl border border-line bg-surface px-3 py-2 text-[13px] shadow-pop">
       <p className="font-semibold capitalize">{p.day}</p>
-      <p className="text-muted">Humeur : <span className="font-semibold text-ink">{moodLabel(p.score)}</span> ({p.score > 0 ? "+" : ""}{p.score})</p>
-      <p className="text-muted">Dominante : <span className="text-ink">{emo.emoji} {emo.label}</span></p>
-      <p className="text-muted">{p.count} shout{p.count > 1 ? "s" : ""}</p>
+      <p className="text-muted">{t("Humeur :")} <span className="font-semibold text-ink">{moodLabel(p.score)}</span> ({p.score > 0 ? "+" : ""}{p.score})</p>
+      <p className="text-muted">{t("Dominante :")} <span className="text-ink">{emo.emoji} {emo.label}</span></p>
+      <p className="text-muted">{tp(p.count, "{n} entrée", "{n} entrées")}</p>
     </div>
   );
 }
@@ -72,11 +73,17 @@ export default function GEM() {
   useEffect(() => {
     let alive = true;
     const since = Date.now() - 7 * 86400000;
-    // Récupère jusqu'à 100 shouts récents, largement suffisant pour une semaine.
-    shoutsApi
-      .byUser(user._id, { limit: 100 })
-      .then((res) => alive && setShouts(res.items.filter((s) => new Date(s.createdAt).getTime() >= since)))
-      .catch(() => alive && setShouts([]));
+    // Le GEM combine les shouts publics et les check-ins privés.
+    Promise.all([
+      shoutsApi.byUser(user._id, { limit: 100 }).then((res) => res.items).catch(() => []),
+      moodApi.list(7).then((res) => res.entries).catch(() => []),
+    ]).then(([items, moods]) => {
+      if (!alive) return;
+      setShouts([
+        ...items.filter((s) => new Date(s.createdAt).getTime() >= since),
+        ...moods.map((m) => ({ emotion: m.emotion, createdAt: `${m.day}T12:00:00` })),
+      ]);
+    });
     return () => {
       alive = false;
     };
@@ -102,17 +109,17 @@ export default function GEM() {
       const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
       const file = new File([blob], `GEM-${user.username}.png`, { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: "Mon GEM · Shout", text: `Ma semaine émotionnelle sur Shout ✨ ${window.location.origin}` });
+        await navigator.share({ files: [file], title: t("Mon GEM · Shout"), text: `${t("Ma semaine émotionnelle sur Shout ✨")} ${window.location.origin}` });
       } else {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
         a.download = file.name;
         a.click();
         URL.revokeObjectURL(a.href);
-        toast("Image téléchargée");
+        toast(t("Image téléchargée"));
       }
     } catch (err) {
-      if (err?.name !== "AbortError") toast.error("Impossible de générer l'image");
+      if (err?.name !== "AbortError") toast.error(t("Impossible de générer l'image"));
     } finally {
       setSharing(false);
     }
@@ -123,11 +130,11 @@ export default function GEM() {
   return (
     <AppShell>
       <PageHeader
-        title="Mon GEM"
-        subtitle="Graphique émotionnel · 7 derniers jours"
+        title={t("Mon GEM")}
+        subtitle={t("Graphique émotionnel · 7 derniers jours")}
         right={summary && (
           <button className="btn btn-outline btn-sm" onClick={share} disabled={sharing}>
-            {sharing ? <Spinner size={16} /> : <Share size={16} />} Partager
+            {sharing ? <Spinner size={16} /> : <Share size={16} />} {t("Partager")}
           </button>
         )}
       />
@@ -140,22 +147,22 @@ export default function GEM() {
       ) : !summary ? (
         <EmptyState
           icon={Feather}
-          title="Pas encore de données cette semaine"
-          description="Ton GEM se construit à partir de tes shouts. Partage ce que tu ressens au moins une fois par jour pour voir ta courbe."
-          action={<Link to="/createshout" className="btn btn-spark btn-md">Écrire un shout</Link>}
+          title={t("Pas encore de données cette semaine")}
+          description={t("Ton GEM se construit à partir de tes shouts et de tes check-ins. Note ton humeur chaque jour pour voir ta courbe.")}
+          action={<Link to="/checkin" className="btn btn-spark btn-md">{t("Faire mon check-in")}</Link>}
         />
       ) : (
         <div ref={cardRef} className="space-y-4 bg-bg p-4">
           <div className="grid grid-cols-3 gap-3">
-            <Stat label="Shouts" value={summary.total} hint={`${summary.activeDays}/7 jours`} />
-            <Stat label="Humeur" value={`${summary.avg > 0 ? "+" : ""}${summary.avg.toFixed(1)}`} hint={moodLabel(summary.avg)} />
-            <Stat label="Dominante" value={top.emoji} hint={top.label} />
+            <Stat label={t("Entrées")} value={summary.total} hint={t("{n}/7 jours", { n: summary.activeDays })} />
+            <Stat label={t("Humeur")} value={`${summary.avg > 0 ? "+" : ""}${summary.avg.toFixed(1)}`} hint={moodLabel(summary.avg)} />
+            <Stat label={t("Dominante")} value={top.emoji} hint={top.label} />
           </div>
 
           <div className="card p-4">
-            <h2 className="font-display text-[17px] font-bold">Humeur moyenne par jour</h2>
-            <p className="text-[13px] text-muted">De −3 (très dur) à +3 (rayonnant). Survole un point pour le détail.</p>
-            <div className="mt-4 h-64" role="img" aria-label={`Humeur sur 7 jours : ${week.map((d) => `${d.day} ${d.score ?? "aucun shout"}`).join(", ")}`}>
+            <h2 className="font-display text-[17px] font-bold">{t("Humeur moyenne par jour")}</h2>
+            <p className="text-[13px] text-muted">{t("De −3 (très dur) à +3 (rayonnant). Survole un point pour le détail.")}</p>
+            <div className="mt-4 h-64" role="img" aria-label={`${t("Humeur sur 7 jours :")} ${week.map((d) => `${d.day} ${d.score ?? "—"}`).join(", ")}`}>
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={week} margin={{ top: 10, right: 12, left: -18, bottom: 0 }}>
                   <defs>
@@ -186,7 +193,7 @@ export default function GEM() {
           </div>
 
           <div className="card p-4">
-            <h2 className="font-display text-[17px] font-bold">Tes émotions de la semaine</h2>
+            <h2 className="font-display text-[17px] font-bold">{t("Tes émotions de la semaine")}</h2>
             <ul className="mt-3 space-y-2.5">
               {summary.ranked.map(([key, n]) => {
                 const e = getEmotion(key);
@@ -202,7 +209,7 @@ export default function GEM() {
               })}
             </ul>
           </div>
-          <p className="px-1 text-center text-[12px] text-subtle">GEM de {user.username} · shout</p>
+          <p className="px-1 text-center text-[12px] text-subtle">{t("GEM de {name}", { name: user.username })} · shout</p>
         </div>
       )}
     </AppShell>

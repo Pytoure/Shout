@@ -1,5 +1,6 @@
 // Envoi direct navigateur → Cloudinary, par morceaux : le fichier ne transite pas par notre serveur.
 import { postsApi } from "./api";
+import { t } from "../i18n";
 
 const CHUNK_SIZE = 6 * 1024 * 1024; // Cloudinary exige ≥ 5 Mo par morceau (sauf le dernier)
 
@@ -9,9 +10,9 @@ export const MEDIA_LIMITS = {
 };
 
 const translateError = (message = "") => {
-  if (/file size too large/i.test(message)) return "Fichier trop volumineux pour être publié";
-  if (/invalid (image|video) file|unsupported/i.test(message)) return "Format de fichier non pris en charge";
-  return "L'envoi du média a échoué, réessaie";
+  if (/file size too large/i.test(message)) return t("Fichier trop volumineux pour être publié");
+  if (/invalid (image|video) file|unsupported/i.test(message)) return t("Format de fichier non pris en charge");
+  return t("L'envoi du média a échoué, réessaie");
 };
 
 function sendChunk(url, form, headers, onProgress) {
@@ -30,7 +31,7 @@ function sendChunk(url, form, headers, onProgress) {
       if (xhr.status >= 200 && xhr.status < 300) resolve(body);
       else reject(new Error(translateError(body.error?.message)));
     };
-    xhr.onerror = () => reject(new Error("Connexion interrompue pendant l'envoi. Vérifie ta connexion et réessaie."));
+    xhr.onerror = () => reject(new Error(t("Connexion interrompue pendant l'envoi. Vérifie ta connexion et réessaie.")));
     xhr.send(form);
   });
 }
@@ -62,7 +63,7 @@ export async function uploadMedia(file, onProgress = () => {}) {
     result = await sendChunk(url, form, headers, (loaded) => onProgress(start + loaded));
   }
 
-  if (!result?.secure_url) throw new Error("L'envoi du média a échoué, réessaie");
+  if (!result?.secure_url) throw new Error(t("L'envoi du média a échoué, réessaie"));
   onProgress(file.size);
   return { url: result.secure_url, type };
 }

@@ -1,0 +1,101 @@
+// Traduction des messages renvoyés par l'API (le français sert de clé).
+const EN = {
+  "2000 caractères maximum": "2,000 characters maximum",
+  "500 caractères maximum": "500 characters maximum",
+  "Action impossible": "This action isn't possible",
+  "Action non autorisée": "You're not allowed to do this",
+  "Attends que cette personne accepte ta demande pour envoyer d'autres messages": "Wait for this person to accept your request before sending more messages",
+  "Aucun fichier envoyé": "No file was sent",
+  "Aucune demande à accepter": "There's no request to accept",
+  "Authentification requise": "Please sign in",
+  "Cette personne n'accepte que les messages des personnes qu'elle suit": "This person only accepts messages from people they follow",
+  "Cette personne ne reçoit pas de messages privés": "This person doesn't accept direct messages",
+  "Cette valeur est déjà utilisée": "This value is already in use",
+  "Choisis une raison": "Please choose a reason",
+  "Contenu introuvable": "Content not found",
+  "Conversation introuvable": "Conversation not found",
+  "Conversation masquée": "Conversation hidden",
+  "Conversation terminée": "This conversation has ended",
+  "Demande refusée": "Request declined",
+  "Destinataire invalide": "Invalid recipient",
+  "Doucement 🙂 attends un peu avant de répondre à nouveau": "Easy 🙂 wait a moment before replying again",
+  "Déconnexion réussie": "Signed out",
+  "Envoi de médias indisponible": "Media upload is unavailable",
+  "Fichier invalide": "Invalid file",
+  "Fichier trop volumineux": "File too large",
+  "Identifiant et mot de passe requis": "Email/phone and password are required",
+  "Identifiant ou mot de passe incorrect": "Incorrect email/phone or password",
+  "Impossible d'envoyer le message": "Couldn't send the message",
+  "Impossible d'envoyer un message à cette personne": "You can't message this person",
+  "Impossible de se suivre soi-même": "You can't follow yourself",
+  "L'auteur a désactivé les échos sur ce shout": "The author turned off echoes on this shout",
+  "Le mot de passe doit contenir au moins 6 caractères": "Password must be at least 6 characters",
+  "Le nom doit contenir au moins 2 caractères": "Name must be at least 2 characters",
+  "Merci, notre équipe va examiner ce signalement": "Thank you, our team will review this report",
+  "Merci, nous avons déjà reçu ton signalement": "Thanks, we've already received your report",
+  "Message vide": "Empty message",
+  "Médias invalides": "Invalid media",
+  "Nom d'utilisateur, identifiant et mot de passe sont requis": "Username, email/phone and password are required",
+  "Notification introuvable": "Notification not found",
+  "Notification supprimée": "Notification deleted",
+  "Post introuvable": "Post not found",
+  "Pour protéger les mineurs, vous devez vous suivre mutuellement pour échanger en privé": "To protect minors, you must follow each other to message privately",
+  "Profil mis à jour": "Profile updated",
+  "Publication supprimée": "Post deleted",
+  "Ressource introuvable": "Not found",
+  "Route introuvable": "Not found",
+  "Session expirée, reconnecte-toi": "Session expired, please sign in again",
+  "Session invalide, reconnecte-toi": "Invalid session, please sign in again",
+  "Shout introuvable": "Shout not found",
+  "Shout supprimé": "Shout deleted",
+  "Signalement introuvable": "Report not found",
+  "Signalement invalide": "Invalid report",
+  "Signalement traité": "Report handled",
+  "Ton message contient des propos blessants. Shout est un espace bienveillant.": "Your message contains hurtful language. Shout is a kind space.",
+  "Ton écho est vide": "Your echo is empty",
+  "Toutes les notifications sont lues": "All notifications marked as read",
+  "Trop de nouvelles conversations, réessaie plus tard": "Too many new conversations, try again later",
+  "Trop de signalements, réessaie plus tard": "Too many reports, try again later",
+  "Trop de tentatives, réessaie dans quelques minutes": "Too many attempts, try again in a few minutes",
+  "Tu dois avoir au moins 13 ans pour rejoindre Shout": "You must be at least 13 to join Shout",
+  "Tu envoies trop de messages, patiente un instant": "You're sending too many messages, wait a moment",
+  "Tu ne peux pas te signaler toi-même": "You can't report yourself",
+  "Type de réaction invalide": "Invalid reaction",
+  "Type de fichier non autorisé": "File type not allowed",
+  "URL d'avatar invalide": "Invalid avatar URL",
+  "Un compte existe déjà avec cet identifiant": "An account already exists with this email/phone",
+  "Une erreur est survenue, réessaie plus tard": "Something went wrong, please try again later",
+  "Utilisateur introuvable": "User not found",
+  "Écho introuvable": "Echo not found",
+  "Écho supprimé": "Echo deleted",
+  "Écris quelque chose ou enregistre un audio avant de publier": "Write something or record audio before posting",
+  "Émotion invalide": "Invalid emotion",
+  "Données invalides": "Invalid data",
+};
+
+const langOf = (req) => {
+  const explicit = req.headers["x-shout-lang"];
+  if (explicit) return explicit === "en" ? "en" : "fr";
+  return /^en\b/i.test(req.headers["accept-language"] || "") ? "en" : "fr";
+};
+
+const translate = (lang, message) => {
+  if (lang !== "en" || typeof message !== "string") return message;
+  if (EN[message]) return EN[message];
+  if (message.startsWith("Type de fichier non autorisé")) return message.replace("Type de fichier non autorisé", EN["Type de fichier non autorisé"]);
+  return message;
+};
+
+// Traduit automatiquement le champ `message` de toutes les réponses JSON.
+const localizeMessages = (req, res, next) => {
+  const lang = langOf(req);
+  req.lang = lang;
+  const json = res.json.bind(res);
+  res.json = (body) => {
+    if (body && typeof body.message === "string") body = { ...body, message: translate(lang, body.message) };
+    return json(body);
+  };
+  next();
+};
+
+module.exports = { translate, localizeMessages, langOf, EN };

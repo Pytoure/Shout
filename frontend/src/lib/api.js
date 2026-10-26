@@ -1,4 +1,5 @@
 import axios from "axios";
+import { lang, t } from "../i18n";
 
 // Accepte « https://hote » comme « https://hote/api » : toutes les routes du backend sont sous /api.
 const RAW_API_URL = (process.env.REACT_APP_API_URL || "https://shout-backend.onrender.com").replace(/\/+$/, "");
@@ -17,6 +18,7 @@ const http = axios.create({ baseURL: API_URL, timeout: 30000 });
 http.interceptors.request.use((config) => {
   const token = tokenStore.get();
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  config.headers["X-Shout-Lang"] = lang;
   return config;
 });
 
@@ -27,10 +29,10 @@ http.interceptors.response.use(
     const message =
       error.response?.data?.message ||
       (error.code === "ECONNABORTED"
-        ? "Le serveur met du temps à répondre, réessaie"
+        ? t("Le serveur met du temps à répondre, réessaie")
         : !error.response
-        ? "Connexion impossible. Vérifie ta connexion internet."
-        : "Une erreur est survenue");
+        ? t("Connexion impossible. Vérifie ta connexion internet.")
+        : t("Une erreur est survenue"));
 
     // Session expirée : on prévient l'AuthContext (sauf pendant la connexion).
     if (status === 401 && !error.config?.url?.startsWith("/auth/")) {
@@ -49,7 +51,7 @@ const qs = (params = {}) => {
 
 // ---------------- AUTH ----------------
 export const authApi = {
-  register: (data) => http.post("/auth/register", data),
+  register: (data) => http.post("/auth/register", { ...data, language: lang, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   login: (data) => http.post("/auth/login", data),
   logout: (fcmToken) => http.post("/auth/logout", { fcmToken }),
 };
@@ -62,6 +64,9 @@ export const usersApi = {
   update: (formData) => http.put("/users/profile", formData),
   toggleFollow: (id) => http.post(`/users/follow/${id}`),
   registerFcmToken: (token) => http.post("/users/fcm-token", { token }),
+  updateSettings: (settings) => http.put("/users/settings", settings),
+  toggleBlock: (id) => http.post(`/users/block/${id}`),
+  blocked: () => http.get("/users/blocked"),
 };
 
 // ---------------- SHOUTS ----------------
@@ -72,6 +77,41 @@ export const shoutsApi = {
   create: (formData) => http.post("/shouts", formData, { timeout: 120000 }),
   react: (id, type) => http.post(`/shouts/react/${id}`, { reactionType: type }),
   remove: (id) => http.delete(`/shouts/${id}`),
+  toggleComments: (id) => http.post(`/shouts/${id}/comments-toggle`),
+  resonance: (emotion) => http.get(`/shouts/resonance${qs({ emotion })}`),
+};
+
+// ---------------- ÉCHOS (commentaires) ----------------
+export const commentsApi = {
+  list: (shoutId, params) => http.get(`/shouts/${shoutId}/comments${qs(params)}`),
+  create: (shoutId, data) => http.post(`/shouts/${shoutId}/comments`, data),
+  remove: (commentId) => http.delete(`/comments/${commentId}`),
+};
+
+// ---------------- SÉCURITÉ ----------------
+export const reportsApi = {
+  create: (data) => http.post("/reports", data),
+  list: (status) => http.get(`/admin/reports${qs({ status })}`),
+  resolve: (id, action) => http.post(`/admin/reports/${id}/resolve`, { action }),
+};
+
+// ---------------- HUMEUR (check-in privé) ----------------
+export const moodApi = {
+  checkin: (data) => http.post("/mood", data),
+  list: (days) => http.get(`/mood${qs({ days })}`),
+};
+
+// ---------------- MESSAGERIE DIRECTE ----------------
+export const conversationsApi = {
+  list: (box) => http.get(`/conversations${qs({ box })}`),
+  unread: () => http.get("/conversations/unread"),
+  start: (userId) => http.post("/conversations", { userId }),
+  get: (id) => http.get(`/conversations/${id}`),
+  messages: (id, params) => http.get(`/conversations/${id}/messages${qs(params)}`),
+  send: (id, text) => http.post(`/conversations/${id}/messages`, { text }),
+  accept: (id) => http.post(`/conversations/${id}/accept`),
+  remove: (id) => http.delete(`/conversations/${id}`),
+  markRead: (id) => http.post(`/conversations/${id}/read`),
 };
 
 // ---------------- POSTS (photos / vidéos) ----------------

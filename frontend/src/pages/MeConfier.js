@@ -9,11 +9,12 @@ import { confideRoom } from "../lib/confideRoom";
 import { EMOTIONS, getEmotion } from "../lib/constants";
 import { formatDuration } from "../lib/format";
 import { playSound, vibrate } from "../lib/sound";
+import { t } from "../i18n";
 
 const PREFERENCES = [
-  { key: "any", label: "Peu importe" },
-  { key: "femme", label: "Une femme" },
-  { key: "homme", label: "Un homme" },
+  { key: "any", label: t("Peu importe") },
+  { key: "femme", label: t("Une femme") },
+  { key: "homme", label: t("Un homme") },
 ];
 
 function Searching({ emotion, onCancel }) {
@@ -34,12 +35,12 @@ function Searching({ emotion, onCancel }) {
           {e.emoji}
         </span>
       </div>
-      <h2 className="mt-6 font-display text-2xl font-bold">On cherche quelqu'un pour toi…</h2>
+      <h2 className="mt-6 font-display text-2xl font-bold">{t("On cherche quelqu'un pour toi…")}</h2>
       <p className="mt-2 max-w-sm text-[15px] text-muted">
-        Reste sur cette page, tu seras connecté·e dès qu'une personne compatible sera disponible.
+        {t("Reste sur cette page, tu seras connecté·e dès qu'une personne compatible sera disponible.")}
       </p>
       <p className="mt-4 font-mono text-sm tabular-nums text-subtle">{formatDuration(seconds)}</p>
-      <button className="btn btn-outline btn-md mt-8" onClick={onCancel}>Annuler</button>
+      <button className="btn btn-outline btn-md mt-8" onClick={onCancel}>{t("Annuler")}</button>
     </motion.div>
   );
 }
@@ -84,7 +85,7 @@ export default function MeConfier() {
 
   return (
     <AppShell>
-      <PageHeader title="Me confier" subtitle="Anonyme · Éphémère · Bienveillant" back={false} />
+      <PageHeader title={t("Me confier")} subtitle={t("Anonyme · Éphémère · Bienveillant")} back={false} />
 
       <AnimatePresence mode="wait">
         {searching ? (
@@ -98,8 +99,8 @@ export default function MeConfier() {
               >
                 <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent text-white"><MessagesSquare size={20} /></span>
                 <span className="flex-1">
-                  <span className="block font-semibold">Conversation en cours</span>
-                  <span className="block text-sm text-muted">Reprendre là où tu t'étais arrêté·e</span>
+                  <span className="block font-semibold">{t("Conversation en cours")}</span>
+                  <span className="block text-sm text-muted">{t("Reprendre là où tu t'étais arrêté·e")}</span>
                 </span>
               </button>
             )}
@@ -108,9 +109,9 @@ export default function MeConfier() {
               <span className="flex h-16 w-16 items-center justify-center rounded-3xl bg-spark text-white shadow-lg shadow-pink-500/25">
                 <HeartHandshake size={32} />
               </span>
-              <h2 className="mt-4 font-display text-[26px] font-extrabold leading-tight">Comment te sens-tu ?</h2>
+              <h2 className="mt-4 font-display text-[26px] font-extrabold leading-tight">{t("Comment te sens-tu ?")}</h2>
               <p className="mt-2 max-w-sm text-[15px] text-muted">
-                On te met en relation avec quelqu'un qui ressent la même chose, pour en parler librement.
+                {t("On te met en relation avec quelqu'un qui ressent la même chose, pour en parler librement.")}
               </p>
             </div>
 
@@ -133,7 +134,7 @@ export default function MeConfier() {
             </div>
 
             <div className="mt-8">
-              <span className="label">Je préfère parler avec</span>
+              <span className="label">{t("Je préfère parler avec")}</span>
               <div className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1">
                 {PREFERENCES.map((p) => (
                   <button
@@ -148,13 +149,13 @@ export default function MeConfier() {
             </div>
 
             <button className="btn btn-spark btn-lg mt-8 h-14 w-full text-[17px]" disabled={!emotion || !connected} onClick={start}>
-              {connected ? "Trouver quelqu'un" : "Connexion…"}
+              {connected ? t("Trouver quelqu'un") : t("Connexion…")}
             </button>
 
             <ul className="mt-8 space-y-3 text-[14px] text-muted">
-              <li className="flex gap-3"><Lock size={18} className="shrink-0 text-ink" /> Ton identité reste cachée, sauf si tu choisis de la révéler.</li>
-              <li className="flex gap-3"><Timer size={18} className="shrink-0 text-ink" /> Les messages sont effacés automatiquement après 24 h.</li>
-              <li className="flex gap-3"><ShieldCheck size={18} className="shrink-0 text-ink" /> Tu peux quitter la conversation à tout moment.</li>
+              <li className="flex gap-3"><Lock size={18} className="shrink-0 text-ink" /> {t("Ton identité reste cachée, sauf si tu choisis de la révéler.")}</li>
+              <li className="flex gap-3"><Timer size={18} className="shrink-0 text-ink" /> {t("Les messages sont effacés automatiquement après 24 h.")}</li>
+              <li className="flex gap-3"><ShieldCheck size={18} className="shrink-0 text-ink" /> {t("Tu peux quitter la conversation à tout moment, et signaler un comportement déplacé.")}</li>
             </ul>
           </motion.div>
         )}

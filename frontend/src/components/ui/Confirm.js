@@ -1,7 +1,8 @@
 import React from "react";
 import Sheet from "./Sheet";
+import { t } from "../../i18n";
 
-export default function Confirm({ open, onClose, onConfirm, title, description, confirmLabel = "Confirmer", danger = false }) {
+export default function Confirm({ open, onClose, onConfirm, title, description, confirmLabel = t("Confirmer"), danger = false }) {
   return (
     <Sheet open={open} onClose={onClose}>
       <div className="px-6 pb-6 pt-5 text-center">
@@ -12,7 +13,7 @@ export default function Confirm({ open, onClose, onConfirm, title, description, 
             {confirmLabel}
           </button>
           <button className="btn btn-lg btn-ghost" onClick={onClose}>
-            Annuler
+            {t("Annuler")}
           </button>
         </div>
       </div>

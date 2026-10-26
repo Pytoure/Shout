@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { BellRing, CalendarDays, ChartSpline, Feather, Grid3x3, LogOut, Play, Settings, Share, UserRound } from "lucide-react";
+import { Ban, BellRing, CalendarDays, ChartSpline, Ellipsis, Feather, Flag, Grid3x3, LifeBuoy, LogOut, Play, Send, Settings, Share, UserRound } from "lucide-react";
+import ReportSheet from "../components/safety/ReportSheet";
+import Confirm from "../components/ui/Confirm";
+import { locale, t } from "../i18n";
 import { toast } from "react-toastify";
 import AppShell from "../components/layout/AppShell";
 import PageHeader from "../components/layout/PageHeader";
@@ -15,7 +18,7 @@ import Spinner from "../components/ui/Spinner";
 import { useAuth } from "../context/AuthContext";
 import useInfiniteList from "../hooks/useInfiniteList";
 import useShoutActions from "../hooks/useShoutActions";
-import { postsApi, shoutsApi, usersApi } from "../lib/api";
+import { conversationsApi, postsApi, shoutsApi, usersApi } from "../lib/api";
 import { compactNumber, plural } from "../lib/format";
 import { enablePush, isPushConfigured } from "../lib/push";
 
@@ -41,7 +44,7 @@ function MediaGrid({ userId }) {
   }, [userId]);
 
   if (!posts) return <div className="flex justify-center py-12 text-muted"><Spinner /></div>;
-  if (!posts.length) return <EmptyState emoji="📷" title="Aucune publication" description="Les photos et vidéos partagées apparaîtront ici." />;
+  if (!posts.length) return <EmptyState emoji="📷" title={t("Aucune publication")} description={t("Les photos et vidéos partagées apparaîtront ici.")} />;
 
   return (
     <div className="grid grid-cols-3 gap-0.5">
@@ -74,6 +77,10 @@ export default function Profile() {
   const [tab, setTab] = useState("shouts");
   const [menuOpen, setMenuOpen] = useState(false);
   const [followBusy, setFollowBusy] = useState(false);
+  const [otherMenu, setOtherMenu] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [confirmBlock, setConfirmBlock] = useState(false);
+  const [opening, setOpening] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -114,33 +121,60 @@ export default function Profile() {
   const turnOnPush = async () => {
     setMenuOpen(false);
     const token = await enablePush();
-    toast(token ? "Notifications activées 🔔" : "Impossible d'activer les notifications sur cet appareil");
+    toast(token ? t("Notifications activées 🔔") : t("Impossible d'activer les notifications sur cet appareil"));
+  };
+
+  const openConversation = async () => {
+    setOpening(true);
+    try {
+      const conv = await conversationsApi.start(profile._id);
+      navigate(`/messages/${conv._id}`);
+    } catch (err) {
+      toast.error(err.message);
+      setOpening(false);
+    }
+  };
+
+  const toggleBlock = async () => {
+    setConfirmBlock(false);
+    try {
+      const res = await usersApi.toggleBlock(profile._id);
+      setProfile((p) => ({ ...p, isBlocked: res.blocked, isFollowing: res.blocked ? false : p.isFollowing }));
+      toast(res.blocked ? t("{name} est bloqué·e", { name: profile.username }) : t("{name} est débloqué·e", { name: profile.username }));
+      if (res.blocked) shouts.setItems([]);
+      else shouts.refresh();
+    } catch (err) {
+      toast.error(err.message);
+    }
   };
 
   if (error) {
     return (
       <AppShell>
-        <PageHeader title="Profil" />
-        <EmptyState icon={UserRound} title="Ce compte n'existe pas" description="Il a peut-être été supprimé ou le lien est incorrect." action={<Link to="/landing" className="btn btn-primary btn-md">Retour à l'accueil</Link>} />
+        <PageHeader title={t("Profil")} />
+        <EmptyState icon={UserRound} title={t("Ce compte n'existe pas")} description={t("Il a peut-être été supprimé ou le lien est incorrect.")} action={<Link to="/landing" className="btn btn-primary btn-md">{t("Retour à l'accueil")}</Link>} />
       </AppShell>
     );
   }
 
   const joined = profile?.createdAt
-    ? new Date(profile.createdAt).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })
+    ? new Date(profile.createdAt).toLocaleDateString(locale, { month: "long", year: "numeric" })
     : null;
 
   return (
     <AppShell>
       <PageHeader
-        title={profile?.username || "Profil"}
-        subtitle={shouts.loading ? undefined : shouts.hasMore ? `${shouts.items.length}+ shouts` : plural(shouts.items.length, "shout")}
+        title={profile?.username || t("Profil")}
+        subtitle={shouts.loading ? undefined : shouts.hasMore ? t("{n}+ shouts", { n: shouts.items.length }) : plural(shouts.items.length, "shout")}
         back={!isMe}
         right={
           isMe ? (
-            <button className="icon-btn" onClick={() => setMenuOpen(true)} aria-label="Paramètres"><Settings size={21} /></button>
+            <button className="icon-btn" onClick={() => setMenuOpen(true)} aria-label={t("Paramètres")}><Settings size={21} /></button>
           ) : (
-            <button className="icon-btn" onClick={() => shareLink(`/u/${id}`, profile?.username)} aria-label="Partager le profil"><Share size={20} /></button>
+            <>
+              <button className="icon-btn" onClick={() => shareLink(`/u/${id}`, profile?.username)} aria-label={t("Partager le profil")}><Share size={20} /></button>
+              <button className="icon-btn" onClick={() => setOtherMenu(true)} aria-label={t("Plus d'options")} disabled={!profile}><Ellipsis size={20} /></button>
+            </>
           )
         }
       />
@@ -155,16 +189,27 @@ export default function Profile() {
             <div className="flex gap-2 pt-3">
               {isMe ? (
                 <>
-                  <Link to="/gem" className="btn btn-outline btn-sm" aria-label="Mon GEM"><ChartSpline size={16} /> GEM</Link>
-                  <Link to="/edit-profile" className="btn btn-outline btn-sm">Éditer le profil</Link>
+                  <Link to="/gem" className="btn btn-outline btn-sm" aria-label={t("Mon GEM")}><ChartSpline size={16} /> GEM</Link>
+                  <Link to="/edit-profile" className="btn btn-outline btn-sm">{t("Éditer le profil")}</Link>
                 </>
               ) : (
-                <button
-                  onClick={toggleFollow}
-                  className={`btn btn-sm min-w-[104px] ${profile.isFollowing ? "btn-outline" : "btn-primary"}`}
-                >
-                  {profile.isFollowing ? "Abonné" : "Suivre"}
-                </button>
+                profile.isBlocked ? (
+                  <button onClick={toggleBlock} className="btn btn-outline btn-sm text-danger">{t("Débloquer")}</button>
+                ) : (
+                  <>
+                    {profile.dmPolicy !== "none" && (
+                      <button onClick={openConversation} disabled={opening} className="btn btn-outline btn-sm" aria-label={t("Envoyer un message")}>
+                        <Send size={15} /> <span className="hidden sm:inline">{t("Message")}</span>
+                      </button>
+                    )}
+                    <button
+                      onClick={toggleFollow}
+                      className={`btn btn-sm min-w-[104px] ${profile.isFollowing ? "btn-outline" : "btn-primary"}`}
+                    >
+                      {profile.isFollowing ? t("Abonné") : t("Suivre")}
+                    </button>
+                  </>
+                )
               )}
             </div>
           </div>
@@ -173,22 +218,22 @@ export default function Profile() {
           {profile.bio ? (
             <p className="mt-2 whitespace-pre-line text-[15px]">{profile.bio}</p>
           ) : (
-            isMe && <Link to="/edit-profile" className="mt-2 inline-block text-[15px] text-accent">+ Ajouter une bio</Link>
+            isMe && <Link to="/edit-profile" className="mt-2 inline-block text-[15px] text-accent">+ {t("Ajouter une bio")}</Link>
           )}
           {joined && (
-            <p className="mt-2 flex items-center gap-1.5 text-[14px] text-muted"><CalendarDays size={15} /> A rejoint Shout en {joined}</p>
+            <p className="mt-2 flex items-center gap-1.5 text-[14px] text-muted"><CalendarDays size={15} /> {t("A rejoint Shout en {date}", { date: joined })}</p>
           )}
           <div className="mt-3 flex gap-5 text-[14px]">
-            <span><b className="text-ink">{compactNumber(profile.followingCount || 0)}</b> <span className="text-muted">abonnements</span></span>
-            <span><b className="text-ink">{compactNumber(profile.followersCount || 0)}</b> <span className="text-muted">{profile.followersCount > 1 ? "abonnés" : "abonné"}</span></span>
+            <span><b className="text-ink">{compactNumber(profile.followingCount || 0)}</b> <span className="text-muted">{t("abonnements")}</span></span>
+            <span><b className="text-ink">{compactNumber(profile.followersCount || 0)}</b> <span className="text-muted">{profile.followersCount > 1 ? t("abonnés") : t("abonné")}</span></span>
           </div>
         </motion.section>
       )}
 
       <div className="glass sticky top-[53px] z-30 mt-3 flex border-b border-line" role="tablist">
         {[
-          { key: "shouts", label: "Shouts", icon: Feather },
-          { key: "media", label: "Médias", icon: Grid3x3 },
+          { key: "shouts", label: t("Shouts"), icon: Feather },
+          { key: "media", label: t("Médias"), icon: Grid3x3 },
         ].map(({ key, label, icon: Icon }) => (
           <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className="relative flex h-12 flex-1 items-center justify-center gap-2 text-[15px] hover:bg-surface-2/60">
             <Icon size={17} className={tab === key ? "text-ink" : "text-muted"} />
@@ -205,9 +250,9 @@ export default function Profile() {
           ) : shouts.items.length === 0 ? (
             <EmptyState
               icon={Feather}
-              title={isMe ? "Tu n'as encore rien shouté" : "Aucun shout pour le moment"}
-              description={isMe ? "Ton premier shout n'attend que toi." : undefined}
-              action={isMe && <Link to="/createshout" className="btn btn-spark btn-md">Écrire mon premier shout</Link>}
+              title={isMe ? t("Tu n'as encore rien shouté") : t("Aucun shout pour le moment")}
+              description={isMe ? t("Ton premier shout n'attend que toi.") : undefined}
+              action={isMe && <Link to="/createshout" className="btn btn-spark btn-md">{t("Écrire mon premier shout")}</Link>}
             />
           ) : (
             shouts.items.map((s) => <ShoutCard key={s._id} shout={s} currentUserId={me?._id} onReact={react} onDelete={remove} />)
@@ -220,14 +265,38 @@ export default function Profile() {
         profileId && <MediaGrid userId={profileId} />
       )}
 
-      <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Paramètres">
+      <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={t("Paramètres")}>
         <div className="pb-3">
-          <SheetAction icon={UserRound} label="Modifier le profil" onClick={() => { setMenuOpen(false); navigate("/edit-profile"); }} />
-          <SheetAction icon={ChartSpline} label="Mon GEM émotionnel" onClick={() => { setMenuOpen(false); navigate("/gem"); }} />
-          {isPushConfigured() && <SheetAction icon={BellRing} label="Activer les notifications push" onClick={turnOnPush} />}
-          <SheetAction icon={LogOut} label="Se déconnecter" danger onClick={() => { setMenuOpen(false); logout(); }} />
+          <SheetAction icon={UserRound} label={t("Modifier le profil")} onClick={() => { setMenuOpen(false); navigate("/edit-profile"); }} />
+          <SheetAction icon={ChartSpline} label={t("Mon GEM émotionnel")} onClick={() => { setMenuOpen(false); navigate("/gem"); }} />
+          <SheetAction icon={Settings} label={t("Paramètres et confidentialité")} onClick={() => { setMenuOpen(false); navigate("/settings"); }} />
+          {isPushConfigured() && <SheetAction icon={BellRing} label={t("Activer les notifications push")} onClick={turnOnPush} />}
+          <SheetAction icon={LifeBuoy} label={t("Besoin d'aide ?")} onClick={() => { setMenuOpen(false); navigate("/aide"); }} />
+          <SheetAction icon={LogOut} label={t("Se déconnecter")} danger onClick={() => { setMenuOpen(false); logout(); }} />
         </div>
       </Sheet>
+
+      <Sheet open={otherMenu} onClose={() => setOtherMenu(false)}>
+        <div className="py-2">
+          <SheetAction icon={Flag} label={t("Signaler {name}", { name: profile?.username })} danger onClick={() => { setOtherMenu(false); setReportOpen(true); }} />
+          <SheetAction
+            icon={Ban}
+            label={profile?.isBlocked ? t("Débloquer {name}", { name: profile?.username }) : t("Bloquer {name}", { name: profile?.username })}
+            danger={!profile?.isBlocked}
+            onClick={() => { setOtherMenu(false); profile?.isBlocked ? toggleBlock() : setConfirmBlock(true); }}
+          />
+        </div>
+      </Sheet>
+      <Confirm
+        open={confirmBlock}
+        onClose={() => setConfirmBlock(false)}
+        onConfirm={toggleBlock}
+        title={t("Bloquer {name} ?", { name: profile?.username })}
+        description={t("Vous ne verrez plus vos contenus respectifs et ne pourrez plus vous écrire. Cette personne ne sera pas prévenue.")}
+        confirmLabel={t("Bloquer")}
+        danger
+      />
+      <ReportSheet open={reportOpen} onClose={() => setReportOpen(false)} target={profile ? { type: "user", id: profile._id } : null} />
     </AppShell>
   );
 }

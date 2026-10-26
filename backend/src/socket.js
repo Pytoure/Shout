@@ -41,6 +41,58 @@ function closeRoom(roomId, leaverId) {
   });
 }
 
+// Participants des conversations privées (cache mémoire pour l'indicateur de saisie).
+const conversationCache = new Map();
+async function conversationPeer(conversationId, userId) {
+  if (typeof conversationId !== "string" || !/^[a-f0-9]{24}$/.test(conversationId)) return null;
+  let participants = conversationCache.get(conversationId);
+  if (!participants) {
+    const conv = await require("./models/Conversation").findById(conversationId).select("participants").lean();
+    if (!conv) return null;
+    participants = conv.participants.map(String);
+    conversationCache.set(conversationId, participants);
+  }
+  if (!participants.includes(userId)) return null;
+  return participants.find((p) => p !== userId) || null;
+}
+
+// Les deux personnes ont révélé leur identité : on crée (ou retrouve) leur conversation privée
+// et on y recopie l'échange, avec leur accord implicite (chacun a choisi de se révéler).
+async function linkConversation(roomId, room) {
+  const Conversation = require("./models/Conversation");
+  const Message = require("./models/Message");
+  const ConfideMessageModel = require("./models/ConfideMessage");
+  const [a, b] = room.members;
+
+  let conv = await Conversation.findOne({ participants: { $all: [a, b], $size: 2 } });
+  if (!conv) conv = await Conversation.create({ participants: [a, b], status: "active", origin: "confide" });
+  else if (conv.status === "request") {
+    conv.status = "active";
+    conv.requestedBy = null;
+  }
+
+  const history = await ConfideMessageModel.find({ roomId }).sort({ createdAt: 1 }).lean();
+  if (history.length) {
+    await Message.insertMany(
+      history.map((m) => ({ conversation: conv._id, sender: m.senderId, text: m.text, createdAt: m.createdAt }))
+    );
+    const last = history[history.length - 1];
+    conv.lastMessage = { text: last.text.slice(0, 140), sender: last.senderId, at: last.createdAt };
+  }
+  conv.hiddenFor = [];
+  await conv.save();
+
+  room.conversationId = conv._id.toString();
+  room.members.forEach((m) => emitToUser(m, "confideLinked", { roomId, conversationId: room.conversationId }));
+}
+
+function mirrorToConversation(conversationId, senderId, text) {
+  const Conversation = require("./models/Conversation");
+  Conversation.findById(conversationId)
+    .then((conv) => conv && require("./controllers/conversationController").appendMessage(conv, senderId, text, { notifyPush: false }))
+    .catch((err) => console.error("❌ mirrorToConversation:", err.message));
+}
+
 function initializeSocket(server) {
   if (io) return io;
 
@@ -79,7 +131,7 @@ function initializeSocket(server) {
     if (currentRoom) socket.join(currentRoom);
 
     // ---------------- Matching « Me confier » ----------------
-    socket.on("requestPair", (payload = {}) => {
+    socket.on("requestPair", async (payload = {}) => {
       const existing = roomOf(me.id);
       if (existing) {
         const room = activeRooms.get(existing);
@@ -94,11 +146,13 @@ function initializeSocket(server) {
           : "any",
         emotion: typeof payload.emotion === "string" ? payload.emotion.slice(0, 30) : null,
         since: Date.now(),
+        // Personnes bloquées dans un sens ou dans l'autre : jamais mises en relation.
+        hidden: await require("./services/blocks").getHiddenUserIds(me.id).catch(() => new Set()),
       };
 
       // On privilégie la même émotion, puis n'importe quel profil compatible.
       const candidates = [...waitingQueue.values()].filter(
-        (w) => w.userId !== me.id && isOnline(w.userId) && isCompatible(request, w)
+        (w) => w.userId !== me.id && isOnline(w.userId) && isCompatible(request, w) && !request.hidden.has(w.userId)
       );
       const match =
         candidates.find((w) => request.emotion && w.emotion === request.emotion) || candidates[0];
@@ -150,6 +204,10 @@ function initializeSocket(server) {
         };
         socket.to(roomId).emit("newMessage", normalized);
         reply({ ok: true, message: normalized });
+
+        // Identités révélées des deux côtés : la conversation continue aussi dans la messagerie.
+        const room = activeRooms.get(roomId);
+        if (room?.conversationId) mirrorToConversation(room.conversationId, me.id, normalized.text);
       } catch (err) {
         console.error("❌ sendMessage:", err.message);
         reply({ ok: false, error: "Impossible d'envoyer le message" });
@@ -170,10 +228,50 @@ function initializeSocket(server) {
         roomId,
         user: { id: me.id, username: me.username, avatar: me.avatar },
       });
+      if (room.revealed.size === 2 && !room.conversationId) {
+        linkConversation(roomId, room).catch((err) => console.error("❌ linkConversation:", err.message));
+      }
     });
 
     socket.on("leaveChat", ({ roomId } = {}) => {
       if (roomId && roomOf(me.id) === roomId) closeRoom(roomId, me.id);
+    });
+
+    // Signaler le pair anonyme : signalement + blocage + fin de la conversation.
+    socket.on("reportPeer", async ({ roomId, reason } = {}, ack) => {
+      const reply = typeof ack === "function" ? ack : () => {};
+      try {
+        if (!roomId || roomOf(me.id) !== roomId) return reply({ ok: false });
+        const peerId = peerOf(roomId, me.id);
+        const Report = require("./models/Report");
+        const User = require("./models/User");
+        await Report.create({
+          reporter: me.id,
+          targetType: "user",
+          targetId: peerId,
+          targetUser: peerId,
+          reason: Report.REASONS.includes(reason) ? reason : "other",
+          details: "Signalé depuis « Me confier »",
+        }).catch((err) => {
+          if (err.code !== 11000) throw err;
+        });
+        await User.updateOne({ _id: me.id }, { $addToSet: { blocked: peerId } });
+        closeRoom(roomId, me.id);
+        reply({ ok: true });
+      } catch (err) {
+        console.error("❌ reportPeer:", err.message);
+        reply({ ok: false });
+      }
+    });
+
+    // ---------------- Échos en direct sur un shout ----------------
+    socket.on("watchShout", (shoutId) => typeof shoutId === "string" && socket.join(`shout:${shoutId}`));
+    socket.on("unwatchShout", (shoutId) => typeof shoutId === "string" && socket.leave(`shout:${shoutId}`));
+
+    // ---------------- Messagerie directe : saisie en cours ----------------
+    socket.on("dm:typing", async ({ conversationId, isTyping } = {}) => {
+      const otherId = await conversationPeer(conversationId, me.id);
+      if (otherId) emitToUser(otherId, "dm:typing", { conversationId, isTyping: !!isTyping });
     });
 
     // ---------------- Déconnexion ----------------

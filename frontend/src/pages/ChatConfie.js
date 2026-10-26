@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ArrowUp, Clock3, Drama, Ellipsis, LogOut, RotateCcw, UserRoundCheck } from "lucide-react";
+import { ArrowLeft, ArrowUp, Clock3, Drama, Ellipsis, Flag, LifeBuoy, LogOut, RotateCcw, Send, UserRoundCheck } from "lucide-react";
+import { t } from "../i18n";
 import { toast } from "react-toastify";
 import Avatar from "../components/ui/Avatar";
 import Confirm from "../components/ui/Confirm";
@@ -43,7 +44,8 @@ export default function ChatConfie() {
   const [peerTyping, setPeerTyping] = useState(false);
   const [input, setInput] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [confirm, setConfirm] = useState(null); // "leave" | "reveal"
+  const [confirm, setConfirm] = useState(null); // "leave" | "reveal" | "report"
+  const [conversationId, setConversationId] = useState(null);
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
   const typingTimeout = useRef(null);
@@ -55,6 +57,7 @@ export default function ChatConfie() {
     if (!roomId) return;
     try {
       const data = await confideApi.room(roomId);
+      if (data.conversationId) setConversationId(data.conversationId);
       setMessages((prev) => {
         const pending = prev.filter((m) => m.status === "sending" || m.status === "failed");
         return [...data.messages, ...pending];
@@ -85,7 +88,14 @@ export default function ChatConfie() {
   useSocketEvent("identityRevealed", ({ roomId: r, user: who }) => {
     if (r !== roomId) return;
     setPeer(who);
-    toast(`${who.username} a révélé son identité`);
+    toast(t("{name} a révélé son identité", { name: who.username }));
+  });
+
+  // Les deux identités sont révélées : la conversation continue aussi en messages privés.
+  useSocketEvent("confideLinked", ({ roomId: r, conversationId: id }) => {
+    if (r !== roomId) return;
+    setConversationId(id);
+    toast(t("Vous vous êtes révélés : retrouvez-vous dans vos messages privés 💬"), { autoClose: 5000 });
   });
 
   useSocketEvent("peerLeft", ({ roomId: r }) => {
@@ -151,13 +161,24 @@ export default function ChatConfie() {
     socket?.emit("revealIdentity", { roomId });
     setRevealed(true);
     setConfirm(null);
-    toast("Ton identité est maintenant visible");
+    toast(t("Ton identité est maintenant visible"));
   };
 
   const leave = () => {
     socket?.emit("leaveChat", { roomId });
     confideRoom.clear();
     navigate("/meconfier", { replace: true });
+  };
+
+  // Signaler : le pair est signalé et bloqué, la conversation se termine.
+  const report = (reason) => {
+    setConfirm(null);
+    socket?.timeout(8000).emit("reportPeer", { roomId, reason }, (err, res) => {
+      if (err || !res?.ok) return toast.error(t("Le signalement n'a pas pu être envoyé, réessaie"));
+      toast(t("Merci. Cette personne a été signalée et bloquée."));
+      confideRoom.clear();
+      navigate("/meconfier", { replace: true });
+    });
   };
 
   const newChat = () => {
@@ -172,20 +193,20 @@ export default function ChatConfie() {
       {/* En-tête */}
       <header className="glass z-20 border-b border-line pt-safe">
         <div className="mx-auto flex h-[60px] max-w-3xl items-center gap-2 px-2">
-          <button className="icon-btn" onClick={() => navigate("/meconfier")} aria-label="Retour"><ArrowLeft size={22} /></button>
+          <button className="icon-btn" onClick={() => navigate("/meconfier")} aria-label={t("Retour")}><ArrowLeft size={22} /></button>
           {peer ? (
             <Avatar user={peer} size="md" />
           ) : (
             <span className="flex h-10 w-10 items-center justify-center rounded-full text-xl" style={{ backgroundColor: `${emotion.color}26` }}>🎭</span>
           )}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[16px] font-bold leading-tight">{peer ? peer.username : "Anonyme"}</p>
+            <p className="truncate text-[16px] font-bold leading-tight">{peer ? peer.username : t("Anonyme")}</p>
             <p className="truncate text-[13px] text-muted">
-              {ended ? "Conversation terminée" : peerTyping ? <span className="text-accent">en train d'écrire…</span> : !connected ? "Reconnexion…" : `${emotion.emoji} ${emotion.label}`}
+              {ended ? t("Conversation terminée") : peerTyping ? <span className="text-accent">{t("en train d'écrire…")}</span> : !connected ? t("Reconnexion…") : `${emotion.emoji} ${emotion.label}`}
             </p>
           </div>
           {!ended && (
-            <button className="icon-btn" onClick={() => setMenuOpen(true)} aria-label="Options"><Ellipsis size={22} /></button>
+            <button className="icon-btn" onClick={() => setMenuOpen(true)} aria-label={t("Options")}><Ellipsis size={22} /></button>
           )}
         </div>
       </header>
@@ -195,12 +216,12 @@ export default function ChatConfie() {
         <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-end gap-0.5 px-3 py-4">
           <div className="mx-auto mb-6 flex max-w-sm flex-col items-center text-center">
             <span className="flex h-20 w-20 items-center justify-center rounded-full text-4xl" style={{ backgroundColor: `${emotion.color}1f` }}>🎭</span>
-            <p className="mt-3 font-display text-lg font-bold">Vous êtes connectés</p>
+            <p className="mt-3 font-display text-lg font-bold">{t("Vous êtes connectés")}</p>
             <p className="mt-1 text-[14px] text-muted">
-              Vous ressentez tous les deux : {emotion.emoji} {emotion.label.toLowerCase()}. Soyez bienveillants l'un envers l'autre.
+              {t("Vous ressentez tous les deux : {emotion}. Soyez bienveillants l'un envers l'autre.", { emotion: `${emotion.emoji} ${emotion.label.toLowerCase()}` })}
             </p>
             <p className="mt-3 flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 text-[12px] text-muted">
-              <Clock3 size={13} /> Messages effacés après 24 h
+              <Clock3 size={13} /> {t("Messages effacés après 24 h")}
             </p>
           </div>
 
@@ -247,10 +268,10 @@ export default function ChatConfie() {
                     </div>
                     {m.status === "failed" ? (
                       <button onClick={() => retry(m)} className="mt-1 flex items-center gap-1 text-[12px] font-medium text-danger">
-                        <RotateCcw size={12} /> Échec de l'envoi · Réessayer
+                        <RotateCcw size={12} /> {t("Échec de l'envoi · Réessayer")}
                       </button>
                     ) : (
-                      lastOfGroup && <span className="mt-1 px-1 text-[11px] text-subtle">{m.status === "sending" ? "Envoi…" : clockTime(m.createdAt)}</span>
+                      lastOfGroup && <span className="mt-1 px-1 text-[11px] text-subtle">{m.status === "sending" ? t("Envoi…") : clockTime(m.createdAt)}</span>
                     )}
                   </div>
                 </motion.div>
@@ -266,13 +287,21 @@ export default function ChatConfie() {
             )}
           </AnimatePresence>
 
-          {revealed && <p className="my-3 text-center text-[12px] text-subtle">Tu as révélé ton identité</p>}
+          {revealed && <p className="my-3 text-center text-[12px] text-subtle">{t("Tu as révélé ton identité")}</p>}
+          {conversationId && (
+            <button
+              onClick={() => navigate(`/messages/${conversationId}`)}
+              className="mx-auto my-3 flex items-center gap-2 rounded-full bg-accent/10 px-4 py-2 text-[13px] font-semibold text-accent"
+            >
+              <Send size={14} /> {t("Continuer en messages privés")}
+            </button>
+          )}
 
           {ended && (
             <div className="mx-auto my-6 flex max-w-sm flex-col items-center rounded-2xl border border-line p-5 text-center">
-              <p className="font-semibold">L'autre personne a quitté la conversation</p>
-              <p className="mt-1 text-[14px] text-muted">Merci d'avoir partagé ce moment. Prends soin de toi 💛</p>
-              <button className="btn btn-primary btn-md mt-4" onClick={newChat}>Nouvelle conversation</button>
+              <p className="font-semibold">{t("L'autre personne a quitté la conversation")}</p>
+              <p className="mt-1 text-[14px] text-muted">{t("Merci d'avoir partagé ce moment. Prends soin de toi 💛")}</p>
+              <button className="btn btn-primary btn-md mt-4" onClick={newChat}>{t("Nouvelle conversation")}</button>
             </div>
           )}
         </div>
@@ -299,15 +328,15 @@ export default function ChatConfie() {
                   send();
                 }
               }}
-              placeholder="Écris un message…"
-              aria-label="Message"
+              placeholder={t("Écris un message…")}
+              aria-label={t("Message")}
               className="max-h-[140px] flex-1 resize-none rounded-3xl border border-line bg-surface-2/60 px-4 py-2.5 text-[15px] leading-snug placeholder:text-subtle focus:border-accent focus:outline-none"
             />
             <button
               type="submit"
               disabled={!input.trim() || !connected}
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-white transition active:scale-90 disabled:bg-surface-3 disabled:text-subtle"
-              aria-label="Envoyer"
+              aria-label={t("Envoyer")}
             >
               <ArrowUp size={20} strokeWidth={2.6} />
             </button>
@@ -318,10 +347,12 @@ export default function ChatConfie() {
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)}>
         <div className="py-2">
           {!revealed && (
-            <SheetAction icon={UserRoundCheck} label="Révéler mon identité" description="Ton pseudo et ta photo seront visibles" onClick={() => { setMenuOpen(false); setConfirm("reveal"); }} />
+            <SheetAction icon={UserRoundCheck} label={t("Révéler mon identité")} description={t("Ton pseudo et ta photo seront visibles. Si vous vous révélez tous les deux, vous pourrez continuer en messages privés.")} onClick={() => { setMenuOpen(false); setConfirm("reveal"); }} />
           )}
-          {revealed && <SheetAction icon={Drama} label="Identité révélée" description="L'autre personne voit ton profil" onClick={() => setMenuOpen(false)} />}
-          <SheetAction icon={LogOut} label="Quitter la conversation" danger onClick={() => { setMenuOpen(false); setConfirm("leave"); }} />
+          {revealed && <SheetAction icon={Drama} label={t("Identité révélée")} description={t("L'autre personne voit ton profil")} onClick={() => setMenuOpen(false)} />}
+          <SheetAction icon={LifeBuoy} label={t("Besoin d'aide maintenant ?")} onClick={() => { setMenuOpen(false); navigate("/aide"); }} />
+          <SheetAction icon={Flag} label={t("Signaler et bloquer")} description={t("Termine la conversation immédiatement")} danger onClick={() => { setMenuOpen(false); setConfirm("report"); }} />
+          <SheetAction icon={LogOut} label={t("Quitter la conversation")} danger onClick={() => { setMenuOpen(false); setConfirm("leave"); }} />
         </div>
       </Sheet>
 
@@ -329,19 +360,33 @@ export default function ChatConfie() {
         open={confirm === "reveal"}
         onClose={() => setConfirm(null)}
         onConfirm={reveal}
-        title="Révéler ton identité ?"
-        description={`L'autre personne verra ton pseudo « ${user?.username} » et ta photo de profil. Ce choix est définitif pour cette conversation.`}
-        confirmLabel="Révéler"
+        title={t("Révéler ton identité ?")}
+        description={t("L'autre personne verra ton pseudo « {name} » et ta photo de profil. Ce choix est définitif pour cette conversation.", { name: user?.username })}
+        confirmLabel={t("Révéler")}
       />
       <Confirm
         open={confirm === "leave"}
         onClose={() => setConfirm(null)}
         onConfirm={leave}
-        title="Quitter la conversation ?"
-        description="La conversation sera terminée pour vous deux. Les messages seront effacés sous 24 h."
-        confirmLabel="Quitter"
+        title={t("Quitter la conversation ?")}
+        description={t("La conversation sera terminée pour vous deux. Les messages seront effacés sous 24 h.")}
+        confirmLabel={t("Quitter")}
         danger
       />
+      <Sheet open={confirm === "report"} onClose={() => setConfirm(null)} title={t("Signaler et bloquer")}>
+        <div className="pb-3">
+          <p className="px-5 pb-2 text-[14px] text-muted">{t("La conversation se terminera et vous ne serez plus jamais mis en relation.")}</p>
+          {[
+            { key: "harassment", label: t("Harcèlement ou insultes") },
+            { key: "sexual", label: t("Propos sexuels") },
+            { key: "minor_safety", label: t("Mise en danger d'un mineur") },
+            { key: "self_harm", label: t("Cette personne est en danger") },
+            { key: "other", label: t("Autre chose") },
+          ].map((r) => (
+            <SheetAction key={r.key} icon={Flag} label={r.label} danger onClick={() => report(r.key)} />
+          ))}
+        </div>
+      </Sheet>
     </div>
   );
 }

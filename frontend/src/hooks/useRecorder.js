@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { t } from "../i18n";
 
 const MIME_CANDIDATES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
 
@@ -30,7 +31,7 @@ export default function useRecorder({ maxSeconds = 60 } = {}) {
   const start = useCallback(async () => {
     setError("");
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setError("L'enregistrement vocal n'est pas pris en charge par ce navigateur.");
+      setError(t("L'enregistrement vocal n'est pas pris en charge par ce navigateur."));
       return;
     }
     try {
@@ -65,7 +66,7 @@ export default function useRecorder({ maxSeconds = 60 } = {}) {
       }, 1000);
     } catch {
       cleanupStream();
-      setError("Accès au micro refusé. Autorise-le dans les réglages de ton navigateur.");
+      setError(t("Accès au micro refusé. Autorise-le dans les réglages de ton navigateur."));
     }
   }, [maxSeconds, stop]);
 

@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 
 const GENDERS = ["homme", "femme", "autre"];
+const LANGUAGES = ["fr", "en"];
 
 const userSchema = new mongoose.Schema(
   {
@@ -18,6 +19,25 @@ const userSchema = new mongoose.Schema(
 
     followers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     following: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    blocked: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+
+    role: { type: String, enum: ["user", "admin"], default: "user" },
+    language: { type: String, enum: LANGUAGES, default: "fr" },
+    timezone: { type: String, default: "UTC" },
+    // Qui peut m'écrire en privé : tout le monde (via demandes), les personnes que je suis, personne.
+    dmPolicy: { type: String, enum: ["everyone", "following", "none"], default: "everyone" },
+
+    notificationPrefs: {
+      reactions: { type: Boolean, default: true },
+      comments: { type: Boolean, default: true },
+      follows: { type: Boolean, default: true },
+      messages: { type: Boolean, default: true },
+      checkin: { type: Boolean, default: false },
+      checkinTime: { type: String, default: "20:00" },
+      quietStart: { type: String, default: "22:00" },
+      quietEnd: { type: String, default: "08:00" },
+    },
+    lastCheckinPromptDay: { type: String, default: null },
   },
   { timestamps: true }
 );
@@ -35,6 +55,11 @@ userSchema.pre("save", async function (next) {
 userSchema.methods.matchPassword = function (enteredPassword) {
   return bcrypt.compare(enteredPassword, this.password);
 };
+
+userSchema.virtual("isMinor").get(function () {
+  if (!this.birthDate) return false;
+  return Date.now() - new Date(this.birthDate).getTime() < 18 * 365.25 * 24 * 3600 * 1000;
+});
 
 // Représentation publique d'un utilisateur (jamais de secret).
 userSchema.methods.toPublic = function (viewerId) {
@@ -55,3 +80,4 @@ userSchema.methods.toPublic = function (viewerId) {
 
 module.exports = mongoose.model("User", userSchema);
 module.exports.GENDERS = GENDERS;
+module.exports.LANGUAGES = LANGUAGES;

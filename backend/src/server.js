@@ -15,6 +15,7 @@ const server = http.createServer(app);
 
 connectDB();
 initializeSocket(server);
+require("./services/checkinScheduler").startCheckinScheduler();
 
 // -------------------- MIDDLEWARES --------------------
 app.set("trust proxy", 1); // Render / reverse proxy
@@ -28,8 +29,10 @@ app.use(
       cb(null, allowed);
     },
     credentials: true,
+    allowedHeaders: ["Content-Type", "Authorization", "X-Shout-Lang"],
   })
 );
+app.use(require("./services/messages").localizeMessages);
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use(morgan(env.isProd ? "tiny" : "dev"));
@@ -46,6 +49,10 @@ app.use("/api/shouts", require("./routes/shoutRoutes"));
 app.use("/api/posts", require("./routes/postRoutes"));
 app.use("/api/confide", require("./routes/confideRoutes"));
 app.use("/api/notifications", require("./routes/notificationRoutes"));
+app.use("/api/conversations", require("./routes/conversationRoutes"));
+app.use("/api/mood", require("./routes/moodRoutes"));
+app.use("/api", require("./routes/commentRoutes"));
+app.use("/api", require("./routes/moderationRoutes"));
 
 // -------------------- ERREURS --------------------
 app.use((req, res) => res.status(404).json({ message: "Route introuvable" }));

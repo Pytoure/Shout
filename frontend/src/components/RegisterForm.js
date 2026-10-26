@@ -6,6 +6,7 @@ import { authApi } from "../lib/api";
 import { GENDERS } from "../lib/constants";
 import AuthLayout, { FormError, PasswordField } from "./AuthLayout";
 import Spinner from "./ui/Spinner";
+import { t } from "../i18n";
 
 const ageFrom = (date) => (date ? (Date.now() - new Date(date).getTime()) / (365.25 * 24 * 3600 * 1000) : null);
 
@@ -22,9 +23,9 @@ export default function RegisterForm() {
   const issues = useMemo(() => {
     const age = ageFrom(form.birthDate);
     return {
-      username: form.username && form.username.trim().length < 2 ? "Au moins 2 caractères" : "",
-      birthDate: age !== null && age < 13 ? "Tu dois avoir au moins 13 ans" : "",
-      password: form.password && form.password.length < 6 ? "Au moins 6 caractères" : "",
+      username: form.username && form.username.trim().length < 2 ? t("Au moins 2 caractères") : "",
+      birthDate: age !== null && age < 13 ? t("Tu dois avoir au moins 13 ans") : "",
+      password: form.password && form.password.length < 6 ? t("Au moins 6 caractères") : "",
     };
   }, [form]);
 
@@ -56,32 +57,36 @@ export default function RegisterForm() {
 
   return (
     <AuthLayout
-      title="Rejoins Shout"
-      subtitle="Ton espace pour t'exprimer librement, en toute sécurité."
-      footer={<>Déjà membre ? <Link to="/login" className="font-semibold text-accent hover:underline">Connecte-toi</Link></>}
+      title={t("Rejoins Shout")}
+      subtitle={t("Ton espace pour t'exprimer librement, en toute sécurité.")}
+      footer={<>{t("Déjà membre ?")} <Link to="/login" className="font-semibold text-accent hover:underline">{t("Connecte-toi")}</Link></>}
     >
       <FormError>{error}</FormError>
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <div>
-          <label htmlFor="username" className="label">Nom d'utilisateur</label>
+          <label htmlFor="username" className="label">{t("Nom d'utilisateur")}</label>
           <input id="username" name="username" className="input" autoComplete="nickname" maxLength={30} value={form.username} onChange={onChange} autoFocus />
-          {issues.username && <p className="mt-1.5 text-[13px] text-danger">{issues.username}</p>}
+          {issues.username ? (
+            <p className="mt-1.5 text-[13px] text-danger">{issues.username}</p>
+          ) : (
+            <p className="mt-1.5 text-[13px] text-subtle">{t("Visible par tous. Un pseudo suffit, pas besoin de ton vrai nom.")}</p>
+          )}
         </div>
         <div>
-          <label htmlFor="emailOrPhone" className="label">Email ou téléphone</label>
+          <label htmlFor="emailOrPhone" className="label">{t("Email ou téléphone")}</label>
           <input id="emailOrPhone" name="emailOrPhone" className="input" autoComplete="email" inputMode="email" autoCapitalize="none" value={form.emailOrPhone} onChange={onChange} />
         </div>
         <div>
-          <label htmlFor="birthDate" className="label">Date de naissance</label>
+          <label htmlFor="birthDate" className="label">{t("Date de naissance")}</label>
           <input id="birthDate" name="birthDate" type="date" max={maxDate} className="input" value={form.birthDate} onChange={onChange} />
           {issues.birthDate ? (
             <p className="mt-1.5 text-[13px] text-danger">{issues.birthDate}</p>
           ) : (
-            <p className="mt-1.5 text-[13px] text-subtle">Elle ne sera pas affichée publiquement.</p>
+            <p className="mt-1.5 text-[13px] text-subtle">{t("Elle ne sera pas affichée publiquement.")}</p>
           )}
         </div>
         <div>
-          <span className="label">Genre</span>
+          <span className="label">{t("Genre")}</span>
           <div className="grid grid-cols-3 gap-2" role="radiogroup">
             {GENDERS.map((g) => (
               <button
@@ -101,7 +106,7 @@ export default function RegisterForm() {
           </div>
         </div>
         <div>
-          <label htmlFor="password" className="label">Mot de passe</label>
+          <label htmlFor="password" className="label">{t("Mot de passe")}</label>
           <PasswordField
             id="password"
             name="password"
@@ -112,14 +117,14 @@ export default function RegisterForm() {
             onToggle={() => setShowPassword((s) => !s)}
           />
           <p className={`mt-1.5 text-[13px] ${issues.password ? "text-danger" : "text-subtle"}`}>
-            {issues.password || "6 caractères minimum."}
+            {issues.password || t("6 caractères minimum.")}
           </p>
         </div>
         <button type="submit" disabled={!canSubmit} className="btn btn-primary btn-lg mt-2 w-full">
-          {loading ? <Spinner /> : "Créer mon compte"}
+          {loading ? <Spinner /> : t("Créer mon compte")}
         </button>
         <p className="text-center text-[12px] leading-relaxed text-subtle">
-          En t'inscrivant, tu t'engages à respecter les autres membres et à partager dans la bienveillance.
+          {t("En t'inscrivant, tu t'engages à respecter les autres membres et à partager dans la bienveillance.")}
         </p>
       </form>
     </AuthLayout>

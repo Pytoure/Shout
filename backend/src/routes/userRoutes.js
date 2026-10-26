@@ -9,6 +9,9 @@ router.get("/profile", protect, ctrl.getMe);
 router.put("/profile", protect, imageUpload.single("avatar"), ctrl.updateProfile);
 router.post("/fcm-token", protect, ctrl.registerFcmToken);
 router.get("/search", optionalAuth, ctrl.searchUsers);
+router.put("/settings", protect, ctrl.updateSettings);
+router.get("/blocked", protect, ctrl.listBlocked);
+router.post("/block/:userId", protect, ctrl.toggleBlock);
 router.post("/follow/:userId", protect, ctrl.toggleFollow);
 router.get("/:id", optionalAuth, ctrl.getUser);
 

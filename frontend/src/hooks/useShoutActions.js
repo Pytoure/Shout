@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { toast } from "react-toastify";
 import { shoutsApi } from "../lib/api";
 import { useSocketEvent } from "../context/SocketContext";
+import { t } from "../i18n";
 
 /** Réaction optimiste : bascule localement avant la réponse serveur. */
 export function applyReaction(shout, type, userId) {
@@ -49,7 +50,7 @@ export default function useShoutActions(setItems, userId) {
       setItems((list) => list.filter((s) => s._id !== shout._id));
       try {
         await shoutsApi.remove(shout._id);
-        toast("Shout supprimé");
+        toast(t("Shout supprimé"));
       } catch (err) {
         toast.error(err.message);
       }
@@ -69,5 +70,16 @@ export default function useShoutActions(setItems, userId) {
 
   useSocketEvent("shoutDeleted", ({ shoutId }) => setItems((list) => list.filter((s) => s._id !== shoutId)));
 
-  return { react, remove };
+  // Nombre d'échos mis à jour en direct.
+  useSocketEvent("shoutStats", ({ shoutId, delta }) =>
+    patch(shoutId, (s) => ({ ...s, commentsCount: Math.max(0, (s.commentsCount || 0) + (delta || 0)) }))
+  );
+
+  // Après un blocage : on retire tous les shouts de la personne.
+  const hideAuthor = useCallback(
+    (authorId) => setItems((list) => list.filter((s) => (s.user?._id || s.user?.id) !== authorId)),
+    [setItems]
+  );
+
+  return { react, remove, hideAuthor };
 }

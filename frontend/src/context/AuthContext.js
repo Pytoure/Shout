@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import { authApi, tokenStore, usersApi } from "../lib/api";
+import { lang, t, timezone } from "../i18n";
 
 const AuthContext = createContext(null);
 const USER_KEY = "user";
@@ -69,7 +70,15 @@ export const AuthProvider = ({ children }) => {
     let cancelled = false;
     usersApi
       .me()
-      .then((me) => !cancelled && persistUser(me))
+      .then((me) => {
+        if (cancelled) return;
+        persistUser(me);
+        // Le serveur a besoin du fuseau et de la langue pour les rappels et les push.
+        const s = me.settings || {};
+        if (s.timezone !== timezone || s.language !== lang) {
+          usersApi.updateSettings({ timezone, language: lang }).then((r) => persistUser({ ...me, settings: r.settings })).catch(() => {});
+        }
+      })
       .catch((err) => {
         if (!cancelled && err.status === 401) clearSession();
       })
@@ -84,7 +93,7 @@ export const AuthProvider = ({ children }) => {
     const onUnauthorized = () => {
       if (!tokenStore.get()) return;
       clearSession();
-      toast.info("Ta session a expiré, reconnecte-toi.", { toastId: "session-expired" });
+      toast.info(t("Ta session a expiré, reconnecte-toi."), { toastId: "session-expired" });
     };
     window.addEventListener("shout:unauthorized", onUnauthorized);
     return () => window.removeEventListener("shout:unauthorized", onUnauthorized);

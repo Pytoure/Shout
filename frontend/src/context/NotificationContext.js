@@ -3,6 +3,7 @@ import { toast } from "react-toastify";
 import { notificationsApi } from "../lib/api";
 import { resumePush } from "../lib/push";
 import { playSound } from "../lib/sound";
+import { notificationText } from "../lib/notificationText";
 import { useAuth } from "./AuthContext";
 import { useSocketEvent } from "./SocketContext";
 
@@ -13,6 +14,8 @@ export const NotificationProvider = ({ children }) => {
   const [list, setList] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  const listRef = React.useRef(list);
+  listRef.current = list;
 
   const refresh = useCallback(async () => {
     if (!isAuthenticated) return;
@@ -40,14 +43,17 @@ export const NotificationProvider = ({ children }) => {
 
   // Notification temps réel.
   useSocketEvent("notification", (notif) => {
-    setList((prev) => (prev.some((n) => n._id === notif._id) ? prev : [notif, ...prev]));
-    setUnreadCount((c) => c + 1);
+    // Une notification regroupée revient avec le même identifiant : on la remonte en tête.
+    const existing = listRef.current.find((n) => n._id === notif._id);
+    setList((prev) => [notif, ...prev.filter((n) => n._id !== notif._id)]);
+    if (!existing || existing.isRead) setUnreadCount((c) => c + 1);
     playSound("message", 0.4);
+    const text = notificationText(notif);
     if (document.visibilityState === "visible") {
-      toast(notif.content, { toastId: notif._id, autoClose: 3500 });
+      toast(text, { toastId: `${notif._id}-${notif.count || 1}`, autoClose: 3500 });
     } else if (typeof Notification !== "undefined" && Notification.permission === "granted") {
       try {
-        const n = new Notification("Shout", { body: notif.content, icon: "/Shout192.png", badge: "/icons/badge.png" });
+        const n = new Notification("Shout", { body: text, icon: "/Shout192.png", badge: "/icons/badge.png" });
         n.onclick = () => {
           window.focus();
           if (notif.link) window.location.assign(notif.link);
@@ -57,9 +63,6 @@ export const NotificationProvider = ({ children }) => {
       }
     }
   });
-
-  const listRef = React.useRef(list);
-  listRef.current = list;
 
   const markRead = useCallback((id) => {
     const target = listRef.current.find((n) => n._id === id);
