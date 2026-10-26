@@ -11,6 +11,7 @@ import { getEmotion } from "../../lib/constants";
 import { imageUrl } from "../../lib/media";
 import { timeAgo } from "../../lib/format";
 import { t } from "../../i18n";
+import AudioPlayer from "../../components/shout/AudioPlayer";
 import SuspendSheet from "./SuspendSheet";
 import { ErrorNote, PageTitle, RefreshButton, Segmented, SkeletonBlock, StatusBadge, num, useAdminData } from "./ui";
 
@@ -23,7 +24,7 @@ export const REASON_LABELS = {
   spam: "Spam",
   other: "Autre",
 };
-const TYPE_LABELS = { shout: "Shout", comment: "Écho", post: "Publication", message: "Message privé", user: "Profil" };
+const TYPE_LABELS = { shout: "Shout", comment: "Écho", post: "Publication", message: "Message privé", user: "Profil", circle: "Cercle", circle_message: "Message de cercle" };
 const URGENT = ["self_harm", "minor_safety"];
 
 function Preview({ item }) {
@@ -47,12 +48,14 @@ function Preview({ item }) {
       </div>
     );
   }
-  const text = item.targetType === "shout" ? htmlToText(p.content) : p.content || p.text;
+  const text =
+    item.targetType === "shout" ? htmlToText(p.content) : item.targetType === "circle" ? [p.title, p.description].filter(Boolean).join(" — ") : p.content || p.text;
   const emotion = item.targetType === "shout" && p.emotion ? getEmotion(p.emotion) : null;
   return (
     <div className="rounded-xl bg-surface-2 p-3">
       {emotion && <p className="mb-1 text-[12px] font-semibold text-muted">{emotion.emoji} {emotion.label}</p>}
-      <p className="line-clamp-6 whitespace-pre-wrap break-words text-[14px]">{text}</p>
+      {text && <p className="line-clamp-6 whitespace-pre-wrap break-words text-[14px]">{text}</p>}
+      {p.audio && <AudioPlayer src={p.audio} className="mt-2 max-w-[320px]" />}
       {p.hidden && (
         <p className="mt-2 inline-flex items-center gap-1 text-[12px] font-semibold text-muted">
           <EyeOff size={12} /> {t("Actuellement masqué")}
@@ -64,7 +67,7 @@ function Preview({ item }) {
 
 function ReportCard({ item, onAction, onSuspend }) {
   const author = item.targetUser;
-  const canEditContent = ["shout", "comment", "post"].includes(item.targetType);
+  const canEditContent = ["shout", "comment", "post", "circle", "circle_message"].includes(item.targetType);
   return (
     <article className={`card p-5 ${item.urgent ? "border-danger/50" : ""}`}>
       <div className="flex flex-wrap items-center gap-2 text-[12px]">

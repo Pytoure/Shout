@@ -155,3 +155,44 @@ test("statistiques admin : séries, variations, médiane, climat, masquage", () 
   assert.equal(parsePeriod("90"), 90);
   assert.equal(parsePeriod("12"), 30);
 });
+
+// ---------------------------------------------------------------- Vocal et Cercles
+const { isVoiceUrl, parseVoice } = require("../src/services/voice");
+const { audienceOf, canJoin, nextHost, isMuted } = require("../src/services/circles");
+
+test("messages vocaux : seules nos URL Cloudinary sont acceptées", () => {
+  const ok = "https://res.cloudinary.com/shoutcloud/video/upload/v1700/voice/abc123.webm";
+  assert.equal(isVoiceUrl(ok, "shoutcloud"), true);
+  assert.equal(isVoiceUrl(ok, "autre"), false);
+  assert.equal(isVoiceUrl("https://evil.com/voice/x.webm", "shoutcloud"), false);
+  assert.equal(isVoiceUrl("https://res.cloudinary.com/shoutcloud/video/upload/v1/posts/x.mp4", "shoutcloud"), false);
+  assert.deepEqual(parseVoice({ audio: ok, audioDuration: 500 }, "shoutcloud"), { audio: ok, audioDuration: 60 });
+  assert.equal(parseVoice({}, "shoutcloud"), null);
+  assert.deepEqual(parseVoice({ audio: "x" }, "shoutcloud"), { error: "Message vocal invalide" });
+});
+
+test("cercles : public, adhésion, hôte, muet", () => {
+  const now = new Date("2026-06-01T00:00:00Z").getTime();
+  assert.equal(audienceOf("2012-01-01", now), "minor");
+  assert.equal(audienceOf("1995-01-01", now), "adult");
+  assert.equal(audienceOf(null, now), "adult");
+
+  const circle = { status: "active", audience: "adult", banned: ["b"], maxMembers: 2, members: [{ user: "h", role: "host", alias: 1, joinedAt: "2026-01-01" }] };
+  assert.deepEqual(canJoin(circle, { userId: "u", audience: "adult" }), { ok: true });
+  assert.equal(canJoin(circle, { userId: "u", audience: "minor" }).reason, "audience");
+  assert.equal(canJoin(circle, { userId: "b", audience: "adult" }).reason, "banned");
+  assert.equal(canJoin({ ...circle, status: "archived" }, { userId: "u", audience: "adult" }).reason, "closed");
+  assert.equal(canJoin({ ...circle, members: [...circle.members, { user: "x" }] }, { userId: "u", audience: "adult" }).reason, "full");
+  assert.equal(canJoin(circle, { userId: "h", audience: "adult" }).already, true);
+
+  const members = [
+    { user: "h", joinedAt: "2026-01-01" },
+    { user: "c", joinedAt: "2026-01-03" },
+    { user: "b", joinedAt: "2026-01-02" },
+  ];
+  assert.equal(nextHost(members, "h").user, "b");
+  assert.equal(nextHost([{ user: "h" }], "h"), null);
+
+  assert.equal(isMuted({ mutedUntil: new Date(Date.now() + 60000) }), true);
+  assert.equal(isMuted({ mutedUntil: null }), false);
+});

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { HeartHandshake, Lock, MessagesSquare, ShieldCheck, Timer } from "lucide-react";
+import { ChevronRight, HeartHandshake, Lock, MessagesSquare, ShieldCheck, Timer, UsersRound } from "lucide-react";
 import AppShell from "../components/layout/AppShell";
 import PageHeader from "../components/layout/PageHeader";
 import { useSocket, useSocketEvent } from "../context/SocketContext";
@@ -157,6 +157,18 @@ export default function MeConfier() {
               <li className="flex gap-3"><Timer size={18} className="shrink-0 text-ink" /> {t("Les messages sont effacés automatiquement après 24 h.")}</li>
               <li className="flex gap-3"><ShieldCheck size={18} className="shrink-0 text-ink" /> {t("Tu peux quitter la conversation à tout moment, et signaler un comportement déplacé.")}</li>
             </ul>
+
+            <button
+              onClick={() => navigate("/cercles")}
+              className="mt-8 flex w-full items-center gap-3 rounded-2xl border border-line p-4 text-left transition hover:bg-surface-2"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2"><UsersRound size={20} /></span>
+              <span className="flex-1">
+                <span className="block font-semibold">{t("Plutôt parler à plusieurs ?")}</span>
+                <span className="block text-sm text-muted">{t("Rejoins un cercle de personnes qui vivent la même chose.")}</span>
+              </span>
+              <ChevronRight size={18} className="text-subtle" />
+            </button>
           </motion.div>
         )}
       </AnimatePresence>

@@ -5,12 +5,25 @@ const Post = require("../models/Post");
 const User = require("../models/User");
 const Message = require("../models/Message");
 const AdminAction = require("../models/AdminAction");
+const Circle = require("../models/Circle");
+const CircleMessage = require("../models/CircleMessage");
+const { removeComment } = require("../services/comments");
 const { getIo } = require("../socket");
 const { asyncHandler, HttpError, isValidId } = require("../utils/http");
 
 const AUTO_HIDE_THRESHOLD = 3; // signalements distincts avant masquage automatique
-const MODELS = { shout: Shout, comment: Comment, post: Post };
-const OWNER_FIELD = { shout: "user", comment: "user", post: "userId", message: "sender" };
+const MODELS = { shout: Shout, comment: Comment, post: Post, circle: Circle, circle_message: CircleMessage };
+const OWNER_FIELD = { shout: "user", comment: "user", post: "userId", message: "sender", circle: "creator", circle_message: "user" };
+
+/** Retire en direct un contenu masqué ou supprimé des écrans ouverts. */
+function announceRemoval(type, doc) {
+  if (!doc) return;
+  const io = getIo();
+  if (type === "shout") io.emit("shoutDeleted", { shoutId: String(doc._id) });
+  if (type === "circle_message") io.to(`circle:${doc.circle}`).emit("circle:messageRemoved", { circleId: String(doc.circle), messageId: String(doc._id) });
+  if (type === "circle") io.to(`circle:${doc._id}`).emit("circle:closed", { circleId: String(doc._id) });
+}
+exports.announceRemoval = announceRemoval;
 
 async function findTarget(type, id) {
   if (type === "user") return User.findById(id).select("_id");
@@ -49,7 +62,7 @@ exports.createReport = asyncHandler(async (req, res) => {
     if (updated && !updated.hidden && (updated.reportsCount >= AUTO_HIDE_THRESHOLD || (urgent && updated.reportsCount >= 2))) {
       updated.hidden = true;
       await updated.save();
-      if (targetType === "shout") getIo().emit("shoutDeleted", { shoutId: targetId });
+      announceRemoval(targetType, updated);
     }
   }
 
@@ -63,22 +76,18 @@ exports.resolveReport = asyncHandler(async (req, res) => {
   const report = await Report.findById(req.params.id);
   if (!report) throw new HttpError(404, "Signalement introuvable");
   const Model = MODELS[report.targetType];
-  const io = getIo();
-
   if (Model && action === "hide") {
-    await Model.updateOne({ _id: report.targetId }, { hidden: true });
-    if (report.targetType === "shout") io.emit("shoutDeleted", { shoutId: report.targetId.toString() });
+    announceRemoval(report.targetType, await Model.findByIdAndUpdate(report.targetId, { hidden: true }));
   }
   if (Model && action === "restore") await Model.updateOne({ _id: report.targetId }, { hidden: false, reportsCount: 0 });
-  if (Model && action === "delete") {
+  if (report.targetType === "comment" && action === "delete") {
+    const doc = await Comment.findById(report.targetId);
+    if (doc) await removeComment(doc);
+  } else if (Model && action === "delete") {
     const doc = await Model.findByIdAndDelete(report.targetId);
-    if (doc && report.targetType === "shout") {
-      await Comment.deleteMany({ shout: doc._id });
-      io.emit("shoutDeleted", { shoutId: doc._id.toString() });
-    }
-    if (doc && report.targetType === "comment") {
-      await Shout.updateOne({ _id: doc.shout, commentsCount: { $gt: 0 } }, { $inc: { commentsCount: -1 } });
-    }
+    if (doc && report.targetType === "shout") await Comment.deleteMany({ shout: doc._id });
+    if (doc && report.targetType === "circle") await CircleMessage.deleteMany({ circle: doc._id });
+    announceRemoval(report.targetType, doc);
   }
   if (report.targetType === "message" && action === "delete") await Message.deleteOne({ _id: report.targetId });
 

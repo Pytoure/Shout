@@ -69,6 +69,8 @@ export default function Overview() {
             <StatTile label={t("Messages privés")} value={num(k.messages.value)} change={k.messages.change} hint={vs} />
             <StatTile label={t("Check-ins d'humeur")} value={num(k.checkins.value)} change={k.checkins.change} hint={vs} />
             <StatTile label={t("Photos et vidéos")} value={num(k.posts.value)} change={k.posts.change} hint={vs} />
+            <StatTile label={t("Cercles créés")} value={num(k.circles?.value)} change={k.circles?.change} hint={t("{n} ouverts en ce moment", { n: num(k.circlesActive) })} />
+            <StatTile label={t("Messages dans les cercles")} value={num(k.circleMessages?.value)} change={k.circleMessages?.change} hint={vs} />
             <StatTile
               label={t("Signalements ouverts")}
               value={num(k.reportsOpen)}

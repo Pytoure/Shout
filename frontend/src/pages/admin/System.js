@@ -37,6 +37,8 @@ const COLLECTIONS = {
   Notification: "Notifications",
   Report: "Signalements",
   AdminAction: "Journal d'audit",
+  Circle: "Cercles",
+  CircleMessage: "Messages de cercle",
 };
 
 export default function System() {

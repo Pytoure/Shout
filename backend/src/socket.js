@@ -281,10 +281,43 @@ function initializeSocket(server) {
     socket.on("watchShout", (shoutId) => typeof shoutId === "string" && socket.join(`shout:${shoutId}`));
     socket.on("unwatchShout", (shoutId) => typeof shoutId === "string" && socket.leave(`shout:${shoutId}`));
 
+    // ---------------- Cercles : salle temps réel, présence, saisie ----------------
+    socket.on("circle:watch", async (circleId, ack) => {
+      const reply = typeof ack === "function" ? ack : () => {};
+      if (typeof circleId !== "string" || !/^[a-f0-9]{24}$/.test(circleId)) return reply({ ok: false });
+      const member = await require("./models/Circle").exists({ _id: circleId, status: "active", "members.user": me.id }).catch(() => null);
+      if (!member) return reply({ ok: false });
+      socket.join(`circle:${circleId}`);
+      reply({ ok: true });
+      emitCirclePresence(circleId);
+    });
+    socket.on("circle:unwatch", (circleId) => {
+      if (typeof circleId !== "string") return;
+      socket.leave(`circle:${circleId}`);
+      emitCirclePresence(circleId);
+    });
+    socket.on("circle:typing", ({ circleId, isTyping, alias } = {}) => {
+      if (typeof circleId !== "string" || !socket.rooms.has(`circle:${circleId}`)) return;
+      socket.to(`circle:${circleId}`).emit("circle:typing", {
+        circleId,
+        isTyping: Boolean(isTyping),
+        // Cercle anonyme : le client envoie son numéro de membre et pas son pseudo.
+        name: Number.isInteger(alias) ? null : me.username,
+        alias: Number.isInteger(alias) ? alias : null,
+        key: socket.id,
+      });
+    });
+
     // ---------------- Messagerie directe : saisie en cours ----------------
     socket.on("dm:typing", async ({ conversationId, isTyping } = {}) => {
       const otherId = await conversationPeer(conversationId, me.id);
       if (otherId) emitToUser(otherId, "dm:typing", { conversationId, isTyping: !!isTyping });
+    });
+
+    // Présence des cercles : recalculée quand l'onglet se ferme.
+    socket.on("disconnecting", () => {
+      const circles = [...socket.rooms].filter((r) => r.startsWith("circle:")).map((r) => r.slice(7));
+      setTimeout(() => circles.forEach(emitCirclePresence), 0);
     });
 
     // ---------------- Déconnexion ----------------
@@ -318,6 +351,23 @@ function getIo() {
 const isRoomMember = (roomId, userId) => !!activeRooms.get(roomId)?.members.includes(userId);
 const getRoom = (roomId) => activeRooms.get(roomId) || null;
 
+/** Nombre de personnes (et non d'onglets) présentes dans un cercle. */
+function circleOnline(circleId) {
+  if (!io) return 0;
+  const sockets = io.sockets.adapter.rooms.get(`circle:${circleId}`);
+  if (!sockets) return 0;
+  const users = new Set();
+  for (const sid of sockets) {
+    const s = io.sockets.sockets.get(sid);
+    if (s?.user) users.add(s.user.id);
+  }
+  return users.size;
+}
+
+function emitCirclePresence(circleId) {
+  if (io) io.to(`circle:${circleId}`).emit("circle:presence", { circleId, online: circleOnline(circleId) });
+}
+
 /** Coupe toutes les connexions temps réel d'un compte (suspension). */
 function disconnectUser(userId) {
   if (io) io.in(`user:${userId}`).disconnectSockets(true);
@@ -332,6 +382,7 @@ function realtimeStats() {
     online: onlineUsers.size,
     foreground: visibleSockets.size,
     sockets: io ? io.engine.clientsCount : 0,
+    circlesLive: io ? [...io.sockets.adapter.rooms.keys()].filter((r) => r.startsWith("circle:")).length : 0,
     confide: {
       waiting: waitingQueue.size,
       rooms: activeRooms.size,
@@ -341,4 +392,4 @@ function realtimeStats() {
   };
 }
 
-module.exports = { initializeSocket, getIo, emitToUser, isOnline, isActive, isRoomMember, getRoom, disconnectUser, realtimeStats };
+module.exports = { initializeSocket, getIo, emitToUser, isOnline, isActive, isRoomMember, getRoom, disconnectUser, realtimeStats, circleOnline };

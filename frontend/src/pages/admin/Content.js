@@ -13,7 +13,21 @@ import { timeAgo } from "../../lib/format";
 import { t } from "../../i18n";
 import { ErrorNote, PageTitle, Pager, Panel, Segmented, SkeletonBlock, num, useAdminData } from "./ui";
 
-const LINK = { shout: (i) => `/shout/${i._id}`, comment: (i) => `/shout/${i.shout}`, post: (i) => `/post/${i._id}` };
+const LINK = {
+  shout: (i) => `/shout/${i._id}`,
+  comment: (i) => `/shout/${i.shout}`,
+  post: (i) => `/post/${i._id}`,
+  circle: (i) => `/cercles/${i._id}`,
+  circle_message: (i) => `/cercles/${i.circle}`,
+};
+
+function preview(type, item) {
+  if (type === "shout") return htmlToText(item.content) || "🎙️ " + t("Shout vocal");
+  if (type === "post") return item.caption || t("Sans légende");
+  if (type === "circle") return `${getEmotion(item.emotion).emoji} ${item.title}${item.status === "archived" ? ` · ${t("fermé")}` : ""}`;
+  if (type === "circle_message") return item.text || "🎙️ " + t("Message vocal");
+  return item.content || "🎙️ " + t("Écho vocal");
+}
 
 function Row({ type, item, onAction }) {
   const e = type === "shout" ? getEmotion(item.emotion) : null;
@@ -40,7 +54,7 @@ function Row({ type, item, onAction }) {
           {item.reportsCount > 0 && <span className="inline-flex items-center gap-1 font-semibold text-danger"><Flag size={12} /> {item.reportsCount}</span>}
         </div>
         <Link to={LINK[type](item)} className="mt-0.5 block">
-          <p className="line-clamp-2 break-words text-[14px]">{type === "shout" ? htmlToText(item.content) || "🎙️ " + t("Shout vocal") : type === "post" ? item.caption || t("Sans légende") : item.content}</p>
+          <p className="line-clamp-2 break-words text-[14px]">{preview(type, item)}</p>
         </Link>
       </div>
       <div className="flex shrink-0 items-start gap-1">
@@ -113,6 +127,8 @@ export default function Content() {
             { value: "shout", label: t("Shouts") },
             { value: "comment", label: t("Échos") },
             { value: "post", label: t("Publications") },
+            { value: "circle", label: t("Cercles") },
+            { value: "circle_message", label: t("Messages de cercle") },
           ]}
         />
         <select className="input h-9 w-auto py-0 text-[13px]" value={status} onChange={(e) => set({ status: e.target.value === "all" ? "" : e.target.value })} aria-label={t("Statut")}>

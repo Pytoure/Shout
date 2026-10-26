@@ -18,6 +18,7 @@ connectDB();
 require("./services/adminBootstrap").promoteBootstrapAdmins();
 initializeSocket(server);
 require("./services/checkinScheduler").startCheckinScheduler();
+require("./services/circleScheduler").startCircleScheduler();
 
 // -------------------- MIDDLEWARES --------------------
 app.set("trust proxy", 1); // Render / reverse proxy
@@ -56,6 +57,8 @@ app.use("/api/notifications", require("./routes/notificationRoutes"));
 app.use("/api/conversations", require("./routes/conversationRoutes"));
 app.use("/api/mood", require("./routes/moodRoutes"));
 app.use("/api/admin", require("./routes/adminRoutes"));
+app.use("/api/voice", require("./routes/voiceRoutes"));
+app.use("/api/circles", require("./routes/circleRoutes"));
 app.use("/api", require("./routes/commentRoutes"));
 app.use("/api", require("./routes/moderationRoutes"));
 
