@@ -88,7 +88,10 @@ export default function Echoes({ shout, onCountChange }) {
   const [loading, setLoading] = useState(true);
   const [disabled, setDisabled] = useState(Boolean(shout.commentsDisabled));
   const [text, setText] = useState("");
-  const [anonymous, setAnonymous] = useState(false);
+  // Sous son propre shout anonyme, l'auteur répond toujours en anonyme.
+  const ownAnonymous = Boolean(shout.anonymous && shout.isMine);
+  const [anonymousChoice, setAnonymous] = useState(false);
+  const anonymous = ownAnonymous || anonymousChoice;
   const [sending, setSending] = useState(false);
   const [reportTarget, setReportTarget] = useState(null);
   // Réponses chargées par écho : { [parentId]: { items, open, loading } }
@@ -304,7 +307,9 @@ export default function Echoes({ shout, onCountChange }) {
           </div>
           <div className="mt-2 flex items-center justify-between pl-11">
             <button
-              onClick={() => setAnonymous((a) => !a)}
+              onClick={() => !ownAnonymous && setAnonymous((a) => !a)}
+              disabled={ownAnonymous}
+              title={ownAnonymous ? t("Ton shout est anonyme : tes réponses le sont aussi") : undefined}
               className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold transition ${anonymous ? "bg-ink text-bg" : "text-muted hover:bg-surface-2"}`}
               aria-pressed={anonymous}
             >

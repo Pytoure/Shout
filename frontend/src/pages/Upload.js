@@ -6,7 +6,7 @@ import { toast } from "react-toastify";
 import Avatar from "../components/ui/Avatar";
 import { useAuth } from "../context/AuthContext";
 import { postsApi } from "../lib/api";
-import { MEDIA_LIMITS, uploadMedia } from "../lib/cloudinaryUpload";
+import { MEDIA_LIMITS, SOURCE_IMAGE_LIMIT, uploadMedia } from "../lib/cloudinaryUpload";
 import { EMOTIONS } from "../lib/constants";
 import { t } from "../i18n";
 
@@ -25,6 +25,31 @@ export default function Upload() {
   const [tagInput, setTagInput] = useState("");
   const [emotions, setEmotions] = useState([]);
   const [progress, setProgress] = useState(null);
+  const [failed, setFailed] = useState(false);
+  // Médias déjà envoyés (par fichier) : « Réessayer » reprend là où l'envoi s'est arrêté.
+  const uploadedRef = useRef(new Map());
+  const resumeRef = useRef(new Map()); // état de reprise des envois inachevés
+
+  // Pendant l'envoi : l'écran reste allumé (sinon Android coupe la connexion) et on prévient avant de quitter.
+  const sending = progress !== null && progress < 100;
+  useEffect(() => {
+    if (!sending) return;
+    let lock = null;
+    const acquire = () => navigator.wakeLock?.request("screen").then((l) => (lock = l)).catch(() => {});
+    const onVisible = () => document.visibilityState === "visible" && acquire();
+    const warn = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    acquire();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      lock?.release().catch(() => {});
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [sending]);
 
   // Libère les aperçus à la sortie.
   const filesRef = useRef(files);
@@ -37,8 +62,8 @@ export default function Upload() {
     for (const file of incoming) {
       if (!/^(image|video)\//.test(file.type)) {
         toast.error(t("{name} n'est ni une photo ni une vidéo", { name: file.name }));
-      } else if (file.size > MEDIA_LIMITS[file.type.startsWith("video") ? "video" : "image"]) {
-        const max = file.type.startsWith("video") ? t("100 Mo pour une vidéo") : t("10 Mo pour une photo");
+      } else if (file.size > (file.type.startsWith("video") ? MEDIA_LIMITS.video : SOURCE_IMAGE_LIMIT)) {
+        const max = file.type.startsWith("video") ? t("100 Mo pour une vidéo") : t("40 Mo pour une photo");
         toast.error(t("{name} est trop lourd ({max} maximum)", { name: file.name, max }));
       } else {
         accepted.push({ file, url: URL.createObjectURL(file), type: file.type.startsWith("video") ? "video" : "image", id: `${file.name}-${file.size}-${Math.random()}` });
@@ -54,6 +79,8 @@ export default function Upload() {
   const removeFile = (id) => {
     const target = files.find((f) => f.id === id);
     if (target) URL.revokeObjectURL(target.url);
+    uploadedRef.current.delete(id);
+    resumeRef.current.delete(id);
     const next = files.filter((f) => f.id !== id);
     setFiles(next);
     setIndex((i) => Math.min(i, Math.max(0, next.length - 1)));
@@ -71,26 +98,41 @@ export default function Upload() {
 
   const publish = async () => {
     if (!files.length || progress !== null) return;
+    // Progression pondérée par la taille d'origine (une photo compressée pèse moins à l'arrivée).
     const total = files.reduce((sum, f) => sum + f.file.size, 0);
-    const sent = files.map(() => 0);
-    setProgress(0);
+    const done = files.map((f) => (uploadedRef.current.has(f.id) ? 1 : 0));
+    const update = () => setProgress(Math.min(99, Math.round((files.reduce((sum, f, i) => sum + done[i] * f.file.size, 0) / total) * 100)));
+    setFailed(false);
+    update();
     try {
       // Chaque média part directement vers Cloudinary, puis on crée les publications.
       const media = [];
       for (const [i, f] of files.entries()) {
-        media.push(
-          await uploadMedia(f.file, (loaded) => {
-            sent[i] = loaded;
-            setProgress(Math.min(99, Math.round((sent.reduce((a, b) => a + b, 0) / total) * 100)));
-          })
-        );
+        let item = uploadedRef.current.get(f.id);
+        if (!item) {
+          if (!resumeRef.current.has(f.id)) resumeRef.current.set(f.id, {});
+          item = await uploadMedia(
+            f.file,
+            (loaded, size) => {
+              done[i] = size ? loaded / size : 0;
+              update();
+            },
+            resumeRef.current.get(f.id)
+          );
+          uploadedRef.current.set(f.id, item);
+        }
+        done[i] = 1;
+        media.push(item);
       }
       await postsApi.create({ media, caption: caption.trim(), tags, emotions });
+      uploadedRef.current.clear();
       setProgress(100);
       toast(t("Publication partagée 🎉"));
       navigate("/videos", { replace: true });
     } catch (err) {
-      toast.error(err.message);
+      const kept = uploadedRef.current.size || [...resumeRef.current.values()].some((r) => r.next);
+      toast.error(kept ? `${err.message} ${t("Les médias déjà envoyés sont gardés.")}` : err.message);
+      setFailed(true);
       setProgress(null);
     }
   };
@@ -134,7 +176,7 @@ export default function Upload() {
             <ImagePlus size={72} strokeWidth={1} className="text-ink" />
             <div>
               <p className="font-display text-xl font-bold">{t("Partage tes photos et vidéos")}</p>
-              <p className="mt-1 text-muted">{t("Glisse-les ici ou choisis-les dans ta galerie (10 max · vidéo 100 Mo · photo 10 Mo).")}</p>
+              <p className="mt-1 text-muted">{t("Glisse-les ici ou choisis-les dans ta galerie (10 max · vidéo 100 Mo).")}</p>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
               <button className="btn btn-accent btn-md" onClick={() => galleryRef.current?.click()}>{t("Choisir dans la galerie")}</button>
@@ -248,7 +290,7 @@ export default function Upload() {
                   </div>
 
                   <button className="btn btn-accent btn-lg w-full" onClick={publish} disabled={progress !== null}>
-                    {progress !== null ? t("Publication… {n} %", { n: progress }) : t("Partager")}
+                    {progress !== null ? t("Publication… {n} %", { n: progress }) : failed ? t("Réessayer") : t("Partager")}
                   </button>
                 </div>
               )}

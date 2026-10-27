@@ -60,7 +60,7 @@ exports.createComment = asyncHandler(async (req, res) => {
     throw new HttpError(400, "Ton message contient des propos blessants. Shout est un espace bienveillant.");
   }
 
-  const shout = await Shout.findById(id).select("user hidden commentsDisabled");
+  const shout = await Shout.findById(id).select("user anonymous hidden commentsDisabled");
   if (!shout || shout.hidden) throw new HttpError(404, "Shout introuvable");
   if (shout.commentsDisabled) throw new HttpError(403, "L'auteur a désactivé les échos sur ce shout");
   if (await isBlockedBetween(req.user.id, shout.user)) throw new HttpError(403, "Action non autorisée");
@@ -83,7 +83,8 @@ exports.createComment = asyncHandler(async (req, res) => {
     content,
     ...(voice || {}),
     parent: parent?._id || null,
-    anonymous: Boolean(req.body.anonymous),
+    // L'auteur d'un shout anonyme reste anonyme quand il répond sous son propre shout.
+    anonymous: Boolean(req.body.anonymous) || (shout.anonymous && shout.user.toString() === req.user.id),
   });
   if (parent) await Comment.updateOne({ _id: parent._id }, { $inc: { repliesCount: 1 } });
   await Shout.updateOne({ _id: id }, { $inc: { commentsCount: 1 } });
@@ -93,7 +94,12 @@ exports.createComment = asyncHandler(async (req, res) => {
   const io = getIo();
   // Diffusion aux personnes qui regardent ce shout (l'auteur est masqué si anonyme).
   // Diffusé à tous les lecteurs, y compris les autres appareils de l'auteur (dédoublonné côté client).
-  io.to(`shout:${id}`).emit("commentAdded", { ...formatComment(comment, null, ownerId), authorId: req.user.id });
+  // Écho anonyme : l'identifiant de l'auteur ne part que vers ses propres appareils.
+  const added = formatComment(comment, null, ownerId);
+  if (comment.anonymous) {
+    io.to(`shout:${id}`).except(`user:${req.user.id}`).emit("commentAdded", added);
+    io.to(`user:${req.user.id}`).emit("commentAdded", { ...added, authorId: req.user.id });
+  } else io.to(`shout:${id}`).emit("commentAdded", { ...added, authorId: req.user.id });
   io.emit("shoutStats", { shoutId: id, delta: 1 });
 
   const preview = content ? content.slice(0, 80) : "🎙️";

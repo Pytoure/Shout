@@ -1,6 +1,6 @@
 import React, { memo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Ban, Ellipsis, Flag, Link2, MessageCircle, MessageCircleOff, Share, Sparkles, Trash2 } from "lucide-react";
+import { Ban, Ellipsis, EyeOff, Flag, Link2, MessageCircle, MessageCircleOff, Share, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "react-toastify";
 import { t } from "../../i18n";
 import { copyLink, shareLink } from "../../lib/share";
@@ -47,7 +47,9 @@ function ShoutCard({ shout, currentUserId, onReact, onDelete, onBlockAuthor, det
   const [commentsDisabled, setCommentsDisabled] = useState(Boolean(shout.commentsDisabled));
   const author = shout.user || {};
   const authorId = author._id || author.id;
-  const isMine = currentUserId && authorId === currentUserId;
+  const isMine = Boolean(shout.isMine || (currentUserId && authorId === currentUserId));
+  // Anonyme : visage masqué et pas de lien vers le profil (sauf pour l'auteur, qui se reconnaît).
+  const hiddenAuthor = shout.anonymous && !authorId;
   const emotion = getEmotion(shout.emotion);
   const category = getCategory(shout.category);
   const reason = !detail && REASONS[shout.reason];
@@ -93,16 +95,29 @@ function ShoutCard({ shout, currentUserId, onReact, onDelete, onBlockAuthor, det
         </p>
       )}
       <div className="flex gap-3">
-        <Link to={`/u/${authorId}`} className="shrink-0" aria-label={t("Profil de {name}", { name: author.username })}>
-          <Avatar user={author} size={detail ? "lg" : "md"} />
-        </Link>
+        {hiddenAuthor ? (
+          <span className={`flex shrink-0 select-none items-center justify-center rounded-full bg-surface-3 ${detail ? "h-14 w-14 text-2xl" : "h-10 w-10 text-lg"}`} aria-hidden="true">🎭</span>
+        ) : (
+          <Link to={`/u/${authorId}`} className="shrink-0" aria-label={t("Profil de {name}", { name: author.username })}>
+            <Avatar user={author} size={detail ? "lg" : "md"} />
+          </Link>
+        )}
 
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-2">
             <div className={`min-w-0 flex-1 ${detail ? "" : "flex flex-wrap items-center gap-x-1.5"}`}>
-              <Link to={`/u/${authorId}`} className="truncate text-[15px] font-bold hover:underline">
-                {author.username || t("Utilisateur")}
-              </Link>
+              {hiddenAuthor ? (
+                <span className="truncate text-[15px] font-bold">{t("Anonyme")}</span>
+              ) : (
+                <Link to={`/u/${authorId}`} className="truncate text-[15px] font-bold hover:underline">
+                  {author.username || t("Utilisateur")}
+                </Link>
+              )}
+              {shout.anonymous && isMine && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-muted" title={t("Les autres ne voient pas que c'est toi")}>
+                  <EyeOff size={11} /> {t("Anonyme")}
+                </span>
+              )}
               {!detail && (
                 <time className="text-[14px] text-muted" dateTime={shout.createdAt} title={fullDate(shout.createdAt)}>
                   · {timeAgo(shout.createdAt)}
@@ -197,6 +212,8 @@ function ShoutCard({ shout, currentUserId, onReact, onDelete, onBlockAuthor, det
                 <SheetAction icon={Trash2} label={t("Supprimer")} danger onClick={() => { setMenuOpen(false); setConfirm("delete"); }} />
               )}
             </>
+          ) : hiddenAuthor ? (
+            currentUserId && <SheetAction icon={Flag} label={t("Signaler ce shout")} danger onClick={() => { setMenuOpen(false); setReportOpen(true); }} />
           ) : (
             currentUserId && (
               <>
