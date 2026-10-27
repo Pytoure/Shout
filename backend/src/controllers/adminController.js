@@ -12,7 +12,7 @@ const Report = require("../models/Report");
 const Circle = require("../models/Circle");
 const CircleMessage = require("../models/CircleMessage");
 const PostComment = require("../models/PostComment");
-const { removePostComment } = require("../services/postComments");
+const { removePostComment, syncCommentsCount } = require("../services/postComments");
 const { announceRemoval } = require("./moderationController");
 const AdminAction = require("../models/AdminAction");
 const { emitToUser, isOnline, disconnectUser, realtimeStats } = require("../socket");
@@ -321,6 +321,9 @@ exports.hideAllContent = asyncHandler(async (req, res) => {
     PostComment.updateMany({ user: id, hidden: false }, { hidden: true }),
   ]);
   const hidden = results.reduce((n, r) => n + r.modifiedCount, 0);
+  // Les compteurs des publications commentées par ce compte suivent.
+  const touched = await PostComment.distinct("post", { user: id });
+  await Promise.all(touched.map((p) => syncCommentsCount(p)));
   await audit(req, "user.hide_all", { targetType: "user", targetId: id, targetLabel: target.username, reason: req.body.reason, meta: { hidden } });
   res.json({ message: "Contenus masqués", hidden });
 });
@@ -374,6 +377,7 @@ exports.moderateContent = asyncHandler(async (req, res) => {
     doc.hidden = false;
     doc.reportsCount = 0;
     await doc.save();
+    if (type === "post_comment") await syncCommentsCount(doc.post);
   } else if (type === "comment") {
     await removeComment(doc);
   } else if (type === "post_comment") {

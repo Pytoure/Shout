@@ -170,9 +170,9 @@ function PostSlide({ post, active, preload, muted, onLike, onFollow, onComments,
 /**
  * @param {{ slides: {kind:"post"|"shout", item:any, key:string}[], startKey: string, onClose: () => void,
  *           (slides : uniquement des photos et vidéos)
- *           onActive?: (slide) => void, onNearEnd?: () => void, onLike, onFollow, onCommentsDelta }} props
+ *           onActive?: (slide) => void, onNearEnd?: () => void, onLike, onFollow, onCommentsCount }} props
  */
-export default function Viewer({ slides, startKey, onClose, onActive, onNearEnd, onLike, onFollow, onCommentsDelta }) {
+export default function Viewer({ slides, startKey, onClose, onActive, onNearEnd, onLike, onFollow, onCommentsCount }) {
   const { user } = useAuth();
   const scrollRef = useRef(null);
   const [activeKey, setActiveKey] = useState(startKey);
@@ -281,7 +281,7 @@ export default function Viewer({ slides, startKey, onClose, onActive, onNearEnd,
         onClose={() => setComments(null)}
         post={current || comments?.post}
         focus={comments?.focus}
-        onDelta={(d) => comments && onCommentsDelta?.(comments.post._id, d)}
+        onCount={(n) => comments && onCommentsCount?.(comments.post._id, n)}
       />
     </motion.div>,
     document.body

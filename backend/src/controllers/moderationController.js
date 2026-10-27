@@ -8,7 +8,7 @@ const AdminAction = require("../models/AdminAction");
 const Circle = require("../models/Circle");
 const CircleMessage = require("../models/CircleMessage");
 const PostComment = require("../models/PostComment");
-const { removePostComment } = require("../services/postComments");
+const { removePostComment, hidePostComment, syncCommentsCount } = require("../services/postComments");
 const { removeComment } = require("../services/comments");
 const { getIo } = require("../socket");
 const { asyncHandler, HttpError, isValidId } = require("../utils/http");
@@ -24,6 +24,7 @@ function announceRemoval(type, doc) {
   if (type === "shout") io.emit("shoutDeleted", { shoutId: String(doc._id) });
   if (type === "circle_message") io.to(`circle:${doc.circle}`).emit("circle:messageRemoved", { circleId: String(doc.circle), messageId: String(doc._id) });
   if (type === "circle") io.to(`circle:${doc._id}`).emit("circle:closed", { circleId: String(doc._id) });
+  if (type === "post_comment") hidePostComment(doc).catch(() => {});
 }
 exports.announceRemoval = announceRemoval;
 
@@ -81,7 +82,10 @@ exports.resolveReport = asyncHandler(async (req, res) => {
   if (Model && action === "hide") {
     announceRemoval(report.targetType, await Model.findByIdAndUpdate(report.targetId, { hidden: true }));
   }
-  if (Model && action === "restore") await Model.updateOne({ _id: report.targetId }, { hidden: false, reportsCount: 0 });
+  if (Model && action === "restore") {
+    const doc = await Model.findByIdAndUpdate(report.targetId, { hidden: false, reportsCount: 0 });
+    if (doc && report.targetType === "post_comment") await syncCommentsCount(doc.post);
+  }
   if (report.targetType === "post_comment" && action === "delete") {
     const doc = await PostComment.findById(report.targetId);
     if (doc) await removePostComment(doc);

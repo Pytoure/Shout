@@ -4,7 +4,7 @@ const { getIo } = require("../socket");
 const { notify } = require("../utils/notify");
 const { getHiddenUserIds, isBlockedBetween } = require("../services/blocks");
 const { containsAbuse } = require("../services/textSafety");
-const { removePostComment } = require("../services/postComments");
+const { removePostComment, syncCommentsCount } = require("../services/postComments");
 const { asyncHandler, HttpError, isValidId, parsePagination } = require("../utils/http");
 
 const format = (c, viewerId, ownerId) => {
@@ -50,11 +50,11 @@ exports.create = asyncHandler(async (req, res) => {
   if (await isBlockedBetween(req.user.id, post.userId)) throw new HttpError(403, "Action non autorisée");
 
   const comment = await PostComment.create({ post: post._id, user: req.user.id, content });
-  await Post.updateOne({ _id: post._id }, { $inc: { commentsCount: 1 } });
   await comment.populate("user", "username avatar");
   const ownerId = String(post.userId);
+  const commentsCount = await syncCommentsCount(post._id); // diffuse aussi le compteur exact
 
-  getIo().to(`post:${post._id}`).emit("postComment:new", { ...format(comment, null, ownerId), authorId: req.user.id });
+  getIo().to(`post:${post._id}`).emit("postComment:new", { ...format(comment, null, ownerId), authorId: req.user.id, commentsCount });
   notify({
     userId: ownerId,
     sender: req.user,
@@ -63,7 +63,7 @@ exports.create = asyncHandler(async (req, res) => {
     link: `/videos?v=${post._id}`,
     groupKey: `comment:post:${post._id}`,
   });
-  res.status(201).json(format(comment, req.user.id, ownerId));
+  res.status(201).json({ ...format(comment, req.user.id, ownerId), commentsCount });
 });
 
 exports.remove = asyncHandler(async (req, res) => {
@@ -73,6 +73,6 @@ exports.remove = asyncHandler(async (req, res) => {
   const post = await Post.findById(comment.post).select("userId");
   const allowed = String(comment.user) === req.user.id || (post && String(post.userId) === req.user.id);
   if (!allowed) throw new HttpError(403, "Action non autorisée");
-  await removePostComment(comment);
-  res.json({ message: "Commentaire supprimé" });
+  const commentsCount = await removePostComment(comment);
+  res.json({ message: "Commentaire supprimé", commentsCount });
 });

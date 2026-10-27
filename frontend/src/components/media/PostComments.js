@@ -16,24 +16,29 @@ import Spinner from "../ui/Spinner";
 const QUICK = ["😍", "🔥", "😂", "🥹", "👏", "💛"];
 
 /** Commentaires d'une photo ou vidéo, en temps réel (le plus récent en haut, comme RedNote). */
-export default function PostComments({ post, onDelta, autoFocus = false, className = "" }) {
+export default function PostComments({ post, onCount, autoFocus = false, className = "" }) {
   const { user, isAuthenticated } = useAuth();
   const { socket } = useSocket();
   const [items, setItems] = useState(null);
   const [cursor, setCursor] = useState(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
-  const [report, setReport] = useState(null);
+  const [reportTarget, setReportTarget] = useState(null);
   const inputRef = useRef(null);
 
+  // Commentaires arrivés en direct pendant le chargement : fusionnés à l'arrivée de la liste.
+  const pendingRef = useRef([]);
   useEffect(() => {
     let alive = true;
     setItems(null);
+    pendingRef.current = [];
     postsApi
       .comments(post._id, { limit: 30 })
       .then((res) => {
         if (!alive) return;
-        setItems(res.items);
+        const ids = new Set(res.items.map((c) => c._id));
+        setItems([...pendingRef.current.filter((c) => !ids.has(c._id)), ...res.items]);
+        pendingRef.current = [];
         setCursor(res.nextCursor);
       })
       .catch(() => alive && setItems([]));
@@ -54,29 +59,27 @@ export default function PostComments({ post, onDelta, autoFocus = false, classNa
     };
   }, [socket, post._id]);
 
-  // Le compteur affiché ailleurs évolue par incréments (la liste est paginée).
-  const deltaRef = useRef(onDelta);
-  deltaRef.current = onDelta;
-  // (effet de bord hors des fonctions de mise à jour d'état : pas de double comptage)
-  const itemsRef = useRef(items);
-  itemsRef.current = items;
+  // Le compteur vient toujours du serveur (nombre exact de commentaires visibles) : jamais de calcul local.
+  const countRef = useRef(onCount);
+  countRef.current = onCount;
+  const report = (n) => Number.isFinite(n) && countRef.current?.(n);
   const add = useCallback((c) => {
-    const list = itemsRef.current;
-    if (!list || list.some((x) => x._id === c._id)) return;
-    itemsRef.current = [c, ...list];
-    setItems(itemsRef.current);
-    deltaRef.current?.(1);
+    setItems((list) => {
+      if (!list) {
+        if (!pendingRef.current.some((x) => x._id === c._id)) pendingRef.current.unshift(c);
+        return list;
+      }
+      return list.some((x) => x._id === c._id) ? list : [c, ...list];
+    });
   }, []);
   const drop = useCallback((id) => {
-    const list = itemsRef.current;
-    if (!list || !list.some((x) => x._id === id)) return;
-    itemsRef.current = list.filter((x) => x._id !== id);
-    setItems(itemsRef.current);
-    deltaRef.current?.(-1);
+    pendingRef.current = pendingRef.current.filter((x) => x._id !== id);
+    setItems((list) => list && list.filter((x) => x._id !== id));
   }, []);
   useSocketEvent("postComment:new", (c) => {
     if (String(c.post) !== post._id) return;
     add(c.authorId === user?._id ? { ...c, user: { _id: user._id, username: user.username, avatar: user.avatar }, isMine: true, canDelete: true } : c);
+    report(c.commentsCount);
   });
   useSocketEvent("postComment:removed", ({ postId, commentId }) => postId === post._id && drop(commentId));
 
@@ -96,7 +99,9 @@ export default function PostComments({ post, onDelta, autoFocus = false, classNa
     if (!content || sending) return;
     setSending(true);
     try {
-      add(await postsApi.comment(post._id, content));
+      const created = await postsApi.comment(post._id, content);
+      add(created);
+      report(created.commentsCount);
       setText("");
     } catch (err) {
       toast.error(err.message);
@@ -108,8 +113,11 @@ export default function PostComments({ post, onDelta, autoFocus = false, classNa
   const remove = async (c) => {
     drop(c._id);
     try {
-      await postsApi.removeComment(c._id);
+      const res = await postsApi.removeComment(c._id);
+      report(res.commentsCount);
     } catch (err) {
+      // échec : le commentaire revient à sa place
+      setItems((list) => (list ? [...list, c].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)) : list));
       toast.error(err.message);
     }
   };
@@ -152,7 +160,7 @@ export default function PostComments({ post, onDelta, autoFocus = false, classNa
                   </div>
                   <div className="flex shrink-0 items-start gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
                     {c.canDelete && <button className="icon-btn h-8 w-8 text-subtle" onClick={() => remove(c)} aria-label={t("Supprimer")}><Trash2 size={15} /></button>}
-                    {!c.isMine && isAuthenticated && <button className="icon-btn h-8 w-8 text-subtle" onClick={() => setReport(c)} aria-label={t("Signaler")}><Flag size={15} /></button>}
+                    {!c.isMine && isAuthenticated && <button className="icon-btn h-8 w-8 text-subtle" onClick={() => setReportTarget(c)} aria-label={t("Signaler")}><Flag size={15} /></button>}
                   </div>
                 </motion.li>
               ))}
@@ -200,17 +208,17 @@ export default function PostComments({ post, onDelta, autoFocus = false, classNa
       )}
 
       <ReportSheet
-        open={Boolean(report)}
-        onClose={() => setReport(null)}
-        target={report ? { type: "post_comment", id: report._id } : null}
-        onDone={() => report && drop(report._id)}
+        open={Boolean(reportTarget)}
+        onClose={() => setReportTarget(null)}
+        target={reportTarget ? { type: "post_comment", id: reportTarget._id } : null}
+        onDone={() => reportTarget && drop(reportTarget._id)}
       />
     </div>
   );
 }
 
 /** Feuille de commentaires (lecteur plein écran) : 72 % de la hauteur comme RedNote ; seule la poignée ferme la feuille. */
-export function CommentsSheet({ open, onClose, post, onDelta, focus }) {
+export function CommentsSheet({ open, onClose, post, onCount, focus }) {
   const drag = useDragControls();
   useEffect(() => {
     if (!open) return undefined;
@@ -244,7 +252,7 @@ export function CommentsSheet({ open, onClose, post, onDelta, focus }) {
                 <button className="icon-btn -mr-2" onClick={onClose} aria-label={t("Fermer")}><X size={20} /></button>
               </div>
             </div>
-            <PostComments post={post} onDelta={onDelta} autoFocus={focus} className="flex-1" />
+            <PostComments post={post} onCount={onCount} autoFocus={focus} className="flex-1" />
           </motion.div>
         </div>
       )}
