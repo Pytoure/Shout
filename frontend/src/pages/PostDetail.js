@@ -21,6 +21,7 @@ import { fullDate, timeAgo } from "../lib/format";
 import { t, tp } from "../i18n";
 import { imageUrl, videoPoster, videoUrl } from "../lib/media";
 import PostComments from "../components/media/PostComments";
+import { copyLink } from "../lib/share";
 
 export default function PostDetail() {
   const { id } = useParams();
@@ -171,7 +172,7 @@ export default function PostDetail() {
 
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)}>
         <div className="py-2">
-          <SheetAction icon={Link2} label={t("Copier le lien")} onClick={async () => { setMenuOpen(false); await navigator.clipboard?.writeText(window.location.href); toast(t("Lien copié")); }} />
+          <SheetAction icon={Link2} label={t("Copier le lien")} onClick={async () => { setMenuOpen(false); await copyLink(`/post/${post._id}`); }} />
           {isMine && <SheetAction icon={Trash2} label={t("Supprimer")} danger onClick={() => { setMenuOpen(false); setConfirmOpen(true); }} />}
         </div>
       </Sheet>

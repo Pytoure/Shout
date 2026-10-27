@@ -49,6 +49,11 @@ app.get("/api/health", (req, res) =>
   res.json({ status: "ok", db: mongoose.connection.readyState === 1 ? "up" : "down" })
 );
 
+// Liens de partage enrichis (aperçus WhatsApp, Instagram…) : hors de /api, pages publiques
+const share = require("./controllers/shareController");
+app.get("/s/:kind/:id", share.sharePage);
+app.get("/og/:kind/:id", share.ogImage);
+
 app.use("/api/auth", require("./routes/authRoutes"));
 app.use("/api/users", require("./routes/userRoutes"));
 app.use("/api/shouts", require("./routes/shoutRoutes"));

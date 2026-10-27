@@ -954,6 +954,8 @@ const EN = {
   "Commentaire": "Comment",
   "{n} commentaire": "{n} comment",
   "{n} commentaires": "{n} comments",
+  "Vidéos pour toi": "Videos for you",
+  "Tout voir": "See all",
 };
 
 export default EN;

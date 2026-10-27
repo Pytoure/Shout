@@ -15,7 +15,7 @@ const ECHO_WINDOW_DAYS = 7;
 const ECHO_CANDIDATES = 400;
 
 const stripEmptyHtml = (html = "") => html.replace(/<p>(\s|<br\s*\/?>)*<\/p>/g, "").trim();
-const htmlToText = (html = "") => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+const { htmlToText } = require("../services/html");
 
 // Normalise un shout pour l'API (compteurs + réaction de l'utilisateur courant).
 const formatShout = (shout, viewerId, extra = {}) => {

@@ -1,11 +1,9 @@
-// Tuiles de la grille « Explorer » (style RedNote) : publications et shouts en notes texte.
+// Tuiles de la grille « Explorer » (style RedNote).
 import React, { memo } from "react";
-import { Heart, MessageCircle, Play } from "lucide-react";
-import { getEmotion } from "../../lib/constants";
+import { Heart, Play } from "lucide-react";
 import { compactNumber, formatDuration } from "../../lib/format";
 import { mediaRatio } from "../../lib/feedMix";
 import { imageUrl, videoPoster } from "../../lib/media";
-import { htmlToText } from "../../lib/sanitize";
 import { t } from "../../i18n";
 import Avatar from "../ui/Avatar";
 
@@ -58,30 +56,7 @@ export const PostTile = memo(function PostTile({ post, onOpen, onLike }) {
   );
 });
 
-/** Un shout dans la grille, comme une « note texte » RedNote : on le lit d'un coup d'œil. */
-export const ShoutTile = memo(function ShoutTile({ shout, onOpen }) {
-  const e = getEmotion(shout.emotion);
-  const text = htmlToText(shout.content || "") || (shout.audio ? "🎙️ " + t("Shout vocal") : "");
-  return (
-    <article className="overflow-hidden rounded-2xl bg-surface shadow-card">
-      <button onClick={() => onOpen(shout)} className="block w-full text-left">
-        <div className="relative flex min-h-[190px] flex-col justify-between p-4" style={{ background: `linear-gradient(160deg, ${e.color}2e 0%, ${e.color}12 100%)` }}>
-          <span className="text-[26px]" aria-hidden>{e.emoji}</span>
-          <p className="mt-3 line-clamp-6 font-display text-[18px] font-extrabold leading-[1.18] tracking-tight">{text}</p>
-          <span className="mt-3 inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ backgroundColor: `${e.color}26`, color: e.color }}>{e.label}</span>
-        </div>
-      </button>
-      <div className="flex items-center gap-2 px-3 pb-3 pt-2">
-        <Avatar user={shout.user} size="xs" className="!h-5 !w-5" />
-        <span className="min-w-0 flex-1 truncate text-[12px] text-muted">{shout.user?.username || t("Anonyme")}</span>
-        <span className="flex items-center gap-1 text-[12px] text-muted"><MessageCircle size={14} /> {compactNumber(shout.commentsCount || 0)}</span>
-      </div>
-    </article>
-  );
-});
-
 /** Hauteur relative estimée d'une tuile (pour équilibrer les colonnes). */
-export function tileHeight({ kind, item }) {
-  if (kind === "shout") return 1.15 + Math.min(0.5, (htmlToText(item.content || "").length / 400));
+export function tileHeight({ item }) {
   return mediaRatio(item) + (item.caption ? 0.32 : 0.16);
 }
