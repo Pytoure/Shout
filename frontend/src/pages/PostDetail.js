@@ -165,7 +165,7 @@ export default function PostDetail() {
           </div>
           <section className="border-t border-line">
             <h2 className="px-4 pb-1 pt-4 font-display text-[17px] font-bold">{tp(post.commentsCount || 0, "{n} commentaire", "{n} commentaires")}</h2>
-            <PostComments post={post} onDelta={(d) => setPost((p) => ({ ...p, commentsCount: Math.max(0, (p.commentsCount || 0) + d) }))} className="pb-24 sm:pb-4" />
+            <PostComments post={post} onCount={(n) => setPost((p) => ({ ...p, commentsCount: n }))} className="pb-24 sm:pb-4" />
           </section>
         </article>
       )}

@@ -10,6 +10,7 @@ import Viewer from "../components/media/Viewer";
 import EmptyState from "../components/ui/EmptyState";
 import { Skeleton } from "../components/ui/Skeleton";
 import useInfiniteList from "../hooks/useInfiniteList";
+import { useSocketEvent } from "../context/SocketContext";
 import { postsApi } from "../lib/api";
 import { masonry } from "../lib/feedMix";
 import { toggleFollow } from "../lib/follow";
@@ -99,7 +100,9 @@ export default function Videos() {
       toast.error(err.message);
     }
   }, [posts, setPosts]);
-  const commentsDelta = useCallback((id, d) => patch(id, (p) => ({ ...p, commentsCount: Math.max(0, (p.commentsCount || 0) + d) })), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Compteur exact envoyé par le serveur (feuille ouverte ou commentaire posté par quelqu'un d'autre)
+  const setCommentsCount = useCallback((id, n) => patch(id, (p) => (p.commentsCount === n ? p : { ...p, commentsCount: n })), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useSocketEvent("postStats", ({ postId, commentsCount }) => Number.isFinite(commentsCount) && setCommentsCount(postId, commentsCount));
 
   // ---------- Lecteur : ouvert via ?v=<id> (le bouton « retour » du téléphone le ferme)
   const open = (post) => setParams({ v: post._id });
@@ -166,7 +169,7 @@ export default function Videos() {
             onNearEnd={feed.loadMore}
             onLike={like}
             onFollow={follow}
-            onCommentsDelta={commentsDelta}
+            onCommentsCount={setCommentsCount}
           />
         )}
       </AnimatePresence>
