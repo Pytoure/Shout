@@ -223,3 +223,51 @@ test("texte des notifications : commentaire sur une publication", () => {
   assert.equal(notificationText("en", "comment", { actorName: "Kofi", target: "post" }, 3), "Kofi and 2 others commented on your post");
   assert.equal(notificationText("fr", "comment", { actorName: "Kofi", preview: "Courage" }, 1), "Kofi a répondu à ton shout : « Courage »");
 });
+
+// ---------------------------------------------------------------- Classement « Pour toi »
+const { rankPosts, buildProfile, quality } = require("../src/services/postRanking");
+
+test("classement : les goûts de la personne passent devant, le déjà-vu recule", () => {
+  const now = new Date("2026-10-27T12:00:00Z").getTime();
+  const h = (n) => new Date(now - n * 3600 * 1000);
+  const base = { tags: [], emotions: [], stats: {} };
+  const posts = [
+    { ...base, _id: "foot", author: "kofi", createdAt: h(5), tags: ["foot"] },
+    { ...base, _id: "food", author: "lea", createdAt: h(5), tags: ["cuisine"] },
+    { ...base, _id: "seen", author: "ines", createdAt: h(1), tags: ["cuisine"] },
+  ];
+  const profile = buildProfile({
+    views: [
+      { postId: "x1", post: { author: "lea", tags: ["cuisine"], emotions: [] }, ratio: 1, completed: true, watchMs: 20000 },
+      { postId: "seen", post: { author: "ines", tags: ["cuisine"], emotions: [] }, ratio: 0.95, watchMs: 15000 },
+      { postId: "x2", post: { author: "kofi", tags: ["foot"], emotions: [] }, ratio: 0.05, watchMs: 800 },
+    ],
+  });
+  const order = rankPosts(posts, profile, { now, seed: "s" });
+  assert.equal(order[0], "food"); // auteur et hashtag aimés
+  assert.equal(order[order.length - 1], "seen"); // déjà regardé en entier
+});
+
+test("classement : diversité des auteurs, ordre stable pour une même graine, sans profil", () => {
+  const now = Date.now();
+  const posts = ["a", "b", "c", "d"].map((id, i) => ({ _id: id, author: i < 3 ? "same" : "other", createdAt: new Date(now - i * 1000), tags: [], emotions: [], stats: {} }));
+  const order = rankPosts(posts, null, { now, seed: "x" });
+  assert.deepEqual(order, rankPosts(posts, null, { now, seed: "x" }));
+  const authors = order.map((id) => posts.find((p) => p._id === id).author);
+  assert.ok(authors.slice(0, 3).includes("other")); // l'autre auteur s'intercale tôt
+  assert.ok(quality({ stats: { likes: 1, plays: 1 } }) < 0.3); // un seul j'aime ne suffit pas à tout écraser
+});
+
+test("partage : texte brut d'un shout, entités décodées", () => {
+  const { htmlToText } = require("../src/services/html");
+  assert.equal(htmlToText("<p>J&#39;ai peur&nbsp;&amp; <strong>mal</strong></p><p>Aide</p>"), "J'ai peur & mal Aide");
+});
+
+test("aperçus : les emojis sont retirés du texte des images", () => {
+  const { stripEmoji, cloudinaryCover } = require("../src/services/ogImage");
+  assert.equal(stripEmoji("Coucher de soleil 🌅 à Ngor ❤️"), "Coucher de soleil à Ngor");
+  assert.equal(
+    cloudinaryCover("https://res.cloudinary.com/x/video/upload/v1/posts/a.mp4", true),
+    "https://res.cloudinary.com/x/video/upload/so_0,c_fill,g_auto,w_1200,h_630,f_jpg,q_80/v1/posts/a.jpg"
+  );
+});

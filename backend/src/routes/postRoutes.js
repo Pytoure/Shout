@@ -12,6 +12,8 @@ router.post("/", protect, mediaUpload.array("file", 10), ctrl.createPost);
 router.post("/upload-signature", protect, ctrl.getUploadSignature);
 router.get("/user/:userId", optionalAuth, ctrl.getUserPosts);
 router.post("/react", protect, ctrl.reactToPost);
+const viewLimiter = userRateLimit({ windowMs: 60 * 1000, max: 30, message: "Trop de requêtes" });
+router.post("/views", protect, viewLimiter, ctrl.recordViews);
 router.post("/follow/:userId", protect, ctrl.toggleFollow);
 const commentLimiter = userRateLimit({ windowMs: 60 * 1000, max: 10, message: "Doucement 🙂 attends un peu avant de commenter à nouveau" });
 router.get("/:id/comments", optionalAuth, comments.list);

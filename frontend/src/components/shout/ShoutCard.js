@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Ban, Ellipsis, Flag, Link2, MessageCircle, MessageCircleOff, Share, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "react-toastify";
 import { t } from "../../i18n";
+import { copyLink, shareLink } from "../../lib/share";
 import { shoutsApi, usersApi } from "../../lib/api";
 import { getCategory, getEmotion } from "../../lib/constants";
 import { compactNumber, fullDate, timeAgo } from "../../lib/format";
@@ -14,18 +15,8 @@ import AudioPlayer from "./AudioPlayer";
 import ReactionButton, { ReactionSummary } from "./ReactionButton";
 import RichText from "./RichText";
 
-export async function shareLink(path, title = "Shout") {
-  const url = `${window.location.origin}${path}`;
-  try {
-    if (navigator.share) await navigator.share({ title, url });
-    else {
-      await navigator.clipboard.writeText(url);
-      toast(t("Lien copié dans le presse-papiers"));
-    }
-  } catch {
-    /* partage annulé */
-  }
-}
+// Partage avec aperçu enrichi (voir lib/share.js) ; réexporté pour les écrans existants.
+export { shareLink } from "../../lib/share";
 
 export function EmotionChip({ emotion, className = "" }) {
   const e = getEmotion(emotion);
@@ -192,8 +183,7 @@ function ShoutCard({ shout, currentUserId, onReact, onDelete, onBlockAuthor, det
             label={t("Copier le lien")}
             onClick={async () => {
               setMenuOpen(false);
-              await navigator.clipboard?.writeText(`${window.location.origin}/shout/${shout._id}`);
-              toast(t("Lien copié"));
+              await copyLink(`/shout/${shout._id}`);
             }}
           />
           {isMine ? (

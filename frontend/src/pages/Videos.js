@@ -5,13 +5,13 @@ import { Camera, Clapperboard, Plus } from "lucide-react";
 import { toast } from "react-toastify";
 import AppShell from "../components/layout/AppShell";
 import InfiniteSentinel from "../components/InfiniteSentinel";
-import { PostTile, ShoutTile, tileHeight } from "../components/media/ExploreTiles";
+import { PostTile, tileHeight } from "../components/media/ExploreTiles";
 import Viewer from "../components/media/Viewer";
 import EmptyState from "../components/ui/EmptyState";
 import { Skeleton } from "../components/ui/Skeleton";
 import useInfiniteList from "../hooks/useInfiniteList";
-import { postsApi, shoutsApi } from "../lib/api";
-import { interleave, masonry } from "../lib/feedMix";
+import { postsApi } from "../lib/api";
+import { masonry } from "../lib/feedMix";
 import { toggleFollow } from "../lib/follow";
 import { applyPostReaction } from "../lib/posts";
 import { notifyQueued } from "../lib/offlineToast";
@@ -42,16 +42,13 @@ export default function Videos() {
   const [tab, setTab] = useState(() => sessionStorage.getItem("explore:tab") || "foryou");
   const columns = useColumns();
 
-  const fetchPage = useCallback((before) => postsApi.feed({ before, limit: 16, following: tab === "following" ? 1 : undefined }), [tab]);
+  // « Pour toi » : classement personnalisé (curseur page:graine) ; « Abonnements » : chronologique.
+  const fetchPage = useCallback(
+    (cursor) => (tab === "following" ? postsApi.feed({ before: cursor, limit: 16, following: 1 }) : postsApi.feed({ mode: "foryou", cursor, limit: 16 })),
+    [tab]
+  );
   const feed = useInfiniteList(fetchPage, [tab], { cacheKey: `explore:${tab}` });
   const { items: posts, setItems: setPosts } = feed;
-
-  // Des shouts glissés dans la grille et le lecteur (pas dans l'onglet Abonnements)
-  const [shouts, setShouts] = useState([]);
-  useEffect(() => {
-    if (tab !== "foryou") return;
-    shoutsApi.feed({ limit: 12 }).then((res) => setShouts(res.items || [])).catch(() => {});
-  }, [tab]);
 
   // Lien direct vers une publication absente de la grille (notification, partage)
   const [extra, setExtra] = useState(null);
@@ -62,8 +59,9 @@ export default function Videos() {
 
   const tiles = useMemo(() => {
     const list = extra && !posts.some((p) => p._id === extra._id) ? [extra, ...posts] : posts;
-    return interleave(list, tab === "foryou" ? shouts : [], { first: 3, every: 7, kind: "shout", mainKind: "post" });
-  }, [posts, shouts, extra, tab]);
+    // Uniquement des photos et vidéos : l'expérience reste continue.
+    return list.map((item) => ({ kind: "post", item, key: `post:${item._id}` }));
+  }, [posts, extra]);
   const cols = useMemo(() => masonry(tiles, tileHeight, columns), [tiles, columns]);
 
   const changeTab = (next) => {
@@ -145,11 +143,7 @@ export default function Videos() {
             <div key={ci} className="flex min-w-0 flex-1 flex-col gap-2">
               {col.map((tile) => (
                 <motion.div key={tile.key} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
-                  {tile.kind === "post" ? (
-                    <PostTile post={tile.item} onOpen={open} onLike={like} />
-                  ) : (
-                    <ShoutTile shout={tile.item} onOpen={(s) => navigate(`/shout/${s._id}`)} />
-                  )}
+                  <PostTile post={tile.item} onOpen={open} onLike={like} />
                 </motion.div>
               ))}
             </div>

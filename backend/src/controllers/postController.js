@@ -3,6 +3,8 @@ const { uploadBuffer, signUpload, isOwnCloudinaryUrl } = require("../config/clou
 const { notify } = require("../utils/notify");
 const { getHiddenUserIds } = require("../services/blocks");
 const { asyncHandler, HttpError, isValidId, parsePagination } = require("../utils/http");
+const { forYouPage } = require("../services/postFeed");
+const PostView = require("../models/PostView");
 
 const { REACTIONS } = Post;
 
@@ -103,9 +105,20 @@ exports.createPost = asyncHandler(async (req, res) => {
 });
 
 // --- Fil des posts ---
+// ?mode=foryou : classement personnalisé, pagination par « page:graine » (ordre stable entre les pages)
 exports.getPosts = asyncHandler(async (req, res) => {
   const { limit, before } = parsePagination(req.query, { defaultLimit: 10 });
   const hiddenUsers = await getHiddenUserIds(req.user?.id);
+  if (req.query.mode === "foryou") {
+    const [p, s] = String(req.query.cursor || "").split(":");
+    const page = Math.max(0, parseInt(p, 10) || 0);
+    const seed = s || Math.random().toString(36).slice(2, 8);
+    const { ids, hasMore } = await forYouPage({ userId: req.user?.id, hiddenUsers, type: req.query.type, page, pageSize: limit, seed });
+    const docs = await populateAuthor(Post.find({ _id: { $in: ids } }));
+    const byId = new Map(docs.map((d) => [String(d._id), d]));
+    const items = ids.map((id) => byId.get(id)).filter(Boolean).map((d) => formatPost(d, req.user?.id));
+    return res.json({ items, nextCursor: hasMore ? `${page + 1}:${seed}` : null });
+  }
   const filter = { hidden: { $ne: true }, ...(hiddenUsers.size ? { userId: { $nin: [...hiddenUsers] } } : {}) };
   if (before) filter.createdAt = { $lt: before };
   if (req.query.type === "video" || req.query.type === "image") filter.mediaType = req.query.type;
@@ -186,6 +199,36 @@ exports.deletePost = asyncHandler(async (req, res) => {
   await post.deleteOne();
   await require("../models/PostComment").deleteMany({ post: post._id });
   res.json({ message: "Publication supprimée" });
+});
+
+// --- Temps de visionnage (envoyé par lots par l'app) ---
+// Chaque événement : { postId, watchMs, durationMs?, completed? }. Sert au classement « Pour toi ».
+exports.recordViews = asyncHandler(async (req, res) => {
+  const events = Array.isArray(req.body.events) ? req.body.events.slice(0, 50) : [];
+  const valid = events.filter((e) => isValidId(e?.postId) && Number.isFinite(Number(e.watchMs)) && Number(e.watchMs) >= 300);
+  if (!valid.length) return res.status(204).end();
+  const posts = await Post.find({ _id: { $in: valid.map((e) => e.postId) } }).select("userId mediaType").lean();
+  const byId = new Map(posts.map((p) => [String(p._id), p]));
+
+  for (const e of valid) {
+    const post = byId.get(String(e.postId));
+    if (!post || String(post.userId) === req.user.id) continue; // ses propres vues ne comptent pas
+    const watchMs = Math.min(Number(e.watchMs), 10 * 60 * 1000);
+    const duration = Number(e.durationMs) > 0 ? Number(e.durationMs) : post.mediaType === "image" ? 4000 : null;
+    const ratio = duration ? Math.min(1, watchMs / duration) : 0;
+    const completed = Boolean(e.completed) || ratio >= 0.95;
+    const before = await PostView.findOneAndUpdate(
+      { user: req.user.id, post: post._id },
+      { $inc: { plays: 1, watchMs }, $max: { ratio }, $set: { author: post.userId, ...(completed ? { completed: true } : {}) } },
+      { upsert: true, new: false }
+    );
+    // Statistiques globales : une lecture par personne et par jour au plus, pour éviter les abus.
+    const fresh = !before || Date.now() - new Date(before.updatedAt).getTime() > 24 * 3600 * 1000;
+    if (fresh) {
+      await Post.updateOne({ _id: post._id }, { $inc: { plays: 1, watchRatioSum: ratio, completions: completed ? 1 : 0 } });
+    }
+  }
+  res.status(204).end();
 });
 
 // Compatibilité : ancienne route /api/posts/follow/:userId

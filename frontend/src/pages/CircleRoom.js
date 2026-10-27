@@ -17,6 +17,7 @@ import { getEmotion } from "../lib/constants";
 import { relativeDay } from "../lib/format";
 import { notifyQueued } from "../lib/offlineToast";
 import { sendOrQueue } from "../lib/outbox";
+import { shareLink } from "../lib/share";
 import { t, tp, locale } from "../i18n";
 
 const clock = (d) => new Date(d).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
@@ -306,16 +307,7 @@ export default function CircleRoom() {
 
   const share = async () => {
     setMenuOpen(false);
-    const url = `${window.location.origin}/cercles/${id}`;
-    try {
-      if (navigator.share) await navigator.share({ title: circle.title, url });
-      else {
-        await navigator.clipboard.writeText(url);
-        toast.success(t("Lien copié"));
-      }
-    } catch {
-      /* partage annulé */
-    }
+    await shareLink(`/cercles/${id}`, circle.title);
   };
 
   if (error && !circle) {

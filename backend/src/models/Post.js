@@ -31,6 +31,10 @@ const PostSchema = new mongoose.Schema(
     height: { type: Number, default: null },
     duration: { type: Number, default: null },
     commentsCount: { type: Number, default: 0 },
+    // Statistiques de visionnage (classement « Pour toi »)
+    plays: { type: Number, default: 0 },
+    completions: { type: Number, default: 0 },
+    watchRatioSum: { type: Number, default: 0 },
     tags: [TagSchema],
     emotions: [EmotionSchema],
     reactions: { type: [ReactionSchema], default: [] },
@@ -42,6 +46,7 @@ const PostSchema = new mongoose.Schema(
 
 PostSchema.index({ createdAt: -1 });
 PostSchema.index({ userId: 1, createdAt: -1 });
+PostSchema.index({ "reactions.userId": 1 });
 
 PostSchema.methods.countReactions = function () {
   const counts = Object.fromEntries(REACTIONS.map((r) => [r, 0]));

@@ -1,16 +1,16 @@
 // Lecteur plein écran (style RedNote) : défilement vertical, barre du bas « Dis quelque chose… »,
-// commentaires en feuille, et des shouts glissés naturellement entre les vidéos.
+// commentaires en feuille.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronsUp, Heart, MessageCircle, Pause, Play, Share, Volume2, VolumeX } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import useWatchTime from "../../hooks/useWatchTime";
 import { getEmotion } from "../../lib/constants";
 import { compactNumber, timeAgo } from "../../lib/format";
 import { imageUrl, videoPoster, videoUrl } from "../../lib/media";
 import { useNetwork } from "../../lib/network";
-import { htmlToText } from "../../lib/sanitize";
 import { vibrate } from "../../lib/sound";
 import { t } from "../../i18n";
 import { shareLink } from "../shout/ShoutCard";
@@ -50,6 +50,7 @@ function PostSlide({ post, active, preload, muted, onLike, onFollow, onComments,
   const tall = post.width && post.height ? post.height / post.width > 1.5 : isVideo;
   const author = post.user || {};
   const liked = post.myReaction === "like";
+  const watch = useWatchTime(post._id, active, { videoRef, isVideo });
 
   useEffect(() => {
     const v = videoRef.current;
@@ -98,7 +99,10 @@ function PostSlide({ post, active, preload, muted, onLike, onFollow, onComments,
             muted={muted}
             playsInline
             preload={active || preload ? (slow ? "metadata" : "auto") : "none"}
-            onTimeUpdate={(e) => e.currentTarget.duration && setProgress(e.currentTarget.currentTime / e.currentTarget.duration)}
+            onTimeUpdate={(e) => {
+              watch.onTimeUpdate(e);
+              if (e.currentTarget.duration) setProgress(e.currentTarget.currentTime / e.currentTarget.duration);
+            }}
           />
         ) : (
           <img src={imageUrl(post.mediaUrl, 1080)} alt={post.caption || t("Publication")} className="h-full w-full object-contain" decoding="async" />
@@ -163,39 +167,9 @@ function PostSlide({ post, active, preload, muted, onLike, onFollow, onComments,
   );
 }
 
-/** Un shout glissé entre deux vidéos : plein écran, lisible d'un coup d'œil. */
-function ShoutSlide({ shout }) {
-  const navigate = useNavigate();
-  const e = getEmotion(shout.emotion);
-  const text = htmlToText(shout.content || "") || (shout.audio ? "🎙️ " + t("Shout vocal") : "");
-  const reactions = Object.values(shout.reactionCounts || {}).reduce((a, b) => a + b, 0);
-  return (
-    <section className="flex h-full w-full snap-start snap-always flex-col bg-black">
-      <div
-        className="relative flex min-h-0 flex-1 flex-col justify-center px-8 text-white"
-        style={{ background: `radial-gradient(120% 70% at 30% 20%, ${e.color}cc 0%, ${e.color}55 45%, #0a0a0f 100%)` }}
-        onClick={() => navigate(`/shout/${shout._id}`)}
-      >
-        <span className="text-[56px]" aria-hidden>{e.emoji}</span>
-        <p className="mt-6 line-clamp-[9] font-display text-[30px] font-extrabold leading-[1.15] tracking-tight drop-shadow-sm sm:text-[34px]">{text}</p>
-        <div className="mt-8 flex items-center gap-2.5 text-[14px]">
-          <Avatar user={shout.user} size="sm" className="ring-1 ring-white/50" />
-          <span className="font-semibold">{shout.user?.username || t("Anonyme")}</span>
-          <span className="text-white/60">· {timeAgo(shout.createdAt)}</span>
-        </div>
-        <span className="absolute left-8 top-[calc(env(safe-area-inset-top)+72px)] rounded-full bg-white/15 px-3 py-1 text-[12px] font-bold backdrop-blur">{e.label} · {t("Shout")}</span>
-      </div>
-      <BottomBar placeholder={t("Offre un écho…")} onCompose={() => navigate(`/shout/${shout._id}#echos`)}>
-        <Stat icon={<Heart size={23} />} count={reactions} onClick={() => navigate(`/shout/${shout._id}`)} label={t("Réactions")} />
-        <Stat icon={<MessageCircle size={23} />} count={shout.commentsCount || 0} onClick={() => navigate(`/shout/${shout._id}#echos`)} label={t("Échos")} />
-        <button onClick={() => shareLink(`/shout/${shout._id}`)} aria-label={t("Partager")}><Share size={22} /></button>
-      </BottomBar>
-    </section>
-  );
-}
-
 /**
  * @param {{ slides: {kind:"post"|"shout", item:any, key:string}[], startKey: string, onClose: () => void,
+ *           (slides : uniquement des photos et vidéos)
  *           onActive?: (slide) => void, onNearEnd?: () => void, onLike, onFollow, onCommentsDelta }} props
  */
 export default function Viewer({ slides, startKey, onClose, onActive, onNearEnd, onLike, onFollow, onCommentsDelta }) {
@@ -269,8 +243,7 @@ export default function Viewer({ slides, startKey, onClose, onActive, onNearEnd,
         <div ref={scrollRef} className="no-scrollbar h-full snap-y snap-mandatory overflow-y-scroll overscroll-contain">
           {slides.map((s, i) => (
             <div key={s.key} data-key={s.key} className="h-full">
-              {s.kind === "post" ? (
-                <PostSlide
+              <PostSlide
                   post={s.item}
                   active={s.key === activeKey}
                   preload={i === activeIndex + 1}
@@ -280,9 +253,6 @@ export default function Viewer({ slides, startKey, onClose, onActive, onNearEnd,
                   onComments={openComments}
                   isMe={s.item.user?._id === user?._id}
                 />
-              ) : (
-                <ShoutSlide shout={s.item} />
-              )}
             </div>
           ))}
         </div>
