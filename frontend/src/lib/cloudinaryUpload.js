@@ -1,12 +1,15 @@
 // Envoi direct navigateur → Cloudinary, par morceaux : le fichier ne transite pas par notre serveur.
 // Pensé pour les réseaux mobiles instables : photos allégées avant l'envoi, chaque morceau est
-// renvoyé automatiquement en cas de coupure, et un envoi bloqué sans progrès est relancé.
+// renvoyé automatiquement en cas de coupure.
 import { postsApi } from "./api";
 import { t } from "../i18n";
 
 const CHUNK_SIZE = 6 * 1024 * 1024; // Cloudinary exige ≥ 5 Mo par morceau (sauf le dernier)
 const MAX_ATTEMPTS = 6; // par morceau
-const STALL_MS = 45000; // aucun octet envoyé pendant 45 s : la connexion est morte, on relance
+// Filet de sécurité très large : la progression d'envoi du navigateur n'est pas fiable (il met
+// tout le fichier en mémoire tampon et annonce 100 % alors que les données partent encore
+// lentement), donc on ne coupe jamais un envoi parce qu'il « semble » bloqué.
+const CHUNK_TIMEOUT_MS = 10 * 60 * 1000;
 const SIGNATURE_TTL = 50 * 60 * 1000; // une signature Cloudinary expire au bout d'une heure
 
 export const MEDIA_LIMITS = {
@@ -76,23 +79,12 @@ export async function compressImage(file) {
 function sendChunk(url, form, headers, onProgress) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    let stall;
-    const arm = () => {
-      clearTimeout(stall);
-      stall = setTimeout(() => xhr.abort(), STALL_MS);
-    };
-    const fail = (message, retryable) => {
-      clearTimeout(stall);
-      reject(Object.assign(new Error(message), { retryable }));
-    };
+    const fail = (message, retryable) => reject(Object.assign(new Error(message), { retryable }));
     xhr.open("POST", url);
+    xhr.timeout = CHUNK_TIMEOUT_MS;
     Object.entries(headers).forEach(([k, v]) => xhr.setRequestHeader(k, v));
-    xhr.upload.onprogress = (e) => {
-      arm();
-      if (e.lengthComputable) onProgress(e.loaded);
-    };
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded);
     xhr.onload = () => {
-      clearTimeout(stall);
       let body = {};
       try {
         body = JSON.parse(xhr.responseText);
@@ -108,7 +100,6 @@ function sendChunk(url, form, headers, onProgress) {
     xhr.onerror = network;
     xhr.onabort = network;
     xhr.ontimeout = network;
-    arm();
     xhr.send(form);
   });
 }

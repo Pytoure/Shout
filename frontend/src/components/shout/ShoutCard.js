@@ -48,8 +48,9 @@ function ShoutCard({ shout, currentUserId, onReact, onDelete, onBlockAuthor, det
   const author = shout.user || {};
   const authorId = author._id || author.id;
   const isMine = Boolean(shout.isMine || (currentUserId && authorId === currentUserId));
-  // Anonyme : visage masqué et pas de lien vers le profil (sauf pour l'auteur, qui se reconnaît).
-  const hiddenAuthor = shout.anonymous && !authorId;
+  // Anonyme : visage masqué et pas de lien vers le profil, pour tout le monde (l'auteur voit
+  // exactement ce que voient les autres, avec une simple mention « toi »).
+  const hiddenAuthor = Boolean(shout.anonymous);
   const emotion = getEmotion(shout.emotion);
   const category = getCategory(shout.category);
   const reason = !detail && REASONS[shout.reason];
@@ -115,7 +116,7 @@ function ShoutCard({ shout, currentUserId, onReact, onDelete, onBlockAuthor, det
               )}
               {shout.anonymous && isMine && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-muted" title={t("Les autres ne voient pas que c'est toi")}>
-                  <EyeOff size={11} /> {t("Anonyme")}
+                  <EyeOff size={11} /> {t("toi")}
                 </span>
               )}
               {!detail && (
