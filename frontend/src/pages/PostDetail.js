@@ -19,9 +19,9 @@ import { notifyQueued } from "../lib/offlineToast";
 import { REACTIONS, getEmotion } from "../lib/constants";
 import { fullDate, timeAgo } from "../lib/format";
 import { t, tp } from "../i18n";
-import { imageUrl, videoPoster, videoUrl } from "../lib/media";
 import PostComments from "../components/media/PostComments";
 import { copyLink } from "../lib/share";
+import MediaCarousel from "../components/media/MediaCarousel";
 
 export default function PostDetail() {
   const { id } = useParams();
@@ -119,13 +119,7 @@ export default function PostDetail() {
             <button className="icon-btn" onClick={() => setMenuOpen(true)} aria-label={t("Options")}><Ellipsis size={20} /></button>
           </div>
 
-          <div className="flex max-h-[80vh] items-center justify-center bg-black">
-            {post.mediaType === "video" ? (
-              <video src={videoUrl(post.mediaUrl, 1080)} poster={videoPoster(post.mediaUrl)} controls playsInline preload="metadata" className="max-h-[80vh] w-full" />
-            ) : (
-              <img src={imageUrl(post.mediaUrl, 1080)} alt={post.caption || t("Publication")} className="max-h-[80vh] w-full object-contain" decoding="async" />
-            )}
-          </div>
+          <MediaCarousel post={post} />
 
           <div className="px-4 py-3">
             <div className="flex items-center justify-between">

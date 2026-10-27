@@ -35,6 +35,10 @@ const formatPost = (p, viewerId) => {
       : null,
     mediaUrl: p.mediaUrl,
     mediaType: p.mediaType,
+    // Carrousel : tous les médias dans l'ordre (les anciennes publications n'en ont qu'un).
+    media: p.media?.length
+      ? p.media.map((m) => ({ url: m.url, type: m.type, width: m.width || null, height: m.height || null, duration: m.duration || null }))
+      : [{ url: p.mediaUrl, type: p.mediaType, width: p.width || null, height: p.height || null, duration: p.duration || null }],
     width: p.width || null,
     height: p.height || null,
     duration: p.duration || null,
@@ -87,22 +91,24 @@ exports.createPost = asyncHandler(async (req, res) => {
   const tags = parseList(req.body.tags).map((t) => ({ label: t.replace(/^#/, ""), relevance: 1 }));
   const emotions = parseList(req.body.emotions).map((e) => ({ type: e.replace(/^@/, ""), intensity: 0.5 }));
 
-  const created = await Post.insertMany(
-    media.map((m, i) => ({
-      userId: req.user.id,
-      mediaUrl: m.url,
-      mediaType: m.type,
-      width: m.width || null,
-      height: m.height || null,
-      duration: m.duration || null,
-      caption: i === 0 ? caption : "",
-      tags: i === 0 ? tags : [],
-      emotions: i === 0 ? emotions : [],
-    }))
-  );
+  // Une seule publication, quel que soit le nombre de médias : affichée en carrousel.
+  const [cover] = media;
+  const created = await Post.create({
+    userId: req.user.id,
+    mediaUrl: cover.url,
+    mediaType: cover.type,
+    width: cover.width || null,
+    height: cover.height || null,
+    duration: cover.duration || null,
+    media: media.length > 1 ? media.map((m) => ({ url: m.url, type: m.type, width: m.width || null, height: m.height || null, duration: m.duration || null })) : undefined,
+    caption,
+    tags,
+    emotions,
+  });
 
-  const populated = await populateAuthor(Post.find({ _id: { $in: created.map((p) => p._id) } }).sort({ createdAt: 1 }));
-  res.status(201).json(populated.map((p) => formatPost(p, req.user.id)));
+  const populated = await populateAuthor(Post.findById(created._id));
+  // Tableau conservé pour la compatibilité avec les anciennes versions de l'app.
+  res.status(201).json([formatPost(populated, req.user.id)]);
 });
 
 // --- Fil des posts ---

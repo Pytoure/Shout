@@ -4,6 +4,7 @@ import { Heart, Play } from "lucide-react";
 import { compactNumber, formatDuration } from "../../lib/format";
 import { mediaRatio } from "../../lib/feedMix";
 import { imageUrl, videoPoster } from "../../lib/media";
+import { MultiBadge } from "./MediaCarousel";
 import { t } from "../../i18n";
 import Avatar from "../ui/Avatar";
 
@@ -39,7 +40,9 @@ export const PostTile = memo(function PostTile({ post, onOpen, onLike }) {
           ) : (
             <video src={`${post.mediaUrl}#t=0.1`} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />
           )}
-          {isVideo && (
+          {post.media?.length > 1 ? (
+            <span className="absolute right-2 top-2"><MultiBadge /></span>
+          ) : isVideo && (
             <span className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-black/45 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur">
               <Play size={11} fill="currentColor" /> {post.duration ? formatDuration(post.duration) : ""}
             </span>
