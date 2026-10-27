@@ -16,6 +16,7 @@ const server = http.createServer(app);
 
 connectDB();
 require("./services/adminBootstrap").promoteBootstrapAdmins();
+require("./services/follows").repairFollowGraph().catch((err) => console.error("❌ Réparation des abonnements :", err.message));
 initializeSocket(server);
 require("./services/checkinScheduler").startCheckinScheduler();
 require("./services/circleScheduler").startCircleScheduler();

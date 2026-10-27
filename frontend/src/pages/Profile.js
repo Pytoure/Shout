@@ -20,10 +20,9 @@ import useInfiniteList from "../hooks/useInfiniteList";
 import useShoutActions from "../hooks/useShoutActions";
 import { conversationsApi, postsApi, shoutsApi, usersApi } from "../lib/api";
 import { readCache, writeCache } from "../lib/cache";
-import { sendOrQueue } from "../lib/outbox";
-import { notifyQueued } from "../lib/offlineToast";
 import { compactNumber, plural } from "../lib/format";
 import { enablePush, pushStatus } from "../lib/push";
+import { FOLLOW_EVENT, toggleFollow as followRequest } from "../lib/follow";
 import { imageUrl, videoPoster } from "../lib/media";
 
 function ProfileHeaderSkeleton() {
@@ -112,17 +111,31 @@ export default function Profile() {
   const shouts = useInfiniteList(fetchShouts, [profileId], { cacheKey: `profile-shouts:${profileId}` });
   const { react, remove } = useShoutActions(shouts.setItems, me?._id);
 
+  // Synchronisation : un abonnement fait ailleurs (vidéos, publication) met à jour ce profil,
+  // et mon propre profil voit son nombre d'abonnements bouger.
+  useEffect(() => {
+    const onFollow = ({ detail: d }) => {
+      setProfile((p) => {
+        if (!p) return p;
+        if (isMe && typeof d.followingCount === "number") return { ...p, followingCount: d.followingCount };
+        if (p._id === d.userId) return { ...p, isFollowing: d.following, followersCount: d.followersCount };
+        return p;
+      });
+    };
+    window.addEventListener(FOLLOW_EVENT, onFollow);
+    return () => window.removeEventListener(FOLLOW_EVENT, onFollow);
+  }, [isMe]);
+
   const toggleFollow = async () => {
     if (followBusy) return;
     setFollowBusy(true);
     const was = profile.isFollowing;
-    setProfile((p) => ({ ...p, isFollowing: !was, followersCount: p.followersCount + (was ? -1 : 1) }));
+    const before = profile.followersCount || 0;
+    setProfile((p) => ({ ...p, isFollowing: !was, followersCount: Math.max(0, before + (was ? -1 : 1)) }));
     try {
-      const { queued, data: res } = await sendOrQueue({ method: "post", url: `/users/follow/${profile._id}` });
-      if (queued) return notifyQueued();
-      setProfile((p) => ({ ...p, isFollowing: res.following, followersCount: res.followersCount }));
+      await followRequest(profile._id);
     } catch (err) {
-      setProfile((p) => ({ ...p, isFollowing: was, followersCount: p.followersCount + (was ? 1 : -1) }));
+      setProfile((p) => ({ ...p, isFollowing: was, followersCount: before }));
       toast.error(err.message);
     } finally {
       setFollowBusy(false);
@@ -150,7 +163,13 @@ export default function Profile() {
     setConfirmBlock(false);
     try {
       const res = await usersApi.toggleBlock(profile._id);
-      setProfile((p) => ({ ...p, isBlocked: res.blocked, isFollowing: res.blocked ? false : p.isFollowing }));
+      setProfile((p) => ({
+        ...p,
+        isBlocked: res.blocked,
+        isFollowing: res.blocked ? false : p.isFollowing,
+        followersCount: res.followersCount ?? p.followersCount,
+      }));
+      if (typeof res.followingCount === "number") updateUser({ followingCount: res.followingCount });
       toast(res.blocked ? t("{name} est bloqué·e", { name: profile.username }) : t("{name} est débloqué·e", { name: profile.username }));
       if (res.blocked) shouts.setItems([]);
       else shouts.refresh();
@@ -235,7 +254,7 @@ export default function Profile() {
             <p className="mt-2 flex items-center gap-1.5 text-[14px] text-muted"><CalendarDays size={15} /> {t("A rejoint Shout en {date}", { date: joined })}</p>
           )}
           <div className="mt-3 flex gap-5 text-[14px]">
-            <span><b className="text-ink">{compactNumber(profile.followingCount || 0)}</b> <span className="text-muted">{t("abonnements")}</span></span>
+            <span><b className="text-ink">{compactNumber(profile.followingCount || 0)}</b> <span className="text-muted">{profile.followingCount > 1 ? t("abonnements") : t("abonnement")}</span></span>
             <span><b className="text-ink">{compactNumber(profile.followersCount || 0)}</b> <span className="text-muted">{profile.followersCount > 1 ? t("abonnés") : t("abonné")}</span></span>
           </div>
         </motion.section>

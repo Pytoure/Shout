@@ -92,6 +92,13 @@ export const AuthProvider = ({ children }) => {
     };
   }, [token, persistUser, clearSession]);
 
+  // Mon nombre d'abonnements suit chaque abonnement / désabonnement, quel que soit l'écran.
+  useEffect(() => {
+    const onFollow = (e) => typeof e.detail?.followingCount === "number" && updateUser({ followingCount: e.detail.followingCount });
+    window.addEventListener("shout:follow", onFollow);
+    return () => window.removeEventListener("shout:follow", onFollow);
+  }, [updateUser]);
+
   // Session expirée détectée par l'API.
   useEffect(() => {
     const onUnauthorized = (e) => {

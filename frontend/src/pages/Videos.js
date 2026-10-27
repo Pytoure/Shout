@@ -11,6 +11,7 @@ import { useAuth } from "../context/AuthContext";
 import useInfiniteList from "../hooks/useInfiniteList";
 import { postsApi } from "../lib/api";
 import { sendOrQueue } from "../lib/outbox";
+import { toggleFollow } from "../lib/follow";
 import { notifyQueued } from "../lib/offlineToast";
 import { REACTIONS, getEmotion } from "../lib/constants";
 import { compactNumber, timeAgo } from "../lib/format";
@@ -229,9 +230,8 @@ export default function Videos() {
     const was = items.find((p) => p.user?._id === authorId)?.user?.isFollowed;
     setFollowed(!was);
     try {
-      const { queued, data: res } = await sendOrQueue({ method: "post", url: `/users/follow/${authorId}` });
-      if (queued) return notifyQueued();
-      setFollowed(res.following);
+      const res = await toggleFollow(authorId);
+      if (!res.queued) setFollowed(res.following);
     } catch (err) {
       setFollowed(was);
       toast.error(err.message);

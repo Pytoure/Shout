@@ -66,7 +66,8 @@ exports.toggleBlock = asyncHandler(async (req, res) => {
       User.updateOne({ _id: targetId }, { $pull: { following: meId, followers: meId } }),
     ]);
   }
-  res.json({ blocked: !isBlocked });
+  const [them, mine] = await Promise.all([User.findById(targetId).select("followers").lean(), User.findById(meId).select("following").lean()]);
+  res.json({ blocked: !isBlocked, followersCount: them.followers.length, followingCount: mine.following.length });
 });
 
 exports.listBlocked = asyncHandler(async (req, res) => {
@@ -136,13 +137,15 @@ exports.toggleFollow = asyncHandler(async (req, res) => {
   if (!isValidId(targetId)) throw new HttpError(404, "Utilisateur introuvable");
   if (targetId === meId) throw new HttpError(400, "Impossible de se suivre soi-même");
 
-  const target = await User.findById(targetId).select("followers blocked");
+  const target = await User.findById(targetId).select("followers blocked").lean();
   if (!target) throw new HttpError(404, "Utilisateur introuvable");
-  const me = await User.findById(meId).select("blocked").lean();
+  const me = await User.findById(meId).select("following blocked").lean();
   const blocked = (target.blocked || []).some((b) => b.toString() === meId) || (me?.blocked || []).some((b) => b.toString() === targetId);
   if (blocked) throw new HttpError(403, "Action non autorisée");
 
-  const alreadyFollowing = target.followers.some((f) => f.toString() === meId);
+  // Le lien existe s'il est enregistré d'un côté ou de l'autre : un désabonnement nettoie les deux.
+  const alreadyFollowing =
+    (target.followers || []).some((f) => f.toString() === meId) || (me?.following || []).some((f) => f.toString() === targetId);
   const op = alreadyFollowing ? "$pull" : "$addToSet";
 
   await Promise.all([
@@ -154,8 +157,9 @@ exports.toggleFollow = asyncHandler(async (req, res) => {
     notify({ userId: targetId, sender: req.user, type: "follow", link: `/u/${meId}`, groupKey: "follow" });
   }
 
-  const updated = await User.findById(targetId).select("followers");
-  res.json({ following: !alreadyFollowing, followersCount: updated.followers.length });
+  // Compteurs relus après écriture : ceux du profil visité et les miens (onglet « abonnements »).
+  const [them, mine] = await Promise.all([User.findById(targetId).select("followers").lean(), User.findById(meId).select("following").lean()]);
+  res.json({ following: !alreadyFollowing, followersCount: them.followers.length, followingCount: mine.following.length });
 });
 
 // --- Notification push de test (pour vérifier la configuration d'un appareil) ---
