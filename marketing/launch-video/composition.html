@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<title>Shout — vidéo de lancement</title>
+<style>
+  :root {
+    --ink: #0b0b10; --muted: #6b7280; --line: #e5e7eb; --surface: #f4f4f6; --accent: #2563eb;
+    --spark: linear-gradient(135deg, #ff3d77 0%, #ff7a45 55%, #ffb800 100%);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+  body { font-family: "Inter", sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  .emoji { font-family: "Noto Color Emoji"; font-weight: 400; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+  .scene { position: absolute; inset: 0; display: none; overflow: hidden; }
+  .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .display { font-family: "Inter Display", "Inter", sans-serif; font-weight: 900; letter-spacing: -0.045em; line-height: 0.95; }
+  .w { display: inline-block; will-change: transform, opacity, filter; }
+  .spark-text { background: var(--spark); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+  /* Téléphone */
+  .phone { position: absolute; left: 50%; top: 560px; width: 760px; height: 1420px; margin-left: -380px; border-radius: 96px; background: #0b0b10; padding: 22px; box-shadow: 0 60px 140px -30px rgba(0,0,0,.45), 0 0 0 2px rgba(255,255,255,.06) inset; }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 76px; background: #fff; overflow: hidden; }
+  .notch { position: absolute; top: 22px; left: 50%; width: 200px; height: 56px; margin-left: -100px; background: #0b0b10; border-radius: 30px; z-index: 5; }
+  .status { height: 110px; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 56px 18px; font-weight: 700; font-size: 30px; }
+  .appbar { display: flex; align-items: center; gap: 22px; padding: 18px 44px 26px; border-bottom: 2px solid var(--line); }
+  .appbar h3 { font-size: 40px; font-weight: 800; letter-spacing: -0.02em; }
+  .appbar small { display: block; font-size: 26px; color: var(--muted); font-weight: 500; margin-top: 4px; }
+  .avatar { width: 84px; height: 84px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 36px; flex-shrink: 0; }
+  .chip { display: inline-flex; align-items: center; gap: 10px; padding: 14px 24px; border-radius: 999px; border: 2px solid var(--line); font-size: 28px; font-weight: 600; background: #fff; white-space: nowrap; }
+  .chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .card { border-radius: 36px; border: 2px solid var(--line); padding: 34px; background: #fff; }
+  .bubble { max-width: 80%; padding: 26px 34px; border-radius: 40px; font-size: 36px; line-height: 1.3; }
+  .bubble.them { background: var(--surface); border-bottom-left-radius: 12px; }
+  .bubble.me { background: var(--accent); color: #fff; border-bottom-right-radius: 12px; margin-left: auto; }
+  .alias { width: 62px; height: 62px; border-radius: 50%; color: #fff; font-weight: 800; font-size: 28px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .label { font-size: 24px; font-weight: 700; color: var(--muted); margin: 0 0 8px 6px; }
+  .wave { display: flex; align-items: center; gap: 6px; height: 56px; }
+  .wave i { display: block; width: 7px; border-radius: 4px; background: currentColor; }
+  .headline { position: absolute; left: 70px; right: 70px; top: 150px; }
+  .headline .kicker { font-size: 34px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+  .headline h2 { margin-top: 18px; font-size: 104px; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- 1. Accroche -->
+  <section class="scene" id="s1" style="background:#000;color:#fff">
+    <div class="center display" style="font-size:150px;padding:0 70px">
+      <div id="s1a"><span class="w">T'as</span> <span class="w">un</span> <span class="w">truc</span><br/><span class="w">sur</span> <span class="w">le</span> <span class="w spark-text">cœur&nbsp;?</span></div>
+      <div id="s1b" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column"><span class="w">Et</span><span class="w">personne</span><span class="w" style="color:#ff3d77">à qui le dire.</span></div>
+    </div>
+  </section>
+
+  <!-- 2. Problème -->
+  <section class="scene" id="s2" style="background:#0b0b10;color:#fff">
+    <div class="center" id="s2a">
+      <div class="post" style="width:760px;height:900px;border-radius:48px;background:linear-gradient(160deg,#ffd6e0,#ffe9c7);position:relative;overflow:hidden;box-shadow:0 40px 120px rgba(0,0,0,.5)">
+        <div class="emoji" style="font-size:300px;position:absolute;left:0;right:0;top:220px">🏝️</div>
+        <div style="position:absolute;left:40px;bottom:40px;color:#0b0b10;font-size:40px;font-weight:800;text-align:left">♥ 2 431 &nbsp; <span class="emoji">✨</span></div>
+      </div>
+      <p class="display" style="font-size:96px;margin-top:80px">Ici, tout le monde<br/>va <span class="spark-text">très bien.</span></p>
+    </div>
+    <div class="center" id="s2b">
+      <div class="emoji" style="font-size:420px">🙂</div>
+      <p class="display" style="font-size:120px;margin-top:40px">Et toi&nbsp;?</p>
+      <p class="display" style="font-size:120px;color:#9ca3af" id="s2b2">Tu fais semblant.</p>
+    </div>
+  </section>
+
+  <!-- 3. Révélation -->
+  <section class="scene" id="s3" style="background:#fff">
+    <div id="s3burst" style="position:absolute;left:50%;top:50%;width:3000px;height:3000px;margin:-1500px 0 0 -1500px;border-radius:50%;background:var(--spark)"></div>
+    <div class="center" style="color:#fff">
+      <div id="s3logo" style="width:300px;height:300px;border-radius:90px;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 40px 100px rgba(0,0,0,.25)">
+        <span class="display spark-text" style="font-size:210px;line-height:1">S</span>
+      </div>
+      <p class="display" id="s3name" style="font-size:240px;margin-top:60px">Shout</p>
+      <p class="display" id="s3tag" style="font-size:88px;margin-top:20px;opacity:.95">Libère ta voix.</p>
+    </div>
+  </section>
+
+  <!-- 4. Shouter une émotion -->
+  <section class="scene" id="s4" style="background:#fff5f8">
+    <div class="headline"><p class="kicker spark-text">Shout</p><h2 class="display">Dis ce que tu<br/>ressens <span class="spark-text">vraiment.</span></h2></div>
+    <div class="phone" id="s4phone"><div class="screen"><div class="notch"></div>
+      <div class="status"><span>21:42</span><span>●●● 5G</span></div>
+      <div class="appbar"><h3>Nouveau shout</h3></div>
+      <div style="padding:44px">
+        <div style="display:flex;gap:24px;align-items:flex-start">
+          <div class="avatar" id="s4av" style="background:#8b5cf6">A</div>
+          <p id="s4text" style="font-size:44px;line-height:1.35;font-weight:500;min-height:300px;padding-top:12px"></p>
+        </div>
+        <p style="font-size:28px;font-weight:700;color:var(--muted);margin:30px 0 18px">Ce que je ressens</p>
+        <div style="display:flex;flex-wrap:wrap;gap:16px" id="s4chips">
+          <span class="chip"><span class="emoji">😢</span> Tristesse</span>
+          <span class="chip" id="s4stress"><span class="emoji">😰</span> Stress</span>
+          <span class="chip"><span class="emoji">🌌</span> Solitude</span>
+          <span class="chip"><span class="emoji">😄</span> Joie</span>
+          <span class="chip"><span class="emoji">💔</span> Cœur brisé</span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:56px;padding:30px 34px;border-radius:32px;background:var(--surface)">
+          <span style="font-size:32px;font-weight:700"><span class="emoji">🎭</span> Publier en anonyme</span>
+          <span id="s4toggle" style="width:110px;height:64px;border-radius:40px;background:#d1d5db;position:relative;display:block"><i id="s4knob" style="position:absolute;top:6px;left:6px;width:52px;height:52px;border-radius:50%;background:#fff;display:block;box-shadow:0 2px 6px rgba(0,0,0,.2)"></i></span>
+        </div>
+        <div id="s4btn" style="margin-top:56px;height:120px;border-radius:60px;background:var(--spark);color:#fff;font-size:40px;font-weight:800;display:flex;align-items:center;justify-content:center">Shouter</div>
+      </div>
+      <div id="s4sent" style="position:absolute;inset:0;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0">
+        <div class="emoji" style="font-size:200px">📣</div>
+        <p class="display" style="font-size:70px;margin-top:30px">C'est sorti.</p>
+        <p style="font-size:34px;color:var(--muted);margin-top:16px">Ça fait du bien, non&nbsp;?</p>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- 5. Échos -->
+  <section class="scene" id="s5" style="background:#f3f6ff">
+    <div class="headline"><p class="kicker" style="color:var(--accent)">Échos</p><h2 class="display">Des réponses.<br/><span style="color:var(--accent)">Pas des likes.</span></h2></div>
+    <div class="phone" id="s5phone"><div class="screen"><div class="notch"></div>
+      <div class="status"><span>21:44</span><span>●●● 5G</span></div>
+      <div style="padding:20px 44px">
+        <div class="card" style="background:linear-gradient(160deg,#fff7ed,#fff)">
+          <div style="display:flex;gap:20px;align-items:center"><span class="avatar" style="background:#e5e7eb;font-size:44px"><span class="emoji">🎭</span></span><div><b style="font-size:32px">Anonyme</b><br/><span class="chip" style="padding:6px 16px;font-size:24px;margin-top:6px"><span class="emoji">😰</span> Stress</span></div></div>
+          <p style="font-size:36px;line-height:1.35;margin-top:24px">J'ai l'impression de décevoir tout le monde…</p>
+        </div>
+        <p class="display" style="font-size:44px;margin:40px 0 20px" id="s5count">0 écho</p>
+        <div id="s5list" style="display:flex;flex-direction:column;gap:26px"></div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- 6. Me confier -->
+  <section class="scene" id="s6" style="background:#0b0b10;color:#fff">
+    <div class="headline"><p class="kicker spark-text">Me confier</p><h2 class="display">Besoin de parler&nbsp;?<br/><span class="spark-text">Maintenant.</span></h2></div>
+    <div class="phone" id="s6phone" style="background:#1f2937"><div class="screen" style="color:var(--ink)"><div class="notch"></div>
+      <div class="status"><span>23:58</span><span>●●● 5G</span></div>
+      <div id="s6search" class="center" style="top:110px">
+        <div style="position:relative;width:420px;height:420px">
+          <span class="ripple" style="position:absolute;left:50%;top:50%;width:200px;height:200px;margin:-100px;border-radius:50%;background:#ff7a45"></span>
+          <span class="ripple" style="position:absolute;left:50%;top:50%;width:200px;height:200px;margin:-100px;border-radius:50%;background:#ff7a45"></span>
+          <span class="ripple" style="position:absolute;left:50%;top:50%;width:200px;height:200px;margin:-100px;border-radius:50%;background:#ff7a45"></span>
+          <span class="emoji" style="position:absolute;left:50%;top:50%;width:220px;height:220px;margin:-110px;border-radius:50%;background:#ffe4d6;display:flex;align-items:center;justify-content:center;font-size:120px">🌌</span>
+        </div>
+        <p class="display" style="font-size:58px;margin-top:40px;padding:0 40px">On cherche quelqu'un<br/>pour toi…</p>
+        <p style="font-size:30px;color:var(--muted);margin-top:20px">Anonyme · Éphémère · Bienveillant</p>
+      </div>
+      <div id="s6chat" style="position:absolute;inset:110px 0 0;opacity:0">
+        <div class="appbar"><span class="avatar" style="background:#e5e7eb;font-size:44px"><span class="emoji">🎭</span></span><div><h3>Quelqu'un d'anonyme</h3><small style="color:#16a34a">● Connecté·e</small></div></div>
+        <div id="s6msgs" style="padding:40px;display:flex;flex-direction:column;gap:22px"></div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- 7. Cercles -->
+  <section class="scene" id="s7" style="background:#f5f3ff">
+    <div class="headline"><p class="kicker" style="color:#7c3aed">Cercles</p><h2 class="display">Des gens qui vivent<br/><span style="color:#7c3aed">la même chose.</span></h2></div>
+    <div class="phone" id="s7phone"><div class="screen"><div class="notch"></div>
+      <div class="status"><span>18:20</span><span>●●● 5G</span></div>
+      <div class="appbar"><span class="avatar emoji" style="border-radius:24px;background:#ffedd5;font-size:48px">😰</span><div><h3>Stress des partiels</h3><small><span id="s7members">23 membres</span> · <b style="color:#16a34a" id="s7online">5 en ligne</b></small></div></div>
+      <div id="s7msgs" style="padding:34px 40px;display:flex;flex-direction:column;gap:18px"></div>
+    </div></div>
+  </section>
+
+  <!-- 8. Valeurs -->
+  <section class="scene" id="s8" style="background:var(--spark);color:#fff">
+    <div class="center display" style="font-size:118px;gap:50px;padding:0 60px">
+      <p class="v">Pas de filtre.</p>
+      <p class="v">Pas de jugement.</p>
+      <p class="v">Pas besoin d'être<br/>parfait·e.</p>
+    </div>
+  </section>
+
+  <!-- 9. Appel à l'action -->
+  <section class="scene" id="s9" style="background:#0b0b10;color:#fff">
+    <div class="center">
+      <div id="s9logo" style="width:240px;height:240px;border-radius:72px;background:var(--spark);display:flex;align-items:center;justify-content:center;box-shadow:0 30px 90px rgba(255,61,119,.45)">
+        <span class="display" style="font-size:170px;line-height:1">S</span>
+      </div>
+      <p class="display" id="s9name" style="font-size:200px;margin-top:50px">Shout</p>
+      <p class="display spark-text" id="s9tag" style="font-size:84px;margin-top:10px">Libère ta voix.</p>
+      <div id="s9facts" style="margin-top:90px;display:flex;flex-direction:column;gap:22px;font-size:44px;font-weight:700;color:#d1d5db">
+        <p><span class="emoji">✨</span> Gratuit</p>
+        <p><span class="emoji">🎭</span> Anonyme si tu veux</p>
+        <p><span class="emoji">🫂</span> Bienveillant, toujours</p>
+      </div>
+      <div id="s9cta" style="margin-top:110px;padding:34px 70px;border-radius:999px;background:#fff;color:#0b0b10;font-size:52px;font-weight:900">Lien en bio <span class="emoji">👆</span></div>
+    </div>
+  </section>
+</div>
+
+<script>
+// ---------------------------------------------------------------- Moteur de timeline (déterministe, image par image)
+const DURATION = 46;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const outCubic = (x) => 1 - Math.pow(1 - x, 3);
+const inOutCubic = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const outBack = (x) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const lerp = (a, b, x) => a + (b - a) * x;
+const $ = (id) => document.getElementById(id);
+
+const SCENES = [
+  ["s1", 0, 3], ["s2", 3, 9], ["s3", 9, 12.5], ["s4", 12.5, 19.5], ["s5", 19.5, 25.5],
+  ["s6", 25.5, 31.5], ["s7", 31.5, 37.5], ["s8", 37.5, 41], ["s9", 41, DURATION],
+];
+
+/** Apparition « pop » d'un élément : échelle, opacité et flou. */
+function pop(el, t, at, dur = 0.35, from = 1.35) {
+  const x = seg(t, at, at + dur);
+  el.style.opacity = x;
+  el.style.transform = `scale(${lerp(from, 1, outBack(x))})`;
+  el.style.filter = `blur(${(1 - x) * 14}px)`;
+}
+function slideUp(el, t, at, dur = 0.45, dist = 120) {
+  const x = outCubic(seg(t, at, at + dur));
+  el.style.opacity = x;
+  el.style.transform = `translateY(${(1 - x) * dist}px)`;
+}
+/** Entrée du téléphone et du titre, communs aux scènes produit. */
+function productIntro(t, start, scene) {
+  const head = document.querySelector(`#${scene} .headline`);
+  const phone = document.querySelector(`#${scene} .phone`);
+  slideUp(head, t, start, 0.45, 80);
+  const x = outCubic(seg(t, start + 0.1, start + 0.7));
+  phone.style.transform = `translateY(${(1 - x) * 900}px) rotate(${(1 - x) * 6}deg)`;
+}
+
+// Messages construits une fois, puis animés selon le temps.
+function bubbleRow({ who, alias, color, text, voice, me }) {
+  const row = document.createElement("div");
+  row.style.display = "flex"; row.style.gap = "16px"; row.style.alignItems = "flex-end";
+  if (!me) {
+    const a = document.createElement("span");
+    a.className = alias ? "alias" : "avatar"; a.style.background = color; a.textContent = alias || who[0];
+    if (!alias) { a.style.width = "62px"; a.style.height = "62px"; a.style.fontSize = "28px"; }
+    row.appendChild(a);
+  }
+  const col = document.createElement("div"); col.style.flex = "1"; col.style.display = "flex"; col.style.flexDirection = "column";
+  if (who && !me) { const l = document.createElement("p"); l.className = "label"; l.textContent = who; col.appendChild(l); }
+  const b = document.createElement("div"); b.className = `bubble ${me ? "me" : "them"}`;
+  if (voice) {
+    b.innerHTML = `<div style="display:flex;align-items:center;gap:20px;color:${me ? "#fff" : "#2563eb"}"><span style="width:64px;height:64px;border-radius:50%;background:${me ? "rgba(255,255,255,.25)" : "#2563eb"};color:#fff;display:flex;align-items:center;justify-content:center;font-size:28px">▶</span><div class="wave">${Array.from({ length: 22 }, (_, i) => `<i style="height:${14 + ((i * 37) % 38)}px"></i>`).join("")}</div><b style="font-size:26px">0:${voice}</b></div>`;
+  } else b.innerHTML = text;
+  col.appendChild(b); row.appendChild(col);
+  return row;
+}
+const ECHOES = [
+  { who: "Kofi", color: "#8b5cf6", text: "Je ressens exactement la même chose." },
+  { who: "Anonyme", color: "#9ca3af", text: "T'es pas seul·e. Vraiment. <span class='emoji'>💛</span>" },
+  { who: "Léa", color: "#14b8a6", voice: "14" },
+];
+ECHOES.forEach((e) => $("s5list").appendChild(Object.assign(bubbleRow(e), { className: "echo" })));
+const CONFIDE = [
+  { who: "", color: "#9ca3af", text: "Je dors plus depuis des semaines…" },
+  { me: true, text: "Je connais ça. Tu veux en parler ?" },
+  { who: "", color: "#9ca3af", text: "Oui. Merci d'être là <span class='emoji'>🙏</span>" },
+];
+CONFIDE.forEach((m) => $("s6msgs").appendChild(Object.assign(bubbleRow({ ...m, who: m.me ? "" : "", alias: m.me ? null : "?" }), { className: "msg" })));
+const CIRCLE = [
+  { who: "Membre 2", alias: "2", color: "#f59e0b", text: "Quelqu'un d'autre n'arrive plus à dormir avant les partiels ?" },
+  { who: "Membre 7", alias: "7", color: "#d946ef", text: "Moi <span class='emoji'>😩</span> réveil à 4h tous les jours" },
+  { who: "Membre 1 · Hôte", alias: "1", color: "#f97316", text: "Astuce : 25 min de révision, 5 min de pause, téléphone coupé." },
+  { me: true, text: "Merci, je me sens moins seule ce soir <span class='emoji'>💛</span>" },
+];
+CIRCLE.forEach((m) => $("s7msgs").appendChild(Object.assign(bubbleRow(m), { className: "msg" })));
+
+const SHOUT_TEXT = "J'ai l'impression de décevoir tout le monde…";
+
+// ---------------------------------------------------------------- Rendu d'une image
+function render(t) {
+  for (const [id, a, b] of SCENES) $(id).style.display = t >= a && t < b ? "block" : "none";
+
+  // 1. Accroche : mots sur le temps (120 BPM → un temps = 0,5 s)
+  if (t < 3) {
+    const words = document.querySelectorAll("#s1a .w");
+    words.forEach((w, i) => pop(w, t, 0.05 + i * 0.22, 0.3));
+    $("s1a").style.display = t < 1.75 ? "block" : "none";
+    $("s1b").style.display = t >= 1.75 ? "flex" : "none";
+    document.querySelectorAll("#s1b .w").forEach((w, i) => pop(w, t, 1.75 + i * 0.3, 0.3, 0.6));
+    // Léger tremblement sur « à qui le dire »
+    const shake = t > 2.4 ? Math.sin(t * 90) * 4 * (1 - seg(t, 2.4, 3)) : 0;
+    $("s1b").style.transform = `translateX(${shake}px)`;
+  }
+
+  // 2. Problème
+  if (t >= 3 && t < 9) {
+    const a = $("s2a"), b = $("s2b");
+    a.style.display = t < 6.2 ? "flex" : "none";
+    b.style.display = t >= 6.2 ? "flex" : "none";
+    const x = outCubic(seg(t, 3, 3.5));
+    a.querySelector(".post").style.transform = `translateY(${(1 - x) * 300}px) rotate(${lerp(-8, -2, x)}deg) scale(${lerp(0.8, 1, x)})`;
+    a.querySelector(".post").style.opacity = x;
+    slideUp(a.querySelector("p.display"), t, 3.6, 0.4);
+    // zoom lent, puis « vitre cassée » (on détourne le regard)
+    a.style.transform = `scale(${1 + seg(t, 3.5, 6.2) * 0.06})`;
+    pop(b.children[0], t, 6.2, 0.35, 0.4);
+    pop(b.children[1], t, 6.7, 0.3);
+    pop($("s2b2"), t, 7.3, 0.3);
+    // le sourire « craque » : il tremble puis s'efface
+    const crack = seg(t, 8.1, 8.9);
+    b.children[0].style.transform += ` rotate(${Math.sin(t * 60) * 6 * crack}deg)`;
+    b.children[0].style.opacity = String(seg(t, 6.2, 6.55) * (1 - crack * 0.85));
+  }
+
+  // 3. Révélation
+  if (t >= 9 && t < 12.5) {
+    const burst = outCubic(seg(t, 9, 9.6));
+    $("s3burst").style.transform = `scale(${burst})`;
+    pop($("s3logo"), t, 9.35, 0.5, 0.2);
+    $("s3logo").style.transform += ` rotate(${(1 - outBack(seg(t, 9.35, 9.85))) * -25}deg)`;
+    slideUp($("s3name"), t, 9.8, 0.45, 100);
+    slideUp($("s3tag"), t, 10.4, 0.45, 60);
+    document.querySelector("#s3 .center").style.transform = `scale(${1 + seg(t, 10, 12.5) * 0.05})`;
+  }
+
+  // 4. Shouter
+  if (t >= 12.5 && t < 19.5) {
+    productIntro(t, 12.5, "s4");
+    const chars = Math.floor(seg(t, 13.3, 15.6) * SHOUT_TEXT.length);
+    const caret = Math.floor(t * 2) % 2 === 0 && t < 16.2 ? "|" : "";
+    $("s4text").textContent = SHOUT_TEXT.slice(0, chars) + caret;
+    const sel = t > 16 ? 1 : 0;
+    $("s4stress").className = "chip" + (sel ? " on" : "");
+    $("s4stress").style.transform = `scale(${1 + Math.sin(seg(t, 16, 16.3) * Math.PI) * 0.12})`;
+    const tog = outCubic(seg(t, 16.6, 16.9));
+    $("s4knob").style.left = `${lerp(6, 52, tog)}px`;
+    $("s4toggle").style.background = tog > 0.5 ? "#0b0b10" : "#d1d5db";
+    $("s4av").innerHTML = tog > 0.5 ? "<span class='emoji' style='font-size:44px'>🎭</span>" : "A";
+    $("s4av").style.background = tog > 0.5 ? "#e5e7eb" : "#8b5cf6";
+    const press = Math.sin(seg(t, 17.3, 17.55) * Math.PI);
+    $("s4btn").style.transform = `scale(${1 - press * 0.06})`;
+    const sent = outCubic(seg(t, 17.6, 17.9));
+    $("s4sent").style.opacity = sent;
+    $("s4sent").firstElementChild.style.transform = `scale(${lerp(0.3, 1, outBack(seg(t, 17.6, 18.1)))}) rotate(${(1 - sent) * -30}deg)`;
+  }
+
+  // 5. Échos
+  if (t >= 19.5 && t < 25.5) {
+    productIntro(t, 19.5, "s5");
+    const times = [20.6, 21.6, 22.6];
+    let n = 0;
+    document.querySelectorAll("#s5list .echo").forEach((el, i) => {
+      const x = seg(t, times[i], times[i] + 0.35);
+      if (x > 0) n += 1;
+      el.style.opacity = x;
+      el.style.transform = `translateY(${(1 - outBack(x)) * 60}px) scale(${lerp(0.9, 1, outBack(x))})`;
+    });
+    $("s5count").textContent = `${n} ${n > 1 ? "échos" : "écho"}`;
+    // la forme d'onde du vocal « joue »
+    document.querySelectorAll("#s5list .wave i").forEach((bar, i) => {
+      const played = seg(t, 23.2, 25.2) * 22 > i;
+      bar.style.opacity = played ? 1 : 0.35;
+    });
+  }
+
+  // 6. Me confier
+  if (t >= 25.5 && t < 31.5) {
+    productIntro(t, 25.5, "s6");
+    document.querySelectorAll("#s6 .ripple").forEach((r, i) => {
+      const p = ((t - 25.5 + i * 0.6) % 1.8) / 1.8;
+      r.style.transform = `scale(${0.8 + p * 1.9})`;
+      r.style.opacity = String(0.55 * (1 - p));
+    });
+    const found = outCubic(seg(t, 28.6, 28.9));
+    $("s6search").style.opacity = String(1 - found);
+    $("s6chat").style.opacity = found;
+    const times = [29.1, 29.9, 30.7];
+    document.querySelectorAll("#s6msgs .msg").forEach((el, i) => {
+      const x = seg(t, times[i], times[i] + 0.3);
+      el.style.opacity = x;
+      el.style.transform = `translateY(${(1 - outBack(x)) * 50}px)`;
+    });
+  }
+
+  // 7. Cercles
+  if (t >= 31.5 && t < 37.5) {
+    productIntro(t, 31.5, "s7");
+    const times = [32.4, 33.4, 34.4, 35.6];
+    document.querySelectorAll("#s7msgs .msg").forEach((el, i) => {
+      const x = seg(t, times[i], times[i] + 0.3);
+      el.style.opacity = x;
+      el.style.transform = `translateY(${(1 - outBack(x)) * 50}px)`;
+    });
+    const online = t < 33 ? 5 : t < 34.8 ? 6 : 7;
+    $("s7online").textContent = `${online} en ligne`;
+  }
+
+  // 8. Valeurs : une phrase par mesure
+  if (t >= 37.5 && t < 41) {
+    document.querySelectorAll("#s8 .v").forEach((v, i) => pop(v, t, 37.6 + i * 1.0, 0.3, 0.5));
+  }
+
+  // 9. Appel à l'action
+  if (t >= 41) {
+    pop($("s9logo"), t, 41.05, 0.45, 0.2);
+    slideUp($("s9name"), t, 41.4, 0.4, 80);
+    slideUp($("s9tag"), t, 41.8, 0.4, 60);
+    document.querySelectorAll("#s9facts p").forEach((p, i) => slideUp(p, t, 42.4 + i * 0.35, 0.35, 40));
+    pop($("s9cta"), t, 43.6, 0.4, 0.6);
+    const pulse = t > 44.1 ? 1 + Math.sin((t - 44.1) * 6) * 0.03 : 1;
+    $("s9cta").style.transform += ` scale(${pulse})`;
+  }
+}
+window.render = render;
+window.DURATION = DURATION;
+render(Number(new URLSearchParams(location.search).get("t") || 0));
+</script>
+</body>
+</html>
