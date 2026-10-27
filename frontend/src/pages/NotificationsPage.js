@@ -14,6 +14,7 @@ import { t } from "../i18n";
 
 const TYPE_STYLE = {
   reaction: { icon: Heart, bg: "bg-rose-500" },
+  milestone: { icon: Sparkles, bg: "bg-amber-500" },
   follow: { icon: UserPlus, bg: "bg-accent" },
   message: { icon: MessageCircle, bg: "bg-emerald-500" },
   pair_request: { icon: MessageCircle, bg: "bg-emerald-500" },

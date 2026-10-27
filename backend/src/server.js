@@ -66,6 +66,7 @@ app.use("/api/mood", require("./routes/moodRoutes"));
 app.use("/api/admin", require("./routes/adminRoutes"));
 app.use("/api/voice", require("./routes/voiceRoutes"));
 app.use("/api/circles", require("./routes/circleRoutes"));
+app.post("/api/feed/not-interested", require("./middleware/authMiddleware").protect, require("./controllers/engagementController").notInterested);
 app.use("/api", require("./routes/commentRoutes"));
 app.use("/api", require("./routes/moderationRoutes"));
 

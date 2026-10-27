@@ -4,7 +4,11 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronLeft, ChevronsUp, Heart, MessageCircle, Pause, Play, Share, Volume2, VolumeX } from "lucide-react";
+import { ChevronLeft, ChevronsUp, Ellipsis, Heart, Link2, MessageCircle, Pause, Play, Share, ThumbsDown, Volume2, VolumeX } from "lucide-react";
+import { toast } from "react-toastify";
+import { feedApi } from "../../lib/api";
+import { copyLink } from "../../lib/share";
+import Sheet, { SheetAction } from "../ui/Sheet";
 import { useAuth } from "../../context/AuthContext";
 import useWatchTime from "../../hooks/useWatchTime";
 import { getEmotion } from "../../lib/constants";
@@ -36,7 +40,7 @@ const Stat = ({ icon, count, onClick, label, active }) => (
   </button>
 );
 
-function PostSlide({ post, active, preload, muted, onLike, onFollow, onComments, isMe }) {
+function PostSlide({ post, active, preload, muted, onLike, onFollow, onComments, onMenu, isMe }) {
   const videoRef = useRef(null);
   const lastTap = useRef(0);
   const tapTimer = useRef(null);
@@ -162,6 +166,7 @@ function PostSlide({ post, active, preload, muted, onLike, onFollow, onComments,
         <Stat icon={<Heart size={23} className={liked ? "text-rose-500" : ""} fill={liked ? "currentColor" : "none"} />} count={post.reactionCounts?.like || 0} onClick={() => onLike(post)} label={liked ? t("Je n'aime plus") : t("J'aime")} active={liked} />
         <Stat icon={<MessageCircle size={23} />} count={post.commentsCount || 0} onClick={() => onComments(post, false)} label={t("Commentaires")} />
         <button onClick={() => shareLink(`/videos?v=${post._id}`)} aria-label={t("Partager")}><Share size={22} /></button>
+        <button onClick={() => onMenu(post)} aria-label={t("Plus d'options")}><Ellipsis size={22} /></button>
       </BottomBar>
     </section>
   );
@@ -170,10 +175,11 @@ function PostSlide({ post, active, preload, muted, onLike, onFollow, onComments,
 /**
  * @param {{ slides: {kind:"post"|"shout", item:any, key:string}[], startKey: string, onClose: () => void,
  *           (slides : uniquement des photos et vidéos)
- *           onActive?: (slide) => void, onNearEnd?: () => void, onLike, onFollow, onCommentsCount }} props
+ *           onActive?: (slide) => void, onNearEnd?: () => void, onLike, onFollow, onCommentsCount, onNotInterested }} props
  */
-export default function Viewer({ slides, startKey, onClose, onActive, onNearEnd, onLike, onFollow, onCommentsCount }) {
+export default function Viewer({ slides, startKey, onClose, onActive, onNearEnd, onLike, onFollow, onCommentsCount, onNotInterested }) {
   const { user } = useAuth();
+  const [menu, setMenu] = useState(null); // publication dont le menu est ouvert
   const scrollRef = useRef(null);
   const [activeKey, setActiveKey] = useState(startKey);
   const [muted, setMuted] = useState(() => sessionStorage.getItem("reels:muted") !== "0");
@@ -246,11 +252,12 @@ export default function Viewer({ slides, startKey, onClose, onActive, onNearEnd,
               <PostSlide
                   post={s.item}
                   active={s.key === activeKey}
-                  preload={i === activeIndex + 1}
+                  preload={i > activeIndex && i <= activeIndex + 2 /* 2 d'avance : lecture instantanée */}
                   muted={muted}
                   onLike={onLike}
                   onFollow={onFollow}
                   onComments={openComments}
+                  onMenu={setMenu}
                   isMe={s.item.user?._id === user?._id}
                 />
             </div>
@@ -275,6 +282,28 @@ export default function Viewer({ slides, startKey, onClose, onActive, onNearEnd,
           </motion.div>
         )}
       </AnimatePresence>
+
+      <Sheet open={Boolean(menu)} onClose={() => setMenu(null)}>
+        <div className="py-2">
+          <SheetAction icon={Link2} label={t("Copier le lien")} onClick={async () => { const p = menu; setMenu(null); await copyLink(`/videos?v=${p._id}`); }} />
+          {user && menu && menu.user?._id !== user._id && (
+            <SheetAction
+              icon={ThumbsDown}
+              label={t("Pas intéressé")}
+              onClick={() => {
+                const p = menu;
+                setMenu(null);
+                // On passe à la suivante, puis la publication disparaît du fil.
+                const el = scrollRef.current?.querySelector(`[data-key="post:${CSS.escape(p._id)}"]`);
+                el?.nextElementSibling && scrollRef.current.scrollTo({ top: el.nextElementSibling.offsetTop, behavior: "smooth" });
+                setTimeout(() => onNotInterested?.(p), 350);
+                toast(t("Compris, tu verras moins de contenus comme celui-ci"));
+                feedApi.notInterested("post", p._id).catch(() => {});
+              }}
+            />
+          )}
+        </div>
+      </Sheet>
 
       <CommentsSheet
         open={Boolean(comments)}

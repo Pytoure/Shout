@@ -23,6 +23,7 @@ exports.getMe = asyncHandler(async (req, res) => {
     role: user.role,
     isMinor: user.isMinor,
     settings: settingsOf(user),
+    interests: { emotions: user.interests?.emotions || [], topics: user.interests?.topics || [], set: Boolean(user.interests?.setAt) },
   });
 });
 

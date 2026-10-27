@@ -76,6 +76,7 @@ export default function ShoutDetail() {
               onReact={onReact}
               onDelete={actions.remove}
               onBlockAuthor={actions.hideAuthor}
+              onNotInterested={() => (window.history.length > 1 ? navigate(-1) : navigate("/landing"))}
               detail
             />
           </div>

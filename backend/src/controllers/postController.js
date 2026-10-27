@@ -2,6 +2,7 @@ const Post = require("../models/Post");
 const { uploadBuffer, signUpload, isOwnCloudinaryUrl } = require("../config/cloudinary");
 const { notify } = require("../utils/notify");
 const { getHiddenUserIds } = require("../services/blocks");
+const { reachMilestone } = require("../services/milestones");
 const { asyncHandler, HttpError, isValidId, parsePagination } = require("../utils/http");
 const { forYouPage } = require("../services/postFeed");
 const PostView = require("../models/PostView");
@@ -225,7 +226,8 @@ exports.recordViews = asyncHandler(async (req, res) => {
     // Statistiques globales : une lecture par personne et par jour au plus, pour éviter les abus.
     const fresh = !before || Date.now() - new Date(before.updatedAt).getTime() > 24 * 3600 * 1000;
     if (fresh) {
-      await Post.updateOne({ _id: post._id }, { $inc: { plays: 1, watchRatioSum: ratio, completions: completed ? 1 : 0 } });
+      const after = await Post.findOneAndUpdate({ _id: post._id }, { $inc: { plays: 1, watchRatioSum: ratio, completions: completed ? 1 : 0 } }, { new: true, projection: { plays: 1 } }).lean();
+      if (!before && after) reachMilestone({ kind: "post", id: String(post._id), authorId: post.userId, count: after.plays });
     }
   }
   res.status(204).end();

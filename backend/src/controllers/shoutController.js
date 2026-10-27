@@ -4,15 +4,13 @@ const MoodEntry = require("../models/MoodEntry");
 const { uploadBuffer } = require("../config/cloudinary");
 const { getIo } = require("../socket");
 const { notify } = require("../utils/notify");
-const { rankShouts } = require("../services/echoRanking");
+const { forYouShouts } = require("../services/shoutFeed");
 const { getHiddenUserIds } = require("../services/blocks");
 const { showsDistress } = require("../services/textSafety");
 const { localNow } = require("../services/time");
 const { asyncHandler, HttpError, isValidId, parsePagination } = require("../utils/http");
 
 const { EMOTIONS, CATEGORIES, REACTIONS } = Shout;
-const ECHO_WINDOW_DAYS = 7;
-const ECHO_CANDIDATES = 400;
 
 const stripEmptyHtml = (html = "") => html.replace(/<p>(\s|<br\s*\/?>)*<\/p>/g, "").trim();
 const { htmlToText } = require("../services/html");
@@ -32,13 +30,14 @@ const formatShout = (shout, viewerId, extra = {}) => {
     if (viewerId && ids.includes(viewerId)) myReaction = type;
   });
   // On n'envoie que les compteurs : la liste des personnes ayant réagi alourdirait chaque shout.
-  const { reportsCount, hidden, reactions: _r, ...rest } = s;
+  const { reportsCount, hidden, reactions: _r, dwellSum: _d, ...rest } = s;
   return {
     ...rest,
     anonymous: Boolean(s.anonymous),
     user: s.anonymous && !isMine ? null : rest.user,
     isMine,
     commentsCount: s.commentsCount || 0,
+    views: s.views || 0,
     reactionCounts,
     myReaction,
     ...extra,
@@ -144,42 +143,12 @@ exports.getShouts = asyncHandler(async (req, res) => {
 
 async function sendEchoFeed(req, res, filter, viewerId) {
   const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
-  const offset = Math.max(parseInt(req.query.cursor, 10) || 0, 0);
-
-  const since = new Date(Date.now() - ECHO_WINDOW_DAYS * 24 * 3600 * 1000);
-  const [candidates, me, viewerEmotion] = await Promise.all([
-    Shout.find({ ...filter, createdAt: { $gte: since } })
-      .sort({ createdAt: -1 })
-      .limit(ECHO_CANDIDATES)
-      .select("user anonymous emotion createdAt commentsCount reportsCount reactions")
-      .lean(),
-    User.findById(viewerId).select("following").lean(),
-    currentEmotion(viewerId),
-  ]);
-
-  const ranked = rankShouts(
-    candidates.map((s) => ({
-      _id: s._id,
-      // Anonyme : aucun lien avec l'auteur dans le classement (pas de « Tu suis cette personne »).
-      userId: s.anonymous && s.user.toString() !== viewerId ? `anon:${s._id}` : s.user.toString(),
-      emotion: s.emotion,
-      createdAt: s.createdAt,
-      commentsCount: s.commentsCount || 0,
-      reportsCount: s.reportsCount || 0,
-      reactionCount: REACTIONS.reduce((n, r) => n + (s.reactions?.[r]?.length || 0), 0),
-    })),
-    { viewerId, viewerEmotion, following: new Set((me?.following || []).map(String)), now: Date.now() }
-  );
-
-  const page = ranked.slice(offset, offset + limit);
+  const viewerEmotion = await currentEmotion(viewerId);
+  const { page, nextCursor } = await forYouShouts({ userId: viewerId, filter, viewerEmotion, cursor: req.query.cursor, limit });
   const docs = await populateUser(Shout.find({ _id: { $in: page.map((p) => p.id) } }));
   const byId = new Map(docs.map((d) => [d._id.toString(), d]));
-  const items = page
-    .filter((p) => byId.has(p.id))
-    .map((p) => formatShout(byId.get(p.id), viewerId, { reason: p.reason }));
-
-  const nextOffset = offset + limit;
-  res.json({ items, nextCursor: nextOffset < ranked.length ? String(nextOffset) : null, viewerEmotion });
+  const items = page.filter((p) => byId.has(p.id)).map((p) => formatShout(byId.get(p.id), viewerId, { reason: p.reason }));
+  res.json({ items, nextCursor, viewerEmotion });
 }
 
 // -------------------- SHOUTS D'UN UTILISATEUR --------------------

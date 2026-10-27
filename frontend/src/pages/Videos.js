@@ -170,6 +170,10 @@ export default function Videos() {
             onLike={like}
             onFollow={follow}
             onCommentsCount={setCommentsCount}
+            onNotInterested={(p) => {
+              setPosts((list) => list.filter((x) => x._id !== p._id));
+              setExtra((x) => (x && x._id === p._id ? null : x));
+            }}
           />
         )}
       </AnimatePresence>

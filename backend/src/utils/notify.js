@@ -7,7 +7,7 @@ const { emitToUser, isActive } = require("../socket");
 const { notificationText } = require("../services/notificationText");
 const { sendPushToUser } = require("../services/push");
 
-const PREF_BY_TYPE = { reaction: "reactions", comment: "comments", reply: "comments", follow: "follows", message: "messages", checkin: "checkin" };
+const PREF_BY_TYPE = { reaction: "reactions", comment: "comments", reply: "comments", follow: "follows", message: "messages", checkin: "checkin", milestone: "reactions" };
 const GROUP_WINDOW_MS = 24 * 3600 * 1000;
 
 const loadRecipient = (userId) =>
