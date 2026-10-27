@@ -18,8 +18,9 @@ import { toggleFollow } from "../lib/follow";
 import { notifyQueued } from "../lib/offlineToast";
 import { REACTIONS, getEmotion } from "../lib/constants";
 import { fullDate, timeAgo } from "../lib/format";
-import { t } from "../i18n";
+import { t, tp } from "../i18n";
 import { imageUrl, videoPoster, videoUrl } from "../lib/media";
+import PostComments from "../components/media/PostComments";
 
 export default function PostDetail() {
   const { id } = useParams();
@@ -161,6 +162,10 @@ export default function PostDetail() {
             )}
             <time className="mt-3 block text-[12px] uppercase tracking-wide text-subtle" title={fullDate(post.createdAt)}>{timeAgo(post.createdAt)}</time>
           </div>
+          <section className="border-t border-line">
+            <h2 className="px-4 pb-1 pt-4 font-display text-[17px] font-bold">{tp(post.commentsCount || 0, "{n} commentaire", "{n} commentaires")}</h2>
+            <PostComments post={post} onDelta={(d) => setPost((p) => ({ ...p, commentsCount: Math.max(0, (p.commentsCount || 0) + d) }))} className="pb-24 sm:pb-4" />
+          </section>
         </article>
       )}
 

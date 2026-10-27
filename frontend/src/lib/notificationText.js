@@ -16,6 +16,13 @@ export function notificationText(n) {
         : `${t("{actor} a réagi à {target}", { actor, target })} ${emoji}`.trim();
     }
     case "comment":
+      if (d.target === "post") {
+        return others
+          ? tp(others, "{actor} et {n} autre personne ont commenté ta publication", "{actor} et {n} autres personnes ont commenté ta publication", { actor })
+          : d.preview
+          ? t("{actor} a commenté ta publication : « {preview} »", { actor, preview: d.preview })
+          : t("{actor} a commenté ta publication", { actor });
+      }
       return others
         ? tp(others, "{actor} et {n} autre personne ont répondu à ton shout", "{actor} et {n} autres personnes ont répondu à ton shout", { actor })
         : d.preview

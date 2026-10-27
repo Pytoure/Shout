@@ -24,7 +24,7 @@ export const REASON_LABELS = {
   spam: "Spam",
   other: "Autre",
 };
-const TYPE_LABELS = { shout: "Shout", comment: "Écho", post: "Publication", message: "Message privé", user: "Profil", circle: "Cercle", circle_message: "Message de cercle" };
+const TYPE_LABELS = { shout: "Shout", comment: "Écho", post: "Publication", message: "Message privé", user: "Profil", circle: "Cercle", circle_message: "Message de cercle", post_comment: "Commentaire" };
 const URGENT = ["self_harm", "minor_safety"];
 
 function Preview({ item }) {

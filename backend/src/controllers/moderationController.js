@@ -7,13 +7,15 @@ const Message = require("../models/Message");
 const AdminAction = require("../models/AdminAction");
 const Circle = require("../models/Circle");
 const CircleMessage = require("../models/CircleMessage");
+const PostComment = require("../models/PostComment");
+const { removePostComment } = require("../services/postComments");
 const { removeComment } = require("../services/comments");
 const { getIo } = require("../socket");
 const { asyncHandler, HttpError, isValidId } = require("../utils/http");
 
 const AUTO_HIDE_THRESHOLD = 3; // signalements distincts avant masquage automatique
-const MODELS = { shout: Shout, comment: Comment, post: Post, circle: Circle, circle_message: CircleMessage };
-const OWNER_FIELD = { shout: "user", comment: "user", post: "userId", message: "sender", circle: "creator", circle_message: "user" };
+const MODELS = { shout: Shout, comment: Comment, post: Post, circle: Circle, circle_message: CircleMessage, post_comment: PostComment };
+const OWNER_FIELD = { shout: "user", comment: "user", post: "userId", message: "sender", circle: "creator", circle_message: "user", post_comment: "user" };
 
 /** Retire en direct un contenu masqué ou supprimé des écrans ouverts. */
 function announceRemoval(type, doc) {
@@ -80,7 +82,10 @@ exports.resolveReport = asyncHandler(async (req, res) => {
     announceRemoval(report.targetType, await Model.findByIdAndUpdate(report.targetId, { hidden: true }));
   }
   if (Model && action === "restore") await Model.updateOne({ _id: report.targetId }, { hidden: false, reportsCount: 0 });
-  if (report.targetType === "comment" && action === "delete") {
+  if (report.targetType === "post_comment" && action === "delete") {
+    const doc = await PostComment.findById(report.targetId);
+    if (doc) await removePostComment(doc);
+  } else if (report.targetType === "comment" && action === "delete") {
     const doc = await Comment.findById(report.targetId);
     if (doc) await removeComment(doc);
   } else if (Model && action === "delete") {

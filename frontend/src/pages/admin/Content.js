@@ -19,6 +19,7 @@ const LINK = {
   post: (i) => `/post/${i._id}`,
   circle: (i) => `/cercles/${i._id}`,
   circle_message: (i) => `/cercles/${i.circle}`,
+  post_comment: (i) => `/videos?v=${i.post}`,
 };
 
 function preview(type, item) {
@@ -129,6 +130,7 @@ export default function Content() {
             { value: "post", label: t("Publications") },
             { value: "circle", label: t("Cercles") },
             { value: "circle_message", label: t("Messages de cercle") },
+            { value: "post_comment", label: t("Commentaires") },
           ]}
         />
         <select className="input h-9 w-auto py-0 text-[13px]" value={status} onChange={(e) => set({ status: e.target.value === "all" ? "" : e.target.value })} aria-label={t("Statut")}>

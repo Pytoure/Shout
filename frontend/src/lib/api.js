@@ -188,6 +188,9 @@ export const postsApi = {
   create: (data) => http.post("/posts", data),
   react: (postId, type) => http.post("/posts/react", { postId, type }),
   remove: (id) => http.delete(`/posts/${id}`),
+  comments: (id, params) => http.get(`/posts/${id}/comments${qs(params)}`),
+  comment: (id, content) => http.post(`/posts/${id}/comments`, { content }),
+  removeComment: (commentId) => http.delete(`/posts/comments/${commentId}`),
 };
 
 // ---------------- CONFIDENCES ----------------

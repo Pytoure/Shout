@@ -26,6 +26,11 @@ const PostSchema = new mongoose.Schema(
     caption: { type: String, trim: true, maxlength: 2200, default: "" },
     mediaUrl: { type: String, required: true },
     mediaType: { type: String, enum: ["image", "video"], required: true },
+    // Dimensions d'origine : la grille « Explorer » réserve la bonne hauteur avant chargement.
+    width: { type: Number, default: null },
+    height: { type: Number, default: null },
+    duration: { type: Number, default: null },
+    commentsCount: { type: Number, default: 0 },
     tags: [TagSchema],
     emotions: [EmotionSchema],
     reactions: { type: [ReactionSchema], default: [] },

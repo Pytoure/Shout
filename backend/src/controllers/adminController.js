@@ -11,6 +11,8 @@ const Notification = require("../models/Notification");
 const Report = require("../models/Report");
 const Circle = require("../models/Circle");
 const CircleMessage = require("../models/CircleMessage");
+const PostComment = require("../models/PostComment");
+const { removePostComment } = require("../services/postComments");
 const { announceRemoval } = require("./moderationController");
 const AdminAction = require("../models/AdminAction");
 const { emitToUser, isOnline, disconnectUser, realtimeStats } = require("../socket");
@@ -22,9 +24,9 @@ const { asyncHandler, HttpError, isValidId } = require("../utils/http");
 const { removeComment } = require("../services/comments");
 
 const URGENT_REASONS = ["self_harm", "minor_safety"];
-const CONTENT_MODELS = { shout: Shout, comment: Comment, post: Post, circle: Circle, circle_message: CircleMessage };
-const OWNER_FIELD = { shout: "user", comment: "user", post: "userId", circle: "creator", circle_message: "user" };
-const TEXT_FIELD = { shout: "content", comment: "content", post: "caption", circle: "title", circle_message: "text" };
+const CONTENT_MODELS = { shout: Shout, comment: Comment, post: Post, circle: Circle, circle_message: CircleMessage, post_comment: PostComment };
+const OWNER_FIELD = { shout: "user", comment: "user", post: "userId", circle: "creator", circle_message: "user", post_comment: "user" };
+const TEXT_FIELD = { shout: "content", comment: "content", post: "caption", circle: "title", circle_message: "text", post_comment: "content" };
 const PAGE_SIZE = 25;
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -312,12 +314,13 @@ exports.setRole = asyncHandler(async (req, res) => {
 exports.hideAllContent = asyncHandler(async (req, res) => {
   const target = await loadTarget(req);
   const id = target._id;
-  const [s, c, p] = await Promise.all([
+  const results = await Promise.all([
     Shout.updateMany({ user: id, hidden: false }, { hidden: true }),
     Comment.updateMany({ user: id, hidden: false }, { hidden: true }),
     Post.updateMany({ userId: id, hidden: false }, { hidden: true }),
+    PostComment.updateMany({ user: id, hidden: false }, { hidden: true }),
   ]);
-  const hidden = s.modifiedCount + c.modifiedCount + p.modifiedCount;
+  const hidden = results.reduce((n, r) => n + r.modifiedCount, 0);
   await audit(req, "user.hide_all", { targetType: "user", targetId: id, targetLabel: target.username, reason: req.body.reason, meta: { hidden } });
   res.json({ message: "Contenus masqués", hidden });
 });
@@ -373,6 +376,8 @@ exports.moderateContent = asyncHandler(async (req, res) => {
     await doc.save();
   } else if (type === "comment") {
     await removeComment(doc);
+  } else if (type === "post_comment") {
+    await removePostComment(doc);
   } else {
     await doc.deleteOne();
     if (type === "shout") await Comment.deleteMany({ shout: id });
@@ -435,6 +440,7 @@ exports.listReports = asyncHandler(async (req, res) => {
       if (g.targetType === "circle") preview = await Circle.findById(g.targetId).select("title description emotion hidden status").lean();
       if (g.targetType === "circle_message") preview = await CircleMessage.findById(g.targetId).select("text audio hidden circle").lean();
       if (g.targetType === "post") preview = await Post.findById(g.targetId).select("mediaUrl mediaType caption hidden").lean();
+      if (g.targetType === "post_comment") preview = await PostComment.findById(g.targetId).select("content hidden post").lean();
       if (g.targetType === "message") preview = await Message.findById(g.targetId).select("text createdAt").lean();
       if (g.targetType === "user") preview = await User.findById(g.targetId).select("username avatar bio").lean();
       const history = prior[g.targetUser?._id?.toString()] || { total: 0, upheld: 0 };

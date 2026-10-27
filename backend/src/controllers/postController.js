@@ -32,6 +32,10 @@ const formatPost = (p, viewerId) => {
       : null,
     mediaUrl: p.mediaUrl,
     mediaType: p.mediaType,
+    width: p.width || null,
+    height: p.height || null,
+    duration: p.duration || null,
+    commentsCount: p.commentsCount || 0,
     caption: p.caption,
     tags: (p.tags || []).map((t) => t.label),
     emotions: (p.emotions || []).map((e) => e.type),
@@ -55,9 +59,13 @@ exports.getUploadSignature = asyncHandler(async (req, res) => {
 exports.createPost = asyncHandler(async (req, res) => {
   let media = [];
   if (Array.isArray(req.body.media)) {
+    const dim = (v, max) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.min(Math.round(Number(v)), max) : null);
     media = req.body.media.slice(0, 10).map((m) => ({
       url: m?.url,
       type: m?.type === "video" ? "video" : "image",
+      width: dim(m?.width, 20000),
+      height: dim(m?.height, 20000),
+      duration: dim(m?.duration, 3600),
     }));
     if (!media.length || media.some((m) => !isOwnCloudinaryUrl(m.url))) {
       throw new HttpError(400, "Médias invalides");
@@ -81,6 +89,9 @@ exports.createPost = asyncHandler(async (req, res) => {
       userId: req.user.id,
       mediaUrl: m.url,
       mediaType: m.type,
+      width: m.width || null,
+      height: m.height || null,
+      duration: m.duration || null,
       caption: i === 0 ? caption : "",
       tags: i === 0 ? tags : [],
       emotions: i === 0 ? emotions : [],
@@ -98,6 +109,12 @@ exports.getPosts = asyncHandler(async (req, res) => {
   const filter = { hidden: { $ne: true }, ...(hiddenUsers.size ? { userId: { $nin: [...hiddenUsers] } } : {}) };
   if (before) filter.createdAt = { $lt: before };
   if (req.query.type === "video" || req.query.type === "image") filter.mediaType = req.query.type;
+  // Onglet « Abonnements » : seulement les personnes que je suis.
+  if (req.query.following === "1") {
+    if (!req.user) return res.json({ items: [], nextCursor: null });
+    const me = await require("../models/User").findById(req.user.id).select("following").lean();
+    filter.userId = { $in: me?.following || [], ...(hiddenUsers.size ? { $nin: [...hiddenUsers] } : {}) };
+  }
 
   const posts = await populateAuthor(Post.find(filter).sort({ createdAt: -1 }).limit(limit + 1));
   const hasMore = posts.length > limit;
@@ -167,6 +184,7 @@ exports.deletePost = asyncHandler(async (req, res) => {
   if (!post) throw new HttpError(404, "Post introuvable");
   if (post.userId.toString() !== req.user.id) throw new HttpError(403, "Action non autorisée");
   await post.deleteOne();
+  await require("../models/PostComment").deleteMany({ post: post._id });
   res.json({ message: "Publication supprimée" });
 });
 

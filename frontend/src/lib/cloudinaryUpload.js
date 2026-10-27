@@ -65,5 +65,6 @@ export async function uploadMedia(file, onProgress = () => {}) {
 
   if (!result?.secure_url) throw new Error(t("L'envoi du média a échoué, réessaie"));
   onProgress(file.size);
-  return { url: result.secure_url, type };
+  // Dimensions conservées : la grille « Explorer » réserve la bonne hauteur avant chargement.
+  return { url: result.secure_url, type, width: result.width, height: result.height, duration: result.duration };
 }

@@ -216,3 +216,10 @@ test("abonnements : graphe cohérent malgré des données abîmées", () => {
   assert.deepEqual(g.get("C"), { following: ["B"], followers: [] });
   assert.deepEqual(g.get("D"), { following: [], followers: [] });
 });
+
+test("texte des notifications : commentaire sur une publication", () => {
+  const { notificationText } = require("../src/services/notificationText");
+  assert.equal(notificationText("fr", "comment", { actorName: "Kofi", preview: "Trop beau", target: "post" }, 1), "Kofi a commenté ta publication : « Trop beau »");
+  assert.equal(notificationText("en", "comment", { actorName: "Kofi", target: "post" }, 3), "Kofi and 2 others commented on your post");
+  assert.equal(notificationText("fr", "comment", { actorName: "Kofi", preview: "Courage" }, 1), "Kofi a répondu à ton shout : « Courage »");
+});

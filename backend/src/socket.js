@@ -279,6 +279,8 @@ function initializeSocket(server) {
 
     // ---------------- Échos en direct sur un shout ----------------
     socket.on("watchShout", (shoutId) => typeof shoutId === "string" && socket.join(`shout:${shoutId}`));
+    socket.on("watchPost", (postId) => typeof postId === "string" && /^[a-f0-9]{24}$/.test(postId) && socket.join(`post:${postId}`));
+    socket.on("unwatchPost", (postId) => typeof postId === "string" && socket.leave(`post:${postId}`));
     socket.on("unwatchShout", (shoutId) => typeof shoutId === "string" && socket.leave(`shout:${shoutId}`));
 
     // ---------------- Cercles : salle temps réel, présence, saisie ----------------
