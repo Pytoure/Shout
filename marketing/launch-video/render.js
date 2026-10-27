@@ -23,7 +23,7 @@ function encodeSegment(file) {
     "-y", "-hide_banner", "-loglevel", "error",
     "-f", "image2pipe", "-framerate", String(FPS * SUB), "-c:v", "mjpeg", "-i", "-",
     ...(filters.length ? ["-vf", filters.join(",")] : []),
-    "-r", String(FPS), "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p",
+    "-r", String(FPS), "-c:v", "libx264", "-preset", "slow", "-crf", "19", "-pix_fmt", "yuv420p",
     "-profile:v", "high", "-g", String(FPS * 2), file,
   ], { stdio: ["pipe", "inherit", "inherit"] });
 }

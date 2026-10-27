@@ -207,6 +207,7 @@
   <!-- 7. Mur d'émotions + valeurs -->
   <section class="layer" id="L7" style="background:var(--spark)">
     <div class="fill" id="wall"></div>
+    <div class="fill" id="walldark" style="background:#07060a;opacity:0;z-index:2"></div>
     <div class="fill" id="wallshade" style="background:radial-gradient(70% 45% at 50% 50%, rgba(10,10,15,.55), rgba(10,10,15,0) 100%)"></div>
     <div class="center" style="color:#fff;text-shadow:0 14px 50px rgba(0,0,0,.35)">
       <p class="display" id="v1" style="position:absolute;font-size:150px">Pas de filtre.</p>
@@ -537,6 +538,8 @@ function render(t) {
       set(el, { transform: `translate(${cx}px, ${cy}px) scale(${lerp(0.4, 1, clamp(appear)) * (1 - col)}) rotate(${Math.sin(i + t) * 4}deg)`, opacity: clamp(appear * 1.4) * (1 - col * 0.6) });
     });
     $("wallshade").style.opacity = seg(t, 31.4, 32);
+    // le mur plonge dans le noir pendant qu'il s'effondre : passage net vers l'écran final
+    $("walldark").style.opacity = quintInOut(seg(t, 35.2, 36.0));
     reveal(HEADS.v1, t, 31.45, 32.5, 0.05, 0.55);
     reveal(HEADS.v2, t, 32.65, 33.7, 0.05, 0.55);
     reveal(HEADS.v3, t, 33.85, 35.5, 0.07, 0.7);
@@ -565,7 +568,7 @@ function render(t) {
 
   // Grain animé et éclairs de transition
   $("grain").style.transform = `translate(${(Math.floor(t * 24) * 73) % 200 - 100}px, ${(Math.floor(t * 24) * 131) % 200 - 100}px)`;
-  const flash = Math.max(1 - seg(t, 9.6, 10.0), 0) * (t >= 9.6 ? 0.85 : 0) + Math.max(1 - seg(t, 36.0, 36.35), 0) * (t >= 36.0 ? 0.5 : 0);
+  const flash = Math.max(1 - seg(t, 9.6, 10.0), 0) * (t >= 9.6 ? 0.85 : 0);
   $("flash").style.opacity = flash;
 }
 
