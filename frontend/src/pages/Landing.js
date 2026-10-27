@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUp, Bell, Feather, Mic, Send } from "lucide-react";
@@ -9,6 +9,7 @@ import CheckinCard from "../components/mood/CheckinCard";
 import SupportSheet from "../components/safety/SupportSheet";
 import PushPrompt, { shouldAskPush } from "../components/push/PushPrompt";
 import ShoutCard from "../components/shout/ShoutCard";
+import FeedVideoCard from "../components/media/FeedVideoCard";
 import Avatar from "../components/ui/Avatar";
 import EmptyState from "../components/ui/EmptyState";
 import { LogoMark } from "../components/ui/Logo";
@@ -20,7 +21,11 @@ import { useSocketEvent } from "../context/SocketContext";
 import useInfiniteList from "../hooks/useInfiniteList";
 import useShoutActions from "../hooks/useShoutActions";
 import { t, tp } from "../i18n";
-import { shoutsApi } from "../lib/api";
+import { postsApi, shoutsApi } from "../lib/api";
+import { interleave } from "../lib/feedMix";
+import { notifyQueued } from "../lib/offlineToast";
+import { sendOrQueue } from "../lib/outbox";
+import { applyPostReaction } from "../lib/posts";
 import { EMOTIONS, getEmotion } from "../lib/constants";
 
 const TABS = [
@@ -126,6 +131,30 @@ export default function Landing() {
   );
 
   const feed = useInfiniteList(fetchPage, [tab, filter], { cacheKey: `feed:${tab}:${filter}` });
+
+  // Vidéos glissées dans le fil « Pour toi » (après le 3e shout, puis tous les 8) : on découvre
+  // la partie vidéo sans la chercher, ce qui allonge naturellement les sessions.
+  const [videos, setVideos] = useState([]);
+  useEffect(() => {
+    if (!echoMode) return;
+    postsApi.feed({ type: "video", limit: 10 }).then((res) => setVideos(res.items || [])).catch(() => {});
+  }, [echoMode]);
+  const mixed = useMemo(
+    () => interleave(feed.items, echoMode ? videos : [], { first: 3, every: 8, kind: "video", mainKind: "shout" }),
+    [feed.items, videos, echoMode]
+  );
+  const likeVideo = useCallback(async (post) => {
+    const patchV = (fn) => setVideos((list) => list.map((p) => (p._id === post._id ? fn(p) : p)));
+    patchV((p) => applyPostReaction(p, "like"));
+    try {
+      const { queued, data } = await sendOrQueue({ method: "post", url: "/posts/react", data: { postId: post._id, type: "like" } });
+      if (queued) return notifyQueued();
+      patchV((p) => ({ ...p, ...data }));
+    } catch (err) {
+      patchV(() => post);
+      toast.error(err.message);
+    }
+  }, []);
   const { react, remove, hideAuthor } = useShoutActions(feed.setItems, user?._id);
 
   // Retour d'une publication : « tu n'es pas seul·e », et soutien si besoin.
@@ -255,15 +284,19 @@ export default function Landing() {
         )
       ) : (
         <AnimatePresence initial={false}>
-          {feed.items.map((shout) => (
+          {mixed.map(({ kind, item, key }) => (
             <motion.div
-              key={shout._id}
-              initial={shout.fresh ? { opacity: 0, height: 0 } : false}
+              key={key}
+              initial={item.fresh ? { opacity: 0, height: 0 } : false}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.25 }}
             >
-              <ShoutCard shout={shout} currentUserId={user?._id} onReact={react} onDelete={remove} onBlockAuthor={hideAuthor} />
+              {kind === "video" ? (
+                <FeedVideoCard post={item} onLike={likeVideo} />
+              ) : (
+                <ShoutCard shout={item} currentUserId={user?._id} onReact={react} onDelete={remove} onBlockAuthor={hideAuthor} />
+              )}
             </motion.div>
           ))}
         </AnimatePresence>

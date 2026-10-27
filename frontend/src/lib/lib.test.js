@@ -85,3 +85,26 @@ describe("media", () => {
     expect(videoPoster(img.replace("cloudinary", "x"))).toBeUndefined();
   });
 });
+
+describe("feedMix", () => {
+  const { interleave, masonry, mediaRatio } = require("./feedMix");
+  const ids = (n, p) => Array.from({ length: n }, (_, i) => ({ _id: `${p}${i}` }));
+
+  it("insère régulièrement, sans doublon ni insertions collées", () => {
+    const mixed = interleave(ids(20, "s"), ids(5, "v"), { first: 3, every: 7, kind: "video", mainKind: "shout" });
+    const positions = mixed.map((m, i) => (m.kind === "video" ? i : -1)).filter((i) => i >= 0);
+    expect(positions).toEqual([3, 11, 19]);
+    expect(new Set(mixed.map((m) => m.key)).size).toBe(mixed.length);
+  });
+  it("ne fait rien sans contenu à insérer", () => {
+    expect(interleave(ids(4, "s"), []).length).toBe(4);
+  });
+  it("équilibre les colonnes et borne les ratios", () => {
+    const [a, b] = masonry([{ h: 3 }, { h: 1 }, { h: 1 }, { h: 1 }], (t) => t.h);
+    expect(a.length).toBe(1);
+    expect(b.length).toBe(3);
+    expect(mediaRatio({ width: 1080, height: 1920 })).toBeCloseTo(4 / 3);
+    expect(mediaRatio({ width: 1920, height: 1080 })).toBeCloseTo(3 / 4);
+    expect(mediaRatio({ mediaType: "video" })).toBeCloseTo(4 / 3);
+  });
+});

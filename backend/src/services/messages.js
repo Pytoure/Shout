@@ -1,5 +1,9 @@
 // Traduction des messages renvoyés par l'API (le français sert de clé).
 const EN = {
+  "Ton commentaire est vide": "Your comment is empty",
+  "Commentaire introuvable": "Comment not found",
+  "Commentaire supprimé": "Comment deleted",
+  "Doucement 🙂 attends un peu avant de commenter à nouveau": "Easy 🙂 wait a moment before commenting again",
   "La connexion avec Google n'est pas encore disponible": "Sign in with Google isn't available yet",
   "Connexion Google invalide, réessaie": "Google sign-in failed, please try again",
   "Ton compte Google n'a pas d'adresse e-mail vérifiée": "Your Google account has no verified email address",
