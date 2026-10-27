@@ -1,28 +1,34 @@
-# Vidéo de lancement Shout
+# Film de lancement Shout
 
-Format vertical 1080×1920, 30 i/s, 46 s, pensé pour TikTok, Reels et Shorts (cible 13-25 ans).
+Vertical 1080×1920, 30 i/s, 43,2 s : TikTok, Reels, Shorts (cible 13-25 ans, français).
 Tout est généré par le code : la composition (`composition.html`) calcule chaque image,
-la bande-son originale (`soundtrack.js`) est synthétisée, donc libre de droits.
+la bande-son originale (`soundtrack.js`) est synthétisée. Elle est donc libre de droits.
 
 ## Rendu
 ```bash
 cd marketing/launch-video
-node render.js ./sortie        # → sortie/shout-launch.mp4 et shout-launch-sans-son.mp4
-node preview.js ./sortie 1.6 15 23.5   # images clés pour vérifier une modification
+node render.js ./sortie            # rendu final avec flou de mouvement (≈ 10 min)
+node render.js ./sortie --fast     # rendu rapide sans flou, pour vérifier
+node preview.js ./sortie 1.6 15 33 # quelques images clés
 ```
-Prérequis : Node, Playwright (Chromium) et ffmpeg ; polices Inter / Inter Display et Noto Color Emoji.
+Prérequis : Node, Playwright (Chromium), ffmpeg, polices Inter / Inter Display et Noto Color Emoji.
 
-## Structure (120 BPM, coupes sur le temps)
-| Temps | Scène | Message |
+Sorties :
+- `shout-launch.mp4` : mixage complet, normalisé à -14 LUFS (standard des réseaux sociaux) ;
+- `shout-launch-pret-pour-voix-off.mp4` : musique abaissée sur chaque réplique, à -20 LUFS ;
+- `shout-launch-sans-son.mp4` : pour poser un son tendance dans l'app ;
+- `music.wav`, `sfx.wav` : pistes séparées pour un mixage sur mesure.
+
+## Écriture
+Structure en trois actes, calée à 100 BPM (une mesure = 2,4 s) :
+
+| Temps | Acte | Image |
 |---|---|---|
-| 0–3 s | Accroche | « T'as un truc sur le cœur ? Et personne à qui le dire. » |
-| 3–9 s | Problème | Ici tout le monde va très bien… Et toi ? Tu fais semblant. |
-| 9–12,5 s | Révélation | Shout — Libère ta voix. |
-| 12,5–19,5 s | Shout | Écrire ce qu'on ressent, choisir l'émotion, publier en anonyme |
-| 19,5–25,5 s | Échos | Des réponses, pas des likes (texte et vocal) |
-| 25,5–31,5 s | Me confier | Parler à quelqu'un, maintenant, en anonyme |
-| 31,5–37,5 s | Cercles | Des gens qui vivent la même chose |
-| 37,5–41 s | Valeurs | Pas de filtre. Pas de jugement. Pas besoin d'être parfait·e. |
-| 41–46 s | Appel à l'action | Gratuit · Anonyme si tu veux · Lien en bio |
+| 0–9,6 s | **Le vide** | Écran verrouillé à 02:07, notifications « parfaites », fil qui défile de plus en plus vite puis freine net. « Et toi ? » puis « Et personne à qui le dire. » |
+| 9,6–12 s | **La bascule** | Éclat de lumière, le logo naît en ressort, « Shout. Libère ta voix. » On plonge à travers. |
+| 12–31,2 s | **La preuve** | Un seul téléphone en 3D ; ses écrans glissent d'une fonctionnalité à l'autre : écrire en anonyme, recevoir des échos, être mis en relation, rejoindre un cercle. |
+| 31,2–36 s | **Le manifeste** | Mur d'émotions vivant : « Pas de filtre. Pas de jugement. Juste toi. » |
+| 36–43,2 s | **L'appel** | Le mur s'effondre dans le logo, bouton « Rejoindre Shout », « Lien en bio ». |
 
-Pour modifier un texte, éditer `composition.html` ; les temps d'animation sont dans `render(t)`.
+Script de voix off, timecodes et consignes : [VOIX-OFF.md](VOIX-OFF.md) (les répliques sont aussi dans `voiceover.json`,
+utilisé par la bande-son pour abaisser la musique au bon moment).
