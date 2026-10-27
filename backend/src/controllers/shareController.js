@@ -46,6 +46,7 @@ async function describe(kind, id) {
   if (kind === "s") {
     const s = await Shout.findById(id).populate("user", "username").lean();
     if (!s || s.hidden) return null;
+    if (s.anonymous) s.user = null; // jamais l'auteur d'un shout anonyme dans un aperçu public
     const [label, color] = emotionUi(s.emotion);
     const text = htmlToText(s.content || "") || (s.audio ? "Un shout vocal" : "");
     return {
@@ -59,7 +60,7 @@ async function describe(kind, id) {
   if (kind === "u") {
     const u = await User.findById(id).select("username bio avatar followers birthDate status updatedAt").lean();
     if (!u || u.status === "banned") return null;
-    const shouts = await Shout.countDocuments({ user: u._id, hidden: { $ne: true } });
+    const shouts = await Shout.countDocuments({ user: u._id, hidden: { $ne: true }, anonymous: { $ne: true } });
     const followers = (u.followers || []).length;
     return {
       version: new Date(u.updatedAt).getTime(),

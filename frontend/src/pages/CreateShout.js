@@ -4,7 +4,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import TextAlign from "@tiptap/extension-text-align";
 import { CharacterCount, Placeholder } from "@tiptap/extensions";
-import { AlignCenter, AlignLeft, AlignRight, Bold, Italic, Mic, RotateCcw, Square, Strikethrough, Trash2, X } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, Bold, EyeOff, Italic, Mic, RotateCcw, Square, Strikethrough, Trash2, X } from "lucide-react";
 import { toast } from "react-toastify";
 import AudioPlayer from "../components/shout/AudioPlayer";
 import Avatar from "../components/ui/Avatar";
@@ -68,6 +68,7 @@ export default function CreateShout() {
   const draft = useMemo(readDraft, []);
   const [emotion, setEmotion] = useState(location.state?.emotion || draft.emotion || "");
   const [category, setCategory] = useState(draft.category || "confession");
+  const [anonymous, setAnonymous] = useState(Boolean(draft.anonymous));
   const [publishing, setPublishing] = useState(false);
   const recorder = useRecorder({ maxSeconds: MAX_RECORD });
   const wantsVoice = Boolean(location.state?.voice);
@@ -96,11 +97,11 @@ export default function CreateShout() {
   useEffect(() => {
     if (!editor) return;
     const save = () =>
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ content: editor.isEmpty ? "" : editor.getHTML(), emotion, category }));
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ content: editor.isEmpty ? "" : editor.getHTML(), emotion, category, anonymous }));
     save();
     editor.on("update", save);
     return () => editor.off("update", save);
-  }, [editor, emotion, category]);
+  }, [editor, emotion, category, anonymous]);
 
   const close = () => (window.history.length > 1 ? navigate(-1) : navigate("/landing"));
 
@@ -109,7 +110,7 @@ export default function CreateShout() {
     setPublishing(true);
     // Hors ligne et sans vocal : le shout est gardé et publié au retour du réseau.
     if (navigator.onLine === false && !recorder.file) {
-      enqueue({ method: "post", url: "/shouts", data: { content: editor.getHTML(), emotion, category } });
+      enqueue({ method: "post", url: "/shouts", data: { content: editor.getHTML(), emotion, category, anonymous } });
       localStorage.removeItem(DRAFT_KEY);
       toast(t("Hors ligne : ton shout sera publié dès le retour du réseau"));
       return navigate("/landing", { replace: true });
@@ -119,6 +120,7 @@ export default function CreateShout() {
       form.append("content", hasText ? editor.getHTML() : "");
       form.append("emotion", emotion);
       form.append("category", category);
+      form.append("anonymous", String(anonymous));
       if (recorder.file) form.append("audio", recorder.file);
       const created = await shoutsApi.create(form);
       localStorage.removeItem(DRAFT_KEY);
@@ -157,7 +159,11 @@ export default function CreateShout() {
 
         <div className="relative z-10 flex flex-1 flex-col px-4 pb-6">
           <div className="flex gap-3 pt-2">
-            <Avatar user={user} />
+            {anonymous ? (
+              <span className="flex h-10 w-10 shrink-0 select-none items-center justify-center rounded-full bg-surface-3 text-lg" aria-hidden="true">🎭</span>
+            ) : (
+              <Avatar user={user} />
+            )}
             <div className="min-w-0 flex-1">
               {current && (
                 <span className="mb-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ backgroundColor: `${current.color}1f`, color: current.color }}>
@@ -258,6 +264,26 @@ export default function CreateShout() {
               ))}
             </div>
           </section>
+
+          {/* Anonymat */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={anonymous}
+            onClick={() => setAnonymous((a) => !a)}
+            className={`mt-5 flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition ${anonymous ? "border-ink bg-ink/5" : "border-line hover:bg-surface-2/60"}`}
+          >
+            <EyeOff size={20} className={anonymous ? "text-ink" : "text-muted"} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold">{t("Publier en anonyme")}</span>
+              <span className="block text-[13px] text-muted">
+                {anonymous ? t("Ni ton nom ni ta photo ne seront visibles. Le shout n'apparaît pas sur ton profil public.") : t("Ton nom et ta photo seront visibles.")}
+              </span>
+            </span>
+            <span className={`relative h-6 w-11 shrink-0 rounded-full transition ${anonymous ? "bg-accent" : "bg-surface-3"}`}>
+              <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${anonymous ? "left-[22px]" : "left-0.5"}`} />
+            </span>
+          </button>
         </div>
       </div>
     </div>

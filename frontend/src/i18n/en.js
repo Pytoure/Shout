@@ -1,7 +1,7 @@
 // Traductions anglaises. La clé est le texte français d'origine.
 const EN = {
   "#vacances, #amis…": "#holidays, #friends…",
-  "10 Mo pour une photo": "10 MB for a photo",
+  "40 Mo pour une photo": "40 MB for a photo",
   "100 % anonyme si tu le souhaites": "100% anonymous if you want",
   "100 Mo pour une vidéo": "100 MB for a video",
   "6 caractères minimum.": "At least 6 characters.",
@@ -161,7 +161,7 @@ const EN = {
   "Format de fichier non pris en charge": "Unsupported file format",
   "GEM de {name}": "{name}'s GEM",
   "Genre": "Gender",
-  "Glisse-les ici ou choisis-les dans ta galerie (10 max · vidéo 100 Mo · photo 10 Mo).": "Drag them here or choose from your gallery (10 max · video 100 MB · photo 10 MB).",
+  "Glisse-les ici ou choisis-les dans ta galerie (10 max · vidéo 100 Mo).": "Drag them here or choose from your gallery (10 max · video 100 MB).",
   "Graphique émotionnel · 7 derniers jours": "Emotional graph · last 7 days",
   "Gras": "Bold",
   "Gratuit · Sans publicité · Dès 13 ans": "Free · No ads · 13+",
@@ -956,6 +956,12 @@ const EN = {
   "{n} commentaires": "{n} comments",
   "Vidéos pour toi": "Videos for you",
   "Tout voir": "See all",
+  "Les médias déjà envoyés sont gardés.": "Media already uploaded are kept.",
+  "Les autres ne voient pas que c'est toi": "Others can't see it's you",
+  "Publier en anonyme": "Post anonymously",
+  "Ni ton nom ni ta photo ne seront visibles. Le shout n'apparaît pas sur ton profil public.": "Neither your name nor your photo will be visible. The shout won't appear on your public profile.",
+  "Ton nom et ta photo seront visibles.": "Your name and photo will be visible.",
+  "Ton shout est anonyme : tes réponses le sont aussi": "Your shout is anonymous: your replies are too",
 };
 
 export default EN;

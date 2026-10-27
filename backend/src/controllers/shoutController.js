@@ -17,9 +17,13 @@ const ECHO_CANDIDATES = 400;
 const stripEmptyHtml = (html = "") => html.replace(/<p>(\s|<br\s*\/?>)*<\/p>/g, "").trim();
 const { htmlToText } = require("../services/html");
 
+const authorIdOf = (s) => (s.user?._id || s.user)?.toString();
+
 // Normalise un shout pour l'API (compteurs + réaction de l'utilisateur courant).
+// Shout anonyme : l'auteur est retiré pour tout le monde sauf lui-même.
 const formatShout = (shout, viewerId, extra = {}) => {
   const s = shout.toObject ? shout.toObject() : shout;
+  const isMine = Boolean(viewerId && authorIdOf(s) === String(viewerId));
   const reactionCounts = {};
   let myReaction = null;
   REACTIONS.forEach((type) => {
@@ -29,10 +33,22 @@ const formatShout = (shout, viewerId, extra = {}) => {
   });
   // On n'envoie que les compteurs : la liste des personnes ayant réagi alourdirait chaque shout.
   const { reportsCount, hidden, reactions: _r, ...rest } = s;
-  return { ...rest, commentsCount: s.commentsCount || 0, reactionCounts, myReaction, ...extra };
+  return {
+    ...rest,
+    anonymous: Boolean(s.anonymous),
+    user: s.anonymous && !isMine ? null : rest.user,
+    isMine,
+    commentsCount: s.commentsCount || 0,
+    reactionCounts,
+    myReaction,
+    ...extra,
+  };
 };
 
 const populateUser = (query) => query.populate("user", "username avatar");
+// Les shouts anonymes n'apparaissent jamais là où l'auteur est déduit (profil, abonnements).
+const notAnonymousUnlessMine = (viewerId) => (viewerId ? { $or: [{ anonymous: { $ne: true } }, { user: viewerId }] } : { anonymous: { $ne: true } });
+
 const visibleFilter = (hiddenUsers) => ({
   hidden: { $ne: true },
   ...(hiddenUsers.size ? { user: { $nin: [...hiddenUsers] } } : {}),
@@ -55,6 +71,7 @@ exports.createShout = asyncHandler(async (req, res) => {
   const content = stripEmptyHtml(req.body.content || "");
   const emotion = EMOTIONS.includes(req.body.emotion) ? req.body.emotion : "autre";
   const category = CATEGORIES.includes(req.body.category) ? req.body.category : "confession";
+  const anonymous = req.body.anonymous === true || req.body.anonymous === "true";
 
   if (!htmlToText(content) && !req.file) {
     throw new HttpError(400, "Écris quelque chose ou enregistre un audio avant de publier");
@@ -66,10 +83,12 @@ exports.createShout = asyncHandler(async (req, res) => {
     audio = uploaded.secure_url;
   }
 
-  const shout = await Shout.create({ content, emotion, category, audio, user: req.user.id });
+  const shout = await Shout.create({ content, emotion, category, audio, anonymous, user: req.user.id });
   const populated = await populateUser(Shout.findById(shout._id));
-  const formatted = formatShout(populated);
-  getIo().emit("newShout", formatted);
+  const formatted = formatShout(populated, req.user.id);
+  // Les autres ne reçoivent jamais l'auteur d'un shout anonyme ; ses propres appareils, si.
+  getIo().except(`user:${req.user.id}`).emit("newShout", formatShout(populated));
+  getIo().to(`user:${req.user.id}`).emit("newShout", formatted);
 
   // « Tu n'es pas seul·e » : combien d'autres personnes ont ressenti la même émotion depuis 24 h.
   const resonanceUsers = await Shout.distinct("user", {
@@ -100,6 +119,7 @@ exports.getShouts = asyncHandler(async (req, res) => {
     const me = await User.findById(viewerId).select("following").lean();
     const ids = [...(me?.following || []).map(String), viewerId].filter((id) => !hiddenUsers.has(id));
     filter.user = { $in: ids };
+    Object.assign(filter, notAnonymousUnlessMine(viewerId));
   }
 
   // Shouts encore sans écho : pour que chacun puisse aider quelqu'un.
@@ -131,7 +151,7 @@ async function sendEchoFeed(req, res, filter, viewerId) {
     Shout.find({ ...filter, createdAt: { $gte: since } })
       .sort({ createdAt: -1 })
       .limit(ECHO_CANDIDATES)
-      .select("user emotion createdAt commentsCount reportsCount reactions")
+      .select("user anonymous emotion createdAt commentsCount reportsCount reactions")
       .lean(),
     User.findById(viewerId).select("following").lean(),
     currentEmotion(viewerId),
@@ -140,7 +160,8 @@ async function sendEchoFeed(req, res, filter, viewerId) {
   const ranked = rankShouts(
     candidates.map((s) => ({
       _id: s._id,
-      userId: s.user.toString(),
+      // Anonyme : aucun lien avec l'auteur dans le classement (pas de « Tu suis cette personne »).
+      userId: s.anonymous && s.user.toString() !== viewerId ? `anon:${s._id}` : s.user.toString(),
       emotion: s.emotion,
       createdAt: s.createdAt,
       commentsCount: s.commentsCount || 0,
@@ -168,7 +189,7 @@ exports.getUserShouts = asyncHandler(async (req, res) => {
   if (hiddenUsers.has(req.params.id)) return res.json({ items: [], nextCursor: null });
 
   const { limit, before } = parsePagination(req.query, { defaultLimit: 30, maxLimit: 100 });
-  const filter = { user: req.params.id, hidden: { $ne: true } };
+  const filter = { user: req.params.id, hidden: { $ne: true }, ...notAnonymousUnlessMine(req.user?.id) };
   if (before) filter.createdAt = { $lt: before };
 
   const shouts = await populateUser(Shout.find(filter).sort({ createdAt: -1 }).limit(limit + 1));

@@ -17,6 +17,8 @@ const shoutSchema = new mongoose.Schema(
     emotion: { type: String, enum: EMOTIONS, default: "autre" },
     category: { type: String, enum: CATEGORIES, default: "confession" },
     user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    // Anonyme : l'auteur n'est montré qu'à lui-même (l'équipe de modération le voit toujours).
+    anonymous: { type: Boolean, default: false },
     commentsCount: { type: Number, default: 0 },
     commentsDisabled: { type: Boolean, default: false },
     // Modération : masqué automatiquement après plusieurs signalements, ou par un admin.
