@@ -3,6 +3,7 @@ import { toast } from "react-toastify";
 import { shoutsApi } from "../lib/api";
 import { sendOrQueue } from "../lib/outbox";
 import { notifyQueued } from "../lib/offlineToast";
+import { vibrate } from "../lib/sound";
 import { useSocketEvent } from "../context/SocketContext";
 import { t } from "../i18n";
 
@@ -28,6 +29,7 @@ export default function useShoutActions(setItems, userId) {
 
   const react = useCallback(
     async (shout, type) => {
+      if (shout.myReaction !== type) vibrate(10); // retour haptique sur la réaction
       patch(shout._id, (s) => applyReaction(s, type));
       try {
         const { queued, data: updated } = await sendOrQueue({ method: "post", url: `/shouts/react/${shout._id}`, data: { reactionType: type } });
@@ -71,5 +73,8 @@ export default function useShoutActions(setItems, userId) {
     [setItems]
   );
 
-  return { react, remove, hideAuthor };
+  // « Pas intéressé » : le shout disparaît tout de suite.
+  const dismiss = useCallback((shout) => setItems((list) => list.filter((s) => s._id !== shout._id)), [setItems]);
+
+  return { react, remove, hideAuthor, dismiss };
 }

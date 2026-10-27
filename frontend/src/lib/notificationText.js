@@ -38,6 +38,10 @@ export function notificationText(n) {
       return others
         ? tp(others, "{actor} et {n} autre personne ont commencé à te suivre", "{actor} et {n} autres personnes ont commencé à te suivre", { actor })
         : t("{actor} a commencé à te suivre", { actor });
+    case "milestone":
+      return d.target === "post"
+        ? t("Ta publication a touché {n} personnes 🚀", { n: Number(d.count).toLocaleString() })
+        : t("Ton shout a touché {n} personnes 🚀", { n: Number(d.count).toLocaleString() });
     case "checkin":
       return t("Comment tu te sens aujourd'hui ? Prends une minute pour toi 💛");
     default:

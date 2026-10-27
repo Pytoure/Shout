@@ -11,6 +11,7 @@ const TEMPLATES = {
     follow: (d, n) => (n > 1 ? `${d.actorName} et ${n - 1} autre${n > 2 ? "s" : ""} ont commencé à te suivre` : `${d.actorName} a commencé à te suivre`),
     message: (d) => `${d.actorName} t'a envoyé un message`,
     checkin: () => "Comment tu te sens aujourd'hui ? Prends une minute pour toi 💛",
+    milestone: (d) => `${d.target === "post" ? "Ta publication" : "Ton shout"} a touché ${Number(d.count).toLocaleString("fr-FR")} personnes 🚀`,
     someone: "Quelqu'un",
   },
   en: {
@@ -23,6 +24,7 @@ const TEMPLATES = {
     follow: (d, n) => (n > 1 ? `${d.actorName} and ${n - 1} other${n > 2 ? "s" : ""} started following you` : `${d.actorName} started following you`),
     message: (d) => `${d.actorName} sent you a message`,
     checkin: () => "How are you feeling today? Take a minute for yourself 💛",
+    milestone: (d) => `Your ${d.target === "post" ? "post" : "shout"} reached ${Number(d.count).toLocaleString("en-US")} people 🚀`,
     someone: "Someone",
   },
 };

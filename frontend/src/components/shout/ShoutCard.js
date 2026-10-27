@@ -1,10 +1,11 @@
-import React, { memo, useState } from "react";
+import React, { memo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Ban, Ellipsis, EyeOff, Flag, Link2, MessageCircle, MessageCircleOff, Share, Sparkles, Trash2 } from "lucide-react";
+import { Ban, ChartNoAxesColumn, Ellipsis, EyeOff, ThumbsDown, Flag, Link2, MessageCircle, MessageCircleOff, Share, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "react-toastify";
 import { t } from "../../i18n";
 import { copyLink, shareLink } from "../../lib/share";
-import { shoutsApi, usersApi } from "../../lib/api";
+import { feedApi, shoutsApi, usersApi } from "../../lib/api";
+import useDwell from "../../hooks/useDwell";
 import { getCategory, getEmotion } from "../../lib/constants";
 import { compactNumber, fullDate, timeAgo } from "../../lib/format";
 import ReportSheet from "../safety/ReportSheet";
@@ -37,10 +38,14 @@ const REASONS = {
   unanswered: { icon: "🌱", label: "N'a pas encore reçu d'écho" },
   following: { icon: "👤", label: "Tu suis cette personne" },
   popular: { icon: "✨", label: "Touche beaucoup de monde" },
+  affinity: { icon: "💬", label: "Tu échanges souvent avec cette personne" },
+  trending: { icon: "🔥", label: "Ça décolle en ce moment" },
+  taste: { icon: "🎯", label: "Une émotion qui te parle" },
 };
 
-function ShoutCard({ shout, currentUserId, onReact, onDelete, onBlockAuthor, detail = false }) {
+function ShoutCard({ shout, currentUserId, onReact, onDelete, onBlockAuthor, onNotInterested, detail = false }) {
   const navigate = useNavigate();
+  const cardRef = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirm, setConfirm] = useState(null); // "delete" | "block"
   const [reportOpen, setReportOpen] = useState(false);
@@ -54,6 +59,19 @@ function ShoutCard({ shout, currentUserId, onReact, onDelete, onBlockAuthor, det
   const emotion = getEmotion(shout.emotion);
   const category = getCategory(shout.category);
   const reason = !detail && REASONS[shout.reason];
+  // Temps de lecture réel : nourrit le fil « Pour toi » et la portée affichée à l'auteur.
+  useDwell(cardRef, shout._id, { enabled: Boolean(currentUserId) && !isMine, opened: detail });
+
+  const notInterested = async () => {
+    setMenuOpen(false);
+    onNotInterested?.(shout);
+    toast(t("Compris, tu verras moins de contenus comme celui-ci"));
+    try {
+      await feedApi.notInterested("shout", shout._id);
+    } catch {
+      /* simple préférence : pas d'erreur bloquante */
+    }
+  };
 
   const openDetail = (e) => {
     // Ignore les clics venant des portails (menus) et les sélections de texte.
@@ -86,6 +104,7 @@ function ShoutCard({ shout, currentUserId, onReact, onDelete, onBlockAuthor, det
 
   return (
     <article
+      ref={cardRef}
       onClick={openDetail}
       className={`relative border-b border-line px-4 transition-colors ${detail ? "py-4" : "cursor-pointer py-3 hover:bg-surface-2/40"}`}
     >
@@ -177,6 +196,12 @@ function ShoutCard({ shout, currentUserId, onReact, onDelete, onBlockAuthor, det
                 <Share size={17} />
                 <span className="hidden sm:inline">{t("Partager")}</span>
               </button>
+              {shout.views > 0 && (
+                <span className="flex items-center gap-1 px-2 py-1.5 text-[13px] font-semibold text-muted" title={t("{n} personnes ont vu ce shout", { n: shout.views })}>
+                  <ChartNoAxesColumn size={16} />
+                  {compactNumber(shout.views)}
+                </span>
+              )}
             </div>
             <ReactionSummary counts={shout.reactionCounts} />
           </div>
@@ -214,10 +239,16 @@ function ShoutCard({ shout, currentUserId, onReact, onDelete, onBlockAuthor, det
               )}
             </>
           ) : hiddenAuthor ? (
-            currentUserId && <SheetAction icon={Flag} label={t("Signaler ce shout")} danger onClick={() => { setMenuOpen(false); setReportOpen(true); }} />
+            currentUserId && (
+              <>
+                <SheetAction icon={ThumbsDown} label={t("Pas intéressé")} onClick={notInterested} />
+                <SheetAction icon={Flag} label={t("Signaler ce shout")} danger onClick={() => { setMenuOpen(false); setReportOpen(true); }} />
+              </>
+            )
           ) : (
             currentUserId && (
               <>
+                <SheetAction icon={ThumbsDown} label={t("Pas intéressé")} onClick={notInterested} />
                 <SheetAction icon={Flag} label={t("Signaler ce shout")} danger onClick={() => { setMenuOpen(false); setReportOpen(true); }} />
                 <SheetAction icon={Ban} label={t("Bloquer {name}", { name: author.username })} danger onClick={() => { setMenuOpen(false); setConfirm("block"); }} />
               </>

@@ -20,6 +20,9 @@ const shoutSchema = new mongoose.Schema(
     // Anonyme : l'auteur n'est montré qu'à lui-même (l'équipe de modération le voit toujours).
     anonymous: { type: Boolean, default: false },
     commentsCount: { type: Number, default: 0 },
+    // Portée : personnes distinctes l'ayant vu, et temps de lecture cumulé.
+    views: { type: Number, default: 0 },
+    dwellSum: { type: Number, default: 0 },
     commentsDisabled: { type: Boolean, default: false },
     // Modération : masqué automatiquement après plusieurs signalements, ou par un admin.
     hidden: { type: Boolean, default: false },

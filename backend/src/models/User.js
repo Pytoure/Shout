@@ -49,6 +49,12 @@ const userSchema = new mongoose.Schema(
       quietEnd: { type: String, default: "08:00" },
     },
     lastCheckinPromptDay: { type: String, default: null },
+    // Centres d'intérêt choisis au démarrage : le fil est pertinent dès la première minute.
+    interests: {
+      emotions: { type: [String], default: [] },
+      topics: { type: [String], default: [] },
+      setAt: { type: Date, default: null },
+    },
   },
   { timestamps: true }
 );

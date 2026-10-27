@@ -8,6 +8,7 @@ import InfiniteSentinel from "../components/InfiniteSentinel";
 import CheckinCard from "../components/mood/CheckinCard";
 import SupportSheet from "../components/safety/SupportSheet";
 import PushPrompt, { shouldAskPush } from "../components/push/PushPrompt";
+import InterestsSheet, { shouldAskInterests } from "../components/onboarding/InterestsSheet";
 import ShoutCard from "../components/shout/ShoutCard";
 import VideoRail from "../components/media/VideoRail";
 import Avatar from "../components/ui/Avatar";
@@ -111,6 +112,13 @@ export default function Landing() {
   const [pending, setPending] = useState([]);
   const [supportOpen, setSupportOpen] = useState(false);
   const [pushAsk, setPushAsk] = useState(false);
+  const [interestsAsk, setInterestsAsk] = useState(false);
+  // Premier passage : choix des centres d'intérêt (une seule fois, après un court instant).
+  useEffect(() => {
+    if (!shouldAskInterests(user)) return undefined;
+    const timer = setTimeout(() => setInterestsAsk(true), 1200);
+    return () => clearTimeout(timer);
+  }, [user]);
   const echoMode = tab === "all" && filter === "all";
 
   const fetchPage = useCallback(
@@ -141,7 +149,7 @@ export default function Landing() {
     for (let i = 0; i + 3 <= videos.length; i += 8) rails.push({ _id: `rail${i}`, posts: videos.slice(i, i + 8) });
     return interleave(feed.items, echoMode ? rails : [], { first: 5, every: 20, kind: "rail", mainKind: "shout" });
   }, [feed.items, videos, echoMode]);
-  const { react, remove, hideAuthor } = useShoutActions(feed.setItems, user?._id);
+  const { react, remove, hideAuthor, dismiss } = useShoutActions(feed.setItems, user?._id);
 
   // Retour d'une publication : « tu n'es pas seul·e », et soutien si besoin.
   useEffect(() => {
@@ -281,7 +289,7 @@ export default function Landing() {
               {kind === "rail" ? (
                 <VideoRail posts={item.posts} />
               ) : (
-                <ShoutCard shout={item} currentUserId={user?._id} onReact={react} onDelete={remove} onBlockAuthor={hideAuthor} />
+                <ShoutCard shout={item} currentUserId={user?._id} onReact={react} onDelete={remove} onBlockAuthor={hideAuthor} onNotInterested={dismiss} />
               )}
             </motion.div>
           ))}
@@ -300,6 +308,7 @@ export default function Landing() {
       {!feed.loading && !feed.hasMore && feed.items.length > 0 && echoMode && <CaughtUp onHelp={() => changeFilter("unanswered")} />}
 
       <SupportSheet open={supportOpen} onClose={() => setSupportOpen(false)} />
+      <InterestsSheet open={interestsAsk && !pushAsk && !supportOpen} onClose={() => { setInterestsAsk(false); feed.refresh(); }} />
       <PushPrompt variant="sheet" open={pushAsk} onClose={() => setPushAsk(false)} reason={t("Veux-tu être prévenu·e quand quelqu'un répond à ton shout ?")} />
     </AppShell>
   );

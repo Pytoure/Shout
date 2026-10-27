@@ -87,6 +87,7 @@ export const usersApi = {
   registerFcmToken: (token) => http.post("/users/fcm-token", { token }),
   testPush: () => http.post("/users/push-test"),
   updateSettings: (settings) => http.put("/users/settings", settings),
+  setInterests: (data) => http.put("/users/interests", data),
   toggleBlock: (id) => http.post(`/users/block/${id}`),
   blocked: () => http.get("/users/blocked"),
 };
@@ -180,6 +181,11 @@ export const conversationsApi = {
 };
 
 // ---------------- POSTS (photos / vidéos) ----------------
+// ---------------- SIGNAUX DU FIL ----------------
+export const feedApi = {
+  notInterested: (kind, id) => http.post("/feed/not-interested", { kind, id }),
+};
+
 export const postsApi = {
   feed: (params) => http.get(`/posts${qs(params)}`),
   byUser: (userId) => http.get(`/posts/user/${userId}`),

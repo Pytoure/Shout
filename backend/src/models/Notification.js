@@ -6,7 +6,7 @@ const notificationSchema = new mongoose.Schema(
     senderId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     type: {
       type: String,
-      enum: ["pair_request", "pair_accepted", "message", "reaction", "comment", "reply", "follow", "checkin", "system"],
+      enum: ["pair_request", "pair_accepted", "message", "reaction", "comment", "reply", "follow", "checkin", "system", "milestone"],
       required: true,
     },
     content: { type: String, required: true, trim: true, maxlength: 500 },
