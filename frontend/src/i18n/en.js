@@ -983,6 +983,11 @@ const EN = {
   "Études": "Studies",
   "Voyage": "Travel",
   "Ciné & séries": "Movies & series",
+  "{n} médias · 1 carrousel": "{n} items · 1 carousel",
+  "Déplacer vers la gauche": "Move left",
+  "Déplacer vers la droite": "Move right",
+  "Couverture": "Cover",
+  "Plusieurs médias": "Multiple items",
 };
 
 export default EN;

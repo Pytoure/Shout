@@ -24,6 +24,7 @@ import { compactNumber, plural } from "../lib/format";
 import { enablePush, pushStatus } from "../lib/push";
 import { FOLLOW_EVENT, toggleFollow as followRequest } from "../lib/follow";
 import { imageUrl, videoPoster } from "../lib/media";
+import { MultiBadge } from "../components/media/MediaCarousel";
 
 function ProfileHeaderSkeleton() {
   return (
@@ -60,11 +61,12 @@ function MediaGrid({ userId }) {
               ) : (
                 <video src={`${p.mediaUrl}#t=0.1`} className="h-full w-full object-cover" muted preload="metadata" playsInline />
               )}
-              <Play size={18} className="absolute right-2 top-2 text-white drop-shadow" fill="currentColor" />
+              {p.media?.length > 1 ? null : <Play size={18} className="absolute right-2 top-2 text-white drop-shadow" fill="currentColor" />}
             </>
           ) : (
             <img src={imageUrl(p.mediaUrl, 360)} alt={p.caption || ""} className="h-full w-full object-cover" loading="lazy" decoding="async" />
           )}
+          {p.media?.length > 1 && <MultiBadge className="absolute right-2 top-2" />}
           <div className="absolute inset-0 bg-black/0 transition group-hover:bg-black/20" />
         </Link>
       ))}

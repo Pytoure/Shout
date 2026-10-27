@@ -20,6 +20,7 @@ import { t } from "../../i18n";
 import { shareLink } from "../shout/ShoutCard";
 import Avatar from "../ui/Avatar";
 import { CommentsSheet } from "./PostComments";
+import { Dots, mediaOf, useCarouselIndex } from "./MediaCarousel";
 
 const HINT_KEY = "viewer:hint-seen";
 
@@ -41,7 +42,14 @@ const Stat = ({ icon, count, onClick, label, active }) => (
 );
 
 function PostSlide({ post, active, preload, muted, onLike, onFollow, onComments, onMenu, isMe }) {
+  // Carrousel : plusieurs médias dans une même publication, on glisse horizontalement.
+  const items = mediaOf(post);
+  const rail = useCarouselIndex(items.length);
+  const idx = rail.index;
+  const current = items[idx] || items[0];
+  const videoEls = useRef([]);
   const videoRef = useRef(null);
+  videoRef.current = videoEls.current[idx] || null;
   const lastTap = useRef(0);
   const tapTimer = useRef(null);
   const [paused, setPaused] = useState(false);
@@ -50,23 +58,29 @@ function PostSlide({ post, active, preload, muted, onLike, onFollow, onComments,
   const [progress, setProgress] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const { slow } = useNetwork();
-  const isVideo = post.mediaType === "video";
-  const tall = post.width && post.height ? post.height / post.width > 1.5 : isVideo;
+  const isVideo = current.type === "video";
+  const tallOf = (m) => (m.width && m.height ? m.height / m.width > 1.5 : m.type === "video");
   const author = post.user || {};
   const liked = post.myReaction === "like";
   const watch = useWatchTime(post._id, active, { videoRef, isVideo });
 
+  // Seule la vidéo du média affiché joue, et seulement quand la publication est à l'écran.
   useEffect(() => {
-    const v = videoRef.current;
-    if (!v) return;
-    if (active && !paused) v.play().catch(() => {});
-    else v.pause();
-  }, [active, paused]);
+    videoEls.current.forEach((v, i) => {
+      if (!v) return;
+      if (active && !paused && i === idx) v.play().catch(() => {});
+      else v.pause();
+    });
+  }, [active, paused, idx]);
+  useEffect(() => {
+    setPaused(false);
+    setProgress(0);
+  }, [idx]);
   useEffect(() => {
     if (!active) {
       setPaused(false);
       setExpanded(false);
-      if (videoRef.current) videoRef.current.currentTime = 0;
+      videoEls.current.forEach((v) => v && (v.currentTime = 0));
     }
   }, [active]);
 
@@ -90,26 +104,47 @@ function PostSlide({ post, active, preload, muted, onLike, onFollow, onComments,
     lastTap.current = now;
   };
 
+  const renderMedia = (m, i) =>
+    m.type === "video" ? (
+      <video
+        ref={(el) => (videoEls.current[i] = el)}
+        src={videoUrl(m.url)}
+        poster={videoPoster(m.url)}
+        className={`h-full w-full ${tallOf(m) ? "object-cover" : "object-contain"}`}
+        loop
+        muted={muted}
+        playsInline
+        preload={(active || preload) && Math.abs(i - idx) <= 1 ? (slow ? "metadata" : "auto") : "none"}
+        onTimeUpdate={(e) => {
+          if (i !== idx) return;
+          watch.onTimeUpdate(e);
+          if (e.currentTarget.duration) setProgress(e.currentTarget.currentTime / e.currentTarget.duration);
+        }}
+      />
+    ) : (
+      <img
+        src={imageUrl(m.url, 1080)}
+        alt={post.caption || t("Publication")}
+        className="h-full w-full object-contain"
+        loading={Math.abs(i - idx) <= 1 ? "eager" : "lazy"}
+        decoding="async"
+        draggable={false}
+      />
+    );
+
   return (
     <section className="flex h-full w-full snap-start snap-always flex-col bg-black">
       <div className="relative min-h-0 flex-1 overflow-hidden" onClick={onTap}>
-        {isVideo ? (
-          <video
-            ref={videoRef}
-            src={videoUrl(post.mediaUrl)}
-            poster={videoPoster(post.mediaUrl)}
-            className={`h-full w-full ${tall ? "object-cover" : "object-contain"}`}
-            loop
-            muted={muted}
-            playsInline
-            preload={active || preload ? (slow ? "metadata" : "auto") : "none"}
-            onTimeUpdate={(e) => {
-              watch.onTimeUpdate(e);
-              if (e.currentTarget.duration) setProgress(e.currentTarget.currentTime / e.currentTarget.duration);
-            }}
-          />
+        {items.length > 1 ? (
+          <div ref={rail.ref} onScroll={rail.onScroll} className="no-scrollbar flex h-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain">
+            {items.map((m, i) => (
+              <div key={`${m.url}:${i}`} className="h-full w-full shrink-0 snap-center snap-always">
+                {renderMedia(m, i)}
+              </div>
+            ))}
+          </div>
         ) : (
-          <img src={imageUrl(post.mediaUrl, 1080)} alt={post.caption || t("Publication")} className="h-full w-full object-contain" decoding="async" />
+          renderMedia(items[0], 0)
         )}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
 
@@ -127,7 +162,13 @@ function PostSlide({ post, active, preload, muted, onLike, onFollow, onComments,
         ))}
 
         {/* Auteur, légende et hashtags : en bas, comme RedNote */}
+        {items.length > 1 && (
+          <span className="pointer-events-none absolute right-3 top-[calc(env(safe-area-inset-top)+64px)] rounded-full bg-black/50 px-2.5 py-0.5 text-[12px] font-semibold text-white backdrop-blur">
+            {idx + 1}/{items.length}
+          </span>
+        )}
         <div className="absolute inset-x-0 bottom-0 px-4 pb-4 text-white" onClick={(e) => e.stopPropagation()}>
+          <Dots count={items.length} index={idx} light className="mb-3" />
           <div className="flex items-center gap-2.5">
             <Link to={`/u/${author._id}`}><Avatar user={author} size="sm" className="ring-1 ring-white/60" /></Link>
             <Link to={`/u/${author._id}`} className="min-w-0 truncate text-[15px] font-semibold drop-shadow">{author.username}</Link>

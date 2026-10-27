@@ -17,7 +17,11 @@ const server = http.createServer(app);
 connectDB();
 require("./services/adminBootstrap").promoteBootstrapAdmins();
 require("./services/follows").repairFollowGraph().catch((err) => console.error("❌ Réparation des abonnements :", err.message));
-require("./services/postComments").repairCommentCounts().catch((err) => console.error("❌ Réparation des compteurs de commentaires :", err.message));
+// Regroupement des anciennes publications multi-médias, puis recalcul des compteurs de commentaires.
+require("./services/postGroups").regroupSplitPosts()
+  .catch((err) => console.error("❌ Regroupement des carrousels :", err.message))
+  .then(() => require("./services/postComments").repairCommentCounts())
+  .catch((err) => console.error("❌ Réparation des compteurs de commentaires :", err.message));
 initializeSocket(server);
 require("./services/checkinScheduler").startCheckinScheduler();
 require("./services/circleScheduler").startCircleScheduler();

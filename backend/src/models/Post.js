@@ -20,12 +20,26 @@ const ReactionSchema = new mongoose.Schema(
   { _id: false }
 );
 
+// Un élément d'une publication à plusieurs médias (carrousel).
+const MediaSchema = new mongoose.Schema(
+  {
+    url: { type: String, required: true },
+    type: { type: String, enum: ["image", "video"], required: true },
+    width: { type: Number, default: null },
+    height: { type: Number, default: null },
+    duration: { type: Number, default: null },
+  },
+  { _id: false }
+);
+
 const PostSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     caption: { type: String, trim: true, maxlength: 2200, default: "" },
     mediaUrl: { type: String, required: true },
     mediaType: { type: String, enum: ["image", "video"], required: true },
+    // Tous les médias, dans l'ordre (carrousel) ; mediaUrl/mediaType/width… décrivent la couverture (le 1er).
+    media: { type: [MediaSchema], default: undefined },
     // Dimensions d'origine : la grille « Explorer » réserve la bonne hauteur avant chargement.
     width: { type: Number, default: null },
     height: { type: Number, default: null },

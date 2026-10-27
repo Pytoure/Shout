@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, Camera, ChevronLeft, ChevronRight, ImagePlus, Plus, X } from "lucide-react";
+import { ArrowLeft, Camera, ChevronLeft, ChevronRight, ImagePlus, Layers, Plus, Star, X } from "lucide-react";
 import { toast } from "react-toastify";
 import Avatar from "../components/ui/Avatar";
 import { useAuth } from "../context/AuthContext";
@@ -85,6 +85,18 @@ export default function Upload() {
     setFiles(next);
     setIndex((i) => Math.min(i, Math.max(0, next.length - 1)));
     if (!next.length) setStep("select");
+  };
+
+  // Ordre du carrousel : le premier média est la couverture (grille, aperçus de partage).
+  const move = (from, to) => {
+    if (to < 0 || to >= files.length) return;
+    setFiles((list) => {
+      const next = [...list];
+      const [it] = next.splice(from, 1);
+      next.splice(to, 0, it);
+      return next;
+    });
+    setIndex(to);
   };
 
   const addTag = () => {
@@ -214,6 +226,18 @@ export default function Upload() {
             {/* Panneau latéral */}
             <div className="flex w-full flex-col md:w-[340px] md:border-l md:border-line">
               {step === "select" ? (
+                <>
+                {files.length > 1 && (
+                  <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
+                    <Layers size={17} className="shrink-0 text-accent" />
+                    <span className="min-w-0 flex-1 text-[13px] text-muted">{t("{n} médias · 1 carrousel", { n: files.length })}</span>
+                    <button className="icon-btn h-8 w-8" disabled={index === 0} onClick={() => move(index, index - 1)} aria-label={t("Déplacer vers la gauche")}><ChevronLeft size={18} /></button>
+                    <button className="icon-btn h-8 w-8" disabled={index === files.length - 1} onClick={() => move(index, index + 1)} aria-label={t("Déplacer vers la droite")}><ChevronRight size={18} /></button>
+                    <button className="btn btn-secondary btn-sm !px-2.5" disabled={index === 0} onClick={() => move(index, 0)}>
+                      <Star size={14} /> {t("Couverture")}
+                    </button>
+                  </div>
+                )}
                 <div className="grid grid-cols-4 gap-1.5 p-3 md:grid-cols-3">
                   {files.map((f, i) => (
                     <div key={f.id} className={`relative aspect-square overflow-hidden rounded-lg ${i === index ? "ring-2 ring-accent" : ""}`}>
@@ -223,6 +247,11 @@ export default function Upload() {
                       <button onClick={() => removeFile(f.id)} className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white" aria-label={t("Retirer")}>
                         <X size={12} />
                       </button>
+                      {files.length > 1 && (
+                        <span className={`pointer-events-none absolute bottom-1 left-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold ${i === 0 ? "bg-accent text-white" : "bg-black/70 text-white"}`}>
+                          {i === 0 ? <Star size={10} fill="currentColor" /> : i + 1}
+                        </span>
+                      )}
                     </div>
                   ))}
                   {files.length < MAX_FILES && (
@@ -231,6 +260,7 @@ export default function Upload() {
                     </button>
                   )}
                 </div>
+                </>
               ) : (
                 <div className="flex flex-col gap-5 p-4">
                   <div className="flex items-center gap-3">
