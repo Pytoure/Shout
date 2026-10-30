@@ -35,9 +35,9 @@ export default function Checkin() {
     setSaving(true);
     try {
       const { queued } = await sendOrQueue({ method: "post", url: "/mood", data: { emotion, note } });
-      toast(queued ? t("Check-in enregistré, il sera synchronisé au retour du réseau 💛") : t("Check-in enregistré 💛"));
+      toast(queued ? t("Vibe enregistrée, elle sera synchronisée au retour du réseau ✨") : t("Vibe enregistrée ✨"));
       const e = getEmotion(emotion);
-      navigate(e.score <= -2 ? "/meconfier" : "/gem", { replace: true });
+      navigate(e.score <= -2 ? "/tchatche" : "/meteo", { replace: true });
     } catch (err) {
       toast.error(err.message);
       setSaving(false);
@@ -53,11 +53,11 @@ export default function Checkin() {
 
   return (
     <AppShell>
-      <PageHeader title={t("Check-in du jour")} subtitle={t("Privé · visible uniquement par toi")} />
+      <PageHeader title={t("Vibe du jour")} subtitle={t("Privé · visible uniquement par toi")} />
       <div className="px-4 py-6">
-        <h2 className="text-center font-display text-[26px] font-extrabold leading-tight">{t("Comment tu te sens aujourd'hui ?")}</h2>
+        <h2 className="text-center font-display text-[26px] font-extrabold leading-tight">{t("C'est quoi ta vibe aujourd'hui ?")}</h2>
         <p className="mx-auto mt-2 max-w-sm text-center text-[15px] text-muted">
-          {t("Mettre un mot sur ce qu'on ressent aide déjà à aller mieux.")}
+          {t("Un mot, une vibe : c'est tout ce qu'il faut.")}
         </p>
 
         <div className="mt-6 grid grid-cols-3 gap-2 sm:grid-cols-5">
@@ -88,7 +88,7 @@ export default function Checkin() {
           placeholder={t("Ce qui a compté aujourd'hui…")}
           className="input resize-none"
         />
-        <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-subtle"><Lock size={12} /> {t("Personne d'autre ne verra ce check-in.")}</p>
+        <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-subtle"><Lock size={12} /> {t("Personne d'autre ne verra ta vibe du jour.")}</p>
 
         <button className="btn btn-primary btn-lg mt-6 w-full" disabled={!emotion || saving} onClick={save}>
           {saving ? <Spinner size={18} /> : t("Enregistrer")}
@@ -106,7 +106,7 @@ export default function Checkin() {
               </div>
             ))}
           </div>
-          <Link to="/gem" className="mt-4 block text-center text-[14px] font-semibold text-accent">{t("Voir mon GEM complet")}</Link>
+          <Link to="/meteo" className="mt-4 block text-center text-[14px] font-semibold text-accent">{t("Voir Ma Météo en entier")}</Link>
         </div>
       </div>
     </AppShell>

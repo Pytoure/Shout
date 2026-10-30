@@ -175,7 +175,7 @@ async function brandCard() {
   const layers = [...(await brand(56, 46))];
   const ti = await text("Libère ta voix.", { font: "black", size: 110, width: W - 112, spacing: -4 });
   layers.push({ input: ti.input, left: 56, top: 220 });
-  const sub = await text("Dis ce que tu ressens. Des gens te répondent. Anonyme si tu veux.", { font: "semibold", size: 34, color: "#fff7ed", width: W - 112 });
+  const sub = await text("Dis les vrais trucs. Des gens te répondent. Anonyme si tu veux.", { font: "semibold", size: 34, color: "#fff7ed", width: W - 112 });
   layers.push({ input: sub.input, left: 56, top: 220 + ti.height + 24 });
   return toJpeg(base, layers);
 }

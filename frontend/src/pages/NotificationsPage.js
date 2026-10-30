@@ -1,7 +1,8 @@
 import React, { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Bell, CheckCheck, Heart, MessageCircle, Settings, SmilePlus, Sparkles, UserPlus, X } from "lucide-react";
+import { Bell, CheckCheck, Settings, X } from "lucide-react";
 import { notificationText } from "../lib/notificationText";
+import { TYPE_STYLE } from "../lib/notificationStyle";
 import AppShell from "../components/layout/AppShell";
 import PageHeader from "../components/layout/PageHeader";
 import Avatar from "../components/ui/Avatar";
@@ -12,18 +13,6 @@ import { timeAgo } from "../lib/format";
 import PushPrompt from "../components/push/PushPrompt";
 import { t } from "../i18n";
 
-const TYPE_STYLE = {
-  reaction: { icon: Heart, bg: "bg-rose-500" },
-  milestone: { icon: Sparkles, bg: "bg-amber-500" },
-  follow: { icon: UserPlus, bg: "bg-accent" },
-  message: { icon: MessageCircle, bg: "bg-emerald-500" },
-  pair_request: { icon: MessageCircle, bg: "bg-emerald-500" },
-  pair_accepted: { icon: MessageCircle, bg: "bg-emerald-500" },
-  comment: { icon: MessageCircle, bg: "bg-accent" },
-  reply: { icon: MessageCircle, bg: "bg-accent" },
-  checkin: { icon: SmilePlus, bg: "bg-pink-500" },
-  system: { icon: Sparkles, bg: "bg-amber-500" },
-};
 
 function NotificationRow({ notif, onOpen, onRemove }) {
   const style = TYPE_STYLE[notif.type] || TYPE_STYLE.system;

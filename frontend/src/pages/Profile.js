@@ -221,7 +221,7 @@ export default function Profile() {
             <div className="flex gap-2 pt-3">
               {isMe ? (
                 <>
-                  <Link to="/gem" className="btn btn-outline btn-sm" aria-label={t("Mon GEM")}><ChartSpline size={16} /> GEM</Link>
+                  <Link to="/meteo" className="btn btn-outline btn-sm" aria-label={t("Ma Météo")}><ChartSpline size={16} /> {t("Météo")}</Link>
                   <Link to="/edit-profile" className="btn btn-outline btn-sm">{t("Éditer le profil")}</Link>
                 </>
               ) : (
@@ -300,7 +300,7 @@ export default function Profile() {
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={t("Paramètres")}>
         <div className="pb-3">
           <SheetAction icon={UserRound} label={t("Modifier le profil")} onClick={() => { setMenuOpen(false); navigate("/edit-profile"); }} />
-          <SheetAction icon={ChartSpline} label={t("Mon GEM émotionnel")} onClick={() => { setMenuOpen(false); navigate("/gem"); }} />
+          <SheetAction icon={ChartSpline} label={t("Ma Météo")} onClick={() => { setMenuOpen(false); navigate("/meteo"); }} />
           <SheetAction icon={Settings} label={t("Paramètres et confidentialité")} onClick={() => { setMenuOpen(false); navigate("/settings"); }} />
           {pushStatus() === "ok" && <SheetAction icon={BellRing} label={t("Activer les notifications push")} onClick={turnOnPush} />}
           <SheetAction icon={LifeBuoy} label={t("Besoin d'aide ?")} onClick={() => { setMenuOpen(false); navigate("/aide"); }} />

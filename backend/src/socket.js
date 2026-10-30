@@ -264,7 +264,7 @@ function initializeSocket(server) {
           targetId: peerId,
           targetUser: peerId,
           reason: Report.REASONS.includes(reason) ? reason : "other",
-          details: "Signalé depuis « Me confier »",
+          details: "Signalé depuis « Tchatche »",
         }).catch((err) => {
           if (err.code !== 11000) throw err;
         });

@@ -47,7 +47,7 @@ function ChartTooltip({ active, payload }) {
   return (
     <div className="rounded-xl border border-line bg-surface px-3 py-2 text-[13px] shadow-pop">
       <p className="font-semibold capitalize">{p.day}</p>
-      <p className="text-muted">{t("Humeur :")} <span className="font-semibold text-ink">{moodLabel(p.score)}</span> ({p.score > 0 ? "+" : ""}{p.score})</p>
+      <p className="text-muted">{t("Vibe :")} <span className="font-semibold text-ink">{moodLabel(p.score)}</span> ({p.score > 0 ? "+" : ""}{p.score})</p>
       <p className="text-muted">{t("Dominante :")} <span className="text-ink">{emo.emoji} {emo.label}</span></p>
       <p className="text-muted">{tp(p.count, "{n} entrée", "{n} entrées")}</p>
     </div>
@@ -109,7 +109,7 @@ export default function GEM() {
       const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
       const file = new File([blob], `GEM-${user.username}.png`, { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: t("Mon GEM · Shout"), text: `${t("Ma semaine émotionnelle sur Shout ✨")} ${window.location.origin}` });
+        await navigator.share({ files: [file], title: t("Ma Météo · Shout"), text: `${t("Ma météo de la semaine sur Shout ✨")} ${window.location.origin}` });
       } else {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
@@ -130,8 +130,8 @@ export default function GEM() {
   return (
     <AppShell>
       <PageHeader
-        title={t("Mon GEM")}
-        subtitle={t("Graphique émotionnel · 7 derniers jours")}
+        title={t("Ma Météo")}
+        subtitle={t("Ta météo · 7 derniers jours")}
         right={summary && (
           <button className="btn btn-outline btn-sm" onClick={share} disabled={sharing}>
             {sharing ? <Spinner size={16} /> : <Share size={16} />} {t("Partager")}
@@ -148,21 +148,21 @@ export default function GEM() {
         <EmptyState
           icon={Feather}
           title={t("Pas encore de données cette semaine")}
-          description={t("Ton GEM se construit à partir de tes shouts et de tes check-ins. Note ton humeur chaque jour pour voir ta courbe.")}
-          action={<Link to="/checkin" className="btn btn-spark btn-md">{t("Faire mon check-in")}</Link>}
+          description={t("Ta Météo se construit avec tes shouts et tes vibes du jour. Donne ta vibe chaque jour pour voir ta courbe.")}
+          action={<Link to="/checkin" className="btn btn-spark btn-md">{t("Donner ma vibe")}</Link>}
         />
       ) : (
         <div ref={cardRef} className="space-y-4 bg-bg p-4">
           <div className="grid grid-cols-3 gap-3">
             <Stat label={t("Entrées")} value={summary.total} hint={t("{n}/7 jours", { n: summary.activeDays })} />
-            <Stat label={t("Humeur")} value={`${summary.avg > 0 ? "+" : ""}${summary.avg.toFixed(1)}`} hint={moodLabel(summary.avg)} />
+            <Stat label={t("Vibe")} value={`${summary.avg > 0 ? "+" : ""}${summary.avg.toFixed(1)}`} hint={moodLabel(summary.avg)} />
             <Stat label={t("Dominante")} value={top.emoji} hint={top.label} />
           </div>
 
           <div className="card p-4">
-            <h2 className="font-display text-[17px] font-bold">{t("Humeur moyenne par jour")}</h2>
+            <h2 className="font-display text-[17px] font-bold">{t("Vibe moyenne par jour")}</h2>
             <p className="text-[13px] text-muted">{t("De −3 (très dur) à +3 (rayonnant). Survole un point pour le détail.")}</p>
-            <div className="mt-4 h-64" role="img" aria-label={`${t("Humeur sur 7 jours :")} ${week.map((d) => `${d.day} ${d.score ?? "—"}`).join(", ")}`}>
+            <div className="mt-4 h-64" role="img" aria-label={`${t("Vibe sur 7 jours :")} ${week.map((d) => `${d.day} ${d.score ?? "—"}`).join(", ")}`}>
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={week} margin={{ top: 10, right: 12, left: -18, bottom: 0 }}>
                   <defs>
@@ -193,7 +193,7 @@ export default function GEM() {
           </div>
 
           <div className="card p-4">
-            <h2 className="font-display text-[17px] font-bold">{t("Tes émotions de la semaine")}</h2>
+            <h2 className="font-display text-[17px] font-bold">{t("Tes vibes de la semaine")}</h2>
             <ul className="mt-3 space-y-2.5">
               {summary.ranked.map(([key, n]) => {
                 const e = getEmotion(key);
@@ -209,7 +209,7 @@ export default function GEM() {
               })}
             </ul>
           </div>
-          <p className="px-1 text-center text-[12px] text-subtle">{t("GEM de {name}", { name: user.username })} · shout</p>
+          <p className="px-1 text-center text-[12px] text-subtle">{t("La météo de {name}", { name: user.username })} · shout</p>
         </div>
       )}
     </AppShell>

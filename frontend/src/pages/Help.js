@@ -60,7 +60,7 @@ export default function Help() {
           </span>
         </a>
 
-        <Link to="/meconfier" className="card flex items-center gap-3 p-4 transition hover:bg-surface-2">
+        <Link to="/tchatche" className="card flex items-center gap-3 p-4 transition hover:bg-surface-2">
           <HeartHandshake size={20} className="text-pink-500" />
           <span className="flex-1">
             <span className="block text-[15px] font-semibold">{t("Parler à quelqu'un sur Shout")}</span>

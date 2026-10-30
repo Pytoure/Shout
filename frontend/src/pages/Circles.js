@@ -97,7 +97,7 @@ export function CreateCircleSheet({ open, onClose }) {
           aria-label={t("Description")}
         />
         <div>
-          <p className="mb-2 text-[13px] font-semibold text-muted">{t("L'émotion du cercle")}</p>
+          <p className="mb-2 text-[13px] font-semibold text-muted">{t("La vibe du cercle")}</p>
           <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-8">
             {EMOTIONS.map((em) => (
               <button
@@ -168,7 +168,7 @@ export default function Circles() {
     <AppShell>
       <PageHeader
         title={t("Cercles")}
-        subtitle={t("Parler avec des personnes qui vivent la même chose")}
+        subtitle={t("Des salons en direct pour parler à plusieurs")}
         back={false}
         right={
           <button className="btn btn-sm btn-primary gap-1" onClick={() => setCreateOpen(true)}>
@@ -217,7 +217,7 @@ export default function Circles() {
         <EmptyState
           emoji="🫂"
           title={tab === "mine" ? t("Tu n'as rejoint aucun cercle") : t("Aucun cercle pour l'instant")}
-          description={t("Crée le premier : quelqu'un vit sûrement la même chose que toi en ce moment.")}
+          description={t("Crée le premier : quelqu'un est sûrement sur ta vibe en ce moment.")}
           action={<button className="btn btn-md btn-primary" onClick={() => setCreateOpen(true)}>{t("Créer un cercle")}</button>}
         />
       ) : (

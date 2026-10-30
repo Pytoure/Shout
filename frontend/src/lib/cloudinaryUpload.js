@@ -79,11 +79,19 @@ export async function compressImage(file) {
 function sendChunk(url, form, headers, onProgress) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    const fail = (message, retryable) => reject(Object.assign(new Error(message), { retryable }));
+    const startedAt = Date.now();
+    let sent = false;
+    // `immediate` : échec sans un octet envoyé, en moins de 3 s. Typique d'un envoi refusé par le
+    // navigateur (en-têtes d'envoi par morceaux) plutôt que d'un réseau instable.
+    const fail = (message, retryable) =>
+      reject(Object.assign(new Error(message), { retryable, status: xhr.status, immediate: !sent && Date.now() - startedAt < 3000 }));
     xhr.open("POST", url);
     xhr.timeout = CHUNK_TIMEOUT_MS;
     Object.entries(headers).forEach(([k, v]) => xhr.setRequestHeader(k, v));
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded);
+    xhr.upload.onprogress = (e) => {
+      if (e.loaded > 0) sent = true;
+      if (e.lengthComputable) onProgress(e.loaded);
+    };
     xhr.onload = () => {
       let body = {};
       try {
@@ -104,6 +112,24 @@ function sendChunk(url, form, headers, onProgress) {
   });
 }
 
+const SINGLE_MAX = 100 * 1024 * 1024; // envoi en une seule requête accepté par Cloudinary
+
+/**
+ * Lit un morceau du fichier en mémoire avant l'envoi. Sur Android, une vidéo de la galerie peut être
+ * illisible (stockée dans le cloud, déplacée…) : l'envoi échouait alors aussitôt, sans explication.
+ */
+async function readPart(file, start, end) {
+  try {
+    const buf = await file.slice(start, end).arrayBuffer();
+    return new Blob([buf], { type: file.type || "application/octet-stream" });
+  } catch {
+    throw Object.assign(
+      new Error(t("Impossible de lire ce fichier sur ton appareil. S'il est stocké dans le cloud (Google Photos, iCloud…), télécharge-le d'abord sur ton téléphone, puis réessaie.")),
+      { retryable: false }
+    );
+  }
+}
+
 /**
  * Envoie un fichier et renvoie { url, type, width, height, duration }.
  * @param {File} file
@@ -122,11 +148,16 @@ export async function uploadMedia(file, onProgress = () => {}, resume = {}) {
   const uploadId = resume.uploadId || (resume.uploadId = `shout-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
   let result = null;
-  for (let start = resume.next || 0; start < file.size; start += CHUNK_SIZE) {
-    const end = Math.min(start + CHUNK_SIZE, file.size);
-    const headers = file.size > CHUNK_SIZE
-      ? { "X-Unique-Upload-Id": uploadId, "Content-Range": `bytes ${start}-${end - 1}/${file.size}` }
-      : {};
+  let immediateFails = 0;
+  let start = resume.next || 0;
+  while (start < file.size) {
+    // Mode « une seule requête » : si l'envoi par morceaux est refusé d'emblée, on envoie tout d'un coup.
+    const whole = resume.single || file.size <= CHUNK_SIZE;
+    const end = whole ? file.size : Math.min(start + CHUNK_SIZE, file.size);
+    const headers = whole ? {} : { "X-Unique-Upload-Id": uploadId, "Content-Range": `bytes ${start}-${end - 1}/${file.size}` };
+    // Gros fichier envoyé d'un tenant : pas de copie en mémoire (sa lisibilité a déjà été vérifiée).
+    const part = whole && file.size > CHUNK_SIZE ? file : await readPart(file, start, end);
+    let restart = false;
 
     // Le même morceau peut être renvoyé : Cloudinary reprend grâce à X-Unique-Upload-Id.
     for (let attempt = 1; ; attempt++) {
@@ -135,22 +166,33 @@ export async function uploadMedia(file, onProgress = () => {}, resume = {}) {
         signedAt = Date.now();
       }
       const form = new FormData();
-      form.append("file", file.slice(start, end), file.name);
+      form.append("file", part, file.name);
       form.append("api_key", sig.apiKey);
       form.append("timestamp", sig.timestamp);
       form.append("signature", sig.signature);
       form.append("folder", sig.folder);
       try {
-        result = await sendChunk(url, form, headers, (loaded) => onProgress(start + loaded, file.size));
+        const offset = start;
+        result = await sendChunk(url, form, headers, (loaded) => onProgress(offset + loaded, file.size));
         resume.next = end;
         break;
       } catch (err) {
+        console.warn("[envoi]", { morceau: `${start}-${end}`, essai: attempt, statut: err.status, immediat: err.immediate, message: err.message });
+        if (err.immediate && !whole) immediateFails += 1;
+        // Deux refus immédiats dès le premier morceau : on bascule en envoi d'un seul tenant.
+        if (immediateFails >= 2 && start === 0 && file.size <= SINGLE_MAX && !resume.single) {
+          resume.single = true;
+          resume.next = 0;
+          restart = true;
+          break;
+        }
         if (!err.retryable || attempt >= MAX_ATTEMPTS) throw err;
         onProgress(start, file.size);
         await waitOnline();
         await sleep(Math.min(15000, 1000 * 2 ** (attempt - 1)));
       }
     }
+    start = restart ? 0 : end;
   }
 
   if (!result?.secure_url) throw new Error(t("L'envoi du média a échoué, réessaie"));

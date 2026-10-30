@@ -119,7 +119,7 @@ export default function EditProfile() {
               </button>
             ))}
           </div>
-          <p className="mt-1.5 text-[13px] text-subtle">{t("Utilisé uniquement pour les préférences de « Me confier ».")}</p>
+          <p className="mt-1.5 text-[13px] text-subtle">{t("Utilisé uniquement pour les préférences de « Tchatche ».")}</p>
         </div>
       </div>
 

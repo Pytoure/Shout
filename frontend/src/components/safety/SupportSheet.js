@@ -21,7 +21,7 @@ export default function SupportSheet({ open, onClose }) {
         </p>
       </div>
       <div className="py-3">
-        <SheetAction icon={HeartHandshake} label={t("Parler à quelqu'un maintenant")} description={t("En anonyme, avec une personne qui comprend")} onClick={() => go("/meconfier")} />
+        <SheetAction icon={HeartHandshake} label={t("Parler à quelqu'un maintenant")} description={t("En anonyme, avec une personne qui comprend")} onClick={() => go("/tchatche")} />
         <SheetAction icon={LifeBuoy} label={t("Lignes d'écoute et urgences")} description={t("Gratuites et confidentielles")} onClick={() => go("/aide")} />
       </div>
       <div className="px-5 pb-5">

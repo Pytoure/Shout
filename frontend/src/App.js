@@ -12,6 +12,7 @@ import ProtectedRoute, { PublicOnlyRoute } from "./components/ProtectedRoute";
 import Splash from "./components/Splash";
 import SwNavigator from "./components/SwNavigator";
 import NetworkBanner from "./components/NetworkBanner";
+import NotificationBanner from "./components/notifications/NotificationBanner";
 
 // Découpage par page : chaque écran est chargé à la demande.
 const Welcome = lazy(() => import("./pages/Welcome"));
@@ -48,9 +49,11 @@ const protectedRoutes = [
   ["/profile", Profile],
   ["/u/:id", Profile],
   ["/edit-profile", EditProfile],
-  ["/meconfier", MeConfier],
+  ["/tchatche", MeConfier],
+  ["/meconfier", MeConfier], // ancienne adresse (liens et notifications déjà envoyés)
   ["/chatconfie", ChatConfie],
-  ["/gem", GEM],
+  ["/meteo", GEM],
+  ["/gem", GEM], // ancienne adresse
   ["/notifications", NotificationsPage],
   ["/settings", Settings],
   ["/checkin", Checkin],
@@ -98,6 +101,7 @@ export default function App() {
               <SwNavigator />
               <RoutePrefetch />
               <NetworkBanner />
+              <NotificationBanner />
               <Suspense fallback={<Splash />}>
                 <Routes>
                   <Route path="/" element={<PublicOnlyRoute><Welcome /></PublicOnlyRoute>} />

@@ -77,7 +77,7 @@ export default function CreateShout() {
     extensions: [
       StarterKit.configure({ heading: false, code: false, codeBlock: false, horizontalRule: false, link: false }),
       TextAlign.configure({ types: ["paragraph"] }),
-      Placeholder.configure({ placeholder: wantsVoice ? t("Ajoute un mot à ton vocal (facultatif)…") : t("Qu'est-ce que tu ressens ?") }),
+      Placeholder.configure({ placeholder: wantsVoice ? t("Ajoute un mot à ton vocal (facultatif)…") : t("Balance ce que t'as en tête…") }),
       CharacterCount,
     ],
     content: draft.content || "",
@@ -124,7 +124,7 @@ export default function CreateShout() {
       if (recorder.file) form.append("audio", recorder.file);
       const created = await shoutsApi.create(form);
       localStorage.removeItem(DRAFT_KEY);
-      toast(t("Ton shout est publié ✨"));
+      // Un seul message de confirmation, affiché par l'accueil (avec la « même vibe » s'il y a lieu).
       navigate("/landing", {
         replace: true,
         state: { created: { emotion: created.emotion, resonanceCount: created.resonanceCount, support: created.support } },
@@ -167,7 +167,7 @@ export default function CreateShout() {
             <div className="min-w-0 flex-1">
               {current && (
                 <span className="mb-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ backgroundColor: `${current.color}1f`, color: current.color }}>
-                  {current.emoji} {t("se sent {emotion}", { emotion: current.label.toLowerCase() })}
+                  {current.emoji} {t("en mode {emotion}", { emotion: current.label.toLowerCase() })}
                 </span>
               )}
               <EditorContent editor={editor} />
@@ -233,7 +233,7 @@ export default function CreateShout() {
           {/* Émotion */}
           <section className="mt-5">
             <h2 className="mb-2.5 text-[13px] font-semibold uppercase tracking-wide text-muted">
-              {t("Ton émotion")} {!emotion && <span className="normal-case tracking-normal text-danger">· {t("requis")}</span>}
+              {t("Ta vibe")} {!emotion && <span className="normal-case tracking-normal text-danger">· {t("requis")}</span>}
             </h2>
             <div className="flex flex-wrap gap-2">
               {EMOTIONS.map((e) => {

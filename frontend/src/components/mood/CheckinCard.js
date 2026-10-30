@@ -62,8 +62,8 @@ export default function CheckinCard() {
 
         {state === "ask" ? (
           <>
-            <p className="font-display text-[17px] font-bold">{t("Comment tu te sens aujourd'hui ?")}</p>
-            <p className="text-[13px] text-muted">{t("Juste pour toi : ton check-in reste privé et nourrit ton GEM.")}</p>
+            <p className="font-display text-[17px] font-bold">{t("C'est quoi ta vibe aujourd'hui ?")}</p>
+            <p className="text-[13px] text-muted">{t("Juste pour toi : ta vibe du jour reste privée et alimente Ma Météo.")}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {list.map((key) => {
                 const x = getEmotion(key);
@@ -81,19 +81,19 @@ export default function CheckinCard() {
         ) : (
           <div className="pr-8">
             <p className="font-display text-[17px] font-bold">
-              {e.emoji} {t("Merci d'avoir pris ce moment pour toi.")}
+              {e.emoji} {t("C'est noté ✨")}
             </p>
             <p className="mt-1 text-[14px] text-muted">
               {resonance > 0
-                ? tp(resonance, "Tu n'es pas seul·e : {n} personne a ressenti la même chose ces dernières 24 h.", "Tu n'es pas seul·e : {n} personnes ont ressenti la même chose ces dernières 24 h.")
-                : t("Ton humeur est enregistrée dans ton GEM.")}
+                ? tp(resonance, "{n} personne est sur la même vibe depuis 24 h.", "{n} personnes sont sur la même vibe depuis 24 h.")
+                : t("Ta vibe est enregistrée dans Ma Météo.")}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Link to="/createshout" state={{ emotion }} className="btn btn-primary btn-sm">{t("En parler dans un shout")}</Link>
+              <Link to="/createshout" state={{ emotion }} className="btn btn-primary btn-sm">{t("En faire un shout")}</Link>
               {heavy ? (
-                <Link to="/meconfier" className="btn btn-outline btn-sm">{t("Parler à quelqu'un")}</Link>
+                <Link to="/tchatche" className="btn btn-outline btn-sm">{t("Parler à quelqu'un")}</Link>
               ) : (
-                <Link to="/gem" className="btn btn-outline btn-sm">{t("Voir mon GEM")}</Link>
+                <Link to="/meteo" className="btn btn-outline btn-sm">{t("Voir Ma Météo")}</Link>
               )}
             </div>
           </div>

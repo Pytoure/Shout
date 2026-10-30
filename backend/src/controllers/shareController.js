@@ -17,7 +17,7 @@ const EMOTION_UI = {
   amour: ["Amour", "#ff3d77"], joie: ["Joie", "#f5b301"], humour: ["Humour", "#22c55e"], surprise: ["Surprise", "#14b8a6"],
   nostalgie: ["Nostalgie", "#c084fc"], stress: ["Stress", "#f97316"], jalousie: ["Jalousie", "#84cc16"], tristesse: ["Tristesse", "#3b82f6"],
   coeur_brise: ["Cœur brisé", "#ef4444"], solitude: ["Solitude", "#64748b"], colere: ["Colère", "#dc2626"], peur: ["Peur", "#6366f1"],
-  degout: ["Dégoût", "#16a34a"], depression: ["Dépression", "#475569"], autre: ["Autre", "#8b98a5"],
+  degout: ["Dégoût", "#16a34a"], depression: ["Au plus bas", "#475569"], autre: ["Autre", "#8b98a5"],
 };
 const emotionUi = (k) => EMOTION_UI[k] || EMOTION_UI.autre;
 const BOTS = /facebookexternalhit|facebot|whatsapp|twitterbot|telegrambot|slackbot|linkedinbot|discordbot|pinterest|instagram|snapchat|skypeuripreview|applebot|googlebot|bingbot|redditbot|embedly|iframely|vkshare|mastodon|signal|bluesky|cardyb/i;
@@ -91,7 +91,7 @@ async function describe(kind, id) {
 const BRAND = {
   version: 1,
   title: "Shout — Libère ta voix",
-  description: "Dis ce que tu ressens. Des gens te répondent. Anonyme si tu veux.",
+  description: "Dis les vrais trucs. Des gens te répondent. Anonyme si tu veux.",
   type: "website",
   image: () => og.brandCard(),
 };

@@ -23,7 +23,7 @@ function Row({ conv, me }) {
       <div className="relative">
         <Avatar user={conv.other} size="lg" className="!h-14 !w-14" />
         {conv.origin === "confide" && (
-          <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-surface text-[11px] ring-2 ring-bg" title={t("Rencontré·e via Me confier")}>🎭</span>
+          <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-surface text-[11px] ring-2 ring-bg" title={t("Rencontré·e via Tchatche")}>🎭</span>
         )}
       </div>
       <div className="min-w-0 flex-1">
@@ -112,7 +112,7 @@ export default function Messages() {
           <EmptyState
             icon={Send}
             title={t("Tes messages")}
-            description={t("Écris à une personne que tu suis, ou retrouve ici les conversations « Me confier » où vous vous êtes révélés.")}
+            description={t("Écris à une personne que tu suis, ou retrouve ici les conversations « Tchatche » où vous vous êtes révélés.")}
             action={<Link to="/messages/new" className="btn btn-primary btn-md">{t("Nouveau message")}</Link>}
           />
         )

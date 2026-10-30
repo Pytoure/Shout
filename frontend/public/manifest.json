@@ -1,7 +1,7 @@
 {
   "short_name": "Shout",
-  "name": "Shout — Exprime ce que tu ressens",
-  "description": "Le réseau social des émotions sincères.",
+  "name": "Shout — Dis les vrais trucs",
+  "description": "Le réseau où on dit les vrais trucs.",
   "lang": "fr",
   "start_url": "/landing",
   "scope": "/",

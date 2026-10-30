@@ -34,13 +34,13 @@ export function EmotionChip({ emotion, className = "" }) {
 
 // « Pourquoi je vois ça ? » — transparence de l'algorithme d'écho.
 const REASONS = {
-  resonance: { icon: "🫂", label: "Ressent la même chose que toi" },
+  resonance: { icon: "🫂", label: "Sur la même vibe que toi" },
   unanswered: { icon: "🌱", label: "N'a pas encore reçu d'écho" },
   following: { icon: "👤", label: "Tu suis cette personne" },
   popular: { icon: "✨", label: "Touche beaucoup de monde" },
   affinity: { icon: "💬", label: "Tu échanges souvent avec cette personne" },
   trending: { icon: "🔥", label: "Ça décolle en ce moment" },
-  taste: { icon: "🎯", label: "Une émotion qui te parle" },
+  taste: { icon: "🎯", label: "Une vibe qui te parle" },
 };
 
 function ShoutCard({ shout, currentUserId, onReact, onDelete, onBlockAuthor, onNotInterested, detail = false }) {
@@ -215,7 +215,7 @@ function ShoutCard({ shout, currentUserId, onReact, onDelete, onBlockAuthor, onN
               <Sparkles size={18} className="shrink-0 text-accent" />
               <span>
                 <span className="block font-semibold text-ink">{t("Pourquoi je vois ça ?")}</span>
-                {t(reason.label)}. {t("Shout met en avant les émotions proches des tiennes et les personnes qui attendent encore un écho.")}
+                {t(reason.label)}. {t("Shout met en avant les vibes proches de la tienne et les shouts qui attendent encore un écho.")}
               </span>
             </div>
           )}

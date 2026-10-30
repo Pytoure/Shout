@@ -75,7 +75,7 @@ function ComposerPrompt({ user }) {
     <div className="flex items-center gap-3 border-b border-line px-4 py-3">
       <Avatar user={user} />
       <Link to="/createshout" className="flex-1 py-2 text-[17px] text-subtle">
-        {t("Qu'est-ce que tu ressens ?")}
+        {t("Balance ce que t'as en tête…")}
       </Link>
       <Link to="/createshout" state={{ voice: true }} className="icon-btn text-accent" aria-label={t("Shout vocal")}>
         <Mic size={20} />
@@ -157,13 +157,13 @@ export default function Landing() {
     if (!created) return;
     navigate(location.pathname, { replace: true, state: null });
     const e = getEmotion(created.emotion);
-    if (created.resonanceCount > 0) {
-      toast(
-        `${e.emoji} ` +
-          tp(created.resonanceCount, "{n} autre personne a ressenti {emotion} aujourd'hui. Tu n'es pas seul·e.", "{n} autres personnes ont ressenti {emotion} aujourd'hui. Tu n'es pas seul·e.", { emotion: e.label.toLowerCase() }),
-        { autoClose: 5000 }
-      );
-    }
+    // Une seule confirmation, qui dit aussi combien d'autres sont sur la même vibe aujourd'hui.
+    toast(
+      created.resonanceCount > 0
+        ? `${t("Shout publié ✨")} ${e.emoji} ${tp(created.resonanceCount, "{n} autre personne est sur la même vibe aujourd'hui.", "{n} autres personnes sont sur la même vibe aujourd'hui.")}`
+        : t("Ton shout est publié ✨"),
+      { toastId: "shout-published", autoClose: 4000 }
+    );
     if (created.support) setTimeout(() => setSupportOpen(true), 600);
     // Moment idéal pour proposer le push : on vient de partager et on attend des réponses.
     else if (shouldAskPush()) setTimeout(() => setPushAsk(true), 1500);
@@ -272,7 +272,7 @@ export default function Landing() {
           <EmptyState
             icon={Feather}
             title={t("Aucun shout pour l'instant")}
-            description={filter === "all" ? t("Sois la première personne à partager ce que tu ressens.") : t("Personne n'a encore partagé cette émotion. Lance-toi !")}
+            description={filter === "all" ? t("Sois le premier ou la première à shouter.") : t("Personne n'est encore sur cette vibe. Lance-toi !")}
             action={<Link to="/createshout" className="btn btn-spark btn-md">{t("Écrire un shout")}</Link>}
           />
         )
