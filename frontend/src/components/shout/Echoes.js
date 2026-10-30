@@ -17,8 +17,8 @@ import AudioPlayer from "./AudioPlayer";
 import { MicButton, RecordingBar, useVoiceNote } from "../voice/VoiceNote";
 
 const STARTERS = [
-  "Je ressens la même chose.",
-  "Courage, tu n'es pas seul·e 💛",
+  "Pareil pour moi !",
+  "Force à toi 💪",
   "Je suis là si tu veux en parler.",
   "Merci de l'avoir partagé.",
 ];
@@ -286,7 +286,7 @@ export default function Echoes({ shout, onCountChange }) {
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send();
               }}
-              placeholder={isOwner ? t("Ajoute un mot…") : t("Offre un écho bienveillant…")}
+              placeholder={isOwner ? t("Ajoute un mot…") : t("Envoie un écho…")}
               aria-label={t("Ton écho")}
               className="flex-1 resize-none rounded-2xl border border-line bg-surface-2/60 px-4 py-2.5 text-[15px] placeholder:text-subtle focus:border-accent focus:outline-none"
             />

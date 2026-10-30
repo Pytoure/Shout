@@ -121,7 +121,7 @@ export default function Overview() {
               <Radio size={16} className="text-muted" />
               <b>{t("{n} en ligne", { n: num(data.realtime.online) })}</b>
               <span className="text-muted">
-                {t("{w} en attente pour se confier · {r} conversations anonymes", { w: data.realtime.confide.waiting, r: data.realtime.confide.rooms })}
+                {t("{w} en attente de Tchatche · {r} conversations anonymes", { w: data.realtime.confide.waiting, r: data.realtime.confide.rooms })}
               </span>
             </span>
             <ArrowRight size={16} className="text-muted" />

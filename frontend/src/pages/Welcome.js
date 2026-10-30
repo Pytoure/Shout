@@ -6,8 +6,8 @@ import Logo from "../components/ui/Logo";
 import { t } from "../i18n";
 
 const FEATURES = [
-  { icon: AudioLines, title: t("Shoute ce que tu ressens"), text: t("En texte ou à voix haute, chaque émotion a sa place.") },
-  { icon: HeartHandshake, title: t("Confie-toi en anonyme"), text: t("Échange avec quelqu'un qui vit la même chose, sans jugement.") },
+  { icon: AudioLines, title: t("Shoute ce que t'as en tête"), text: t("En texte ou à voix haute, toutes les vibes ont leur place.") },
+  { icon: HeartHandshake, title: t("Tchatche en anonyme"), text: t("Discute avec quelqu'un sur la même vibe, zéro jugement.") },
   { icon: ShieldCheck, title: t("Pensé pour ta sérénité"), text: t("Conversations éphémères effacées après 24 h.") },
 ];
 
@@ -38,7 +38,7 @@ export default function Welcome() {
             <span className="text-spark">{t("Haut et fort.")}</span>
           </h1>
           <p className="mt-6 max-w-lg text-lg text-muted sm:text-xl">
-            {t("Shout est le réseau social des émotions sincères. Partage ce que tu vis, trouve du soutien et connecte-toi à des gens qui te comprennent vraiment.")}
+            {t("Shout, c'est le réseau où on dit les vrais trucs. Partage ce que tu vis, reçois des échos et connecte-toi à des gens sur ta vibe.")}
           </p>
           <div className="mt-10 flex flex-col gap-3 sm:flex-row">
             <Link to="/register" className="btn btn-spark btn-lg h-14 px-8 text-[17px]">{t("Créer un compte")}</Link>

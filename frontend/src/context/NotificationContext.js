@@ -1,9 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { toast } from "react-toastify";
 import { notificationsApi } from "../lib/api";
 import { resumePush } from "../lib/push";
-import { playSound } from "../lib/sound";
-import { notificationText } from "../lib/notificationText";
+import { playSound, vibrate } from "../lib/sound";
 import { readCache, writeCache } from "../lib/cache";
 import { useAuth } from "./AuthContext";
 import { useSocketEvent } from "./SocketContext";
@@ -15,6 +13,10 @@ export const NotificationProvider = ({ children }) => {
   const [list, setList] = useState(() => readCache("notifications")?.data?.notifications || []);
   const [unreadCount, setUnreadCount] = useState(() => readCache("notifications")?.data?.unreadCount || 0);
   const [loading, setLoading] = useState(false);
+  // Bannière affichée dans l'app : une seule, mise à jour en place quand d'autres arrivent.
+  const [banner, setBanner] = useState(null); // { notif, extra, at }
+  const lastSound = React.useRef(0);
+  const dismissBanner = useCallback(() => setBanner(null), []);
   const listRef = React.useRef(list);
   listRef.current = list;
 
@@ -49,12 +51,20 @@ export const NotificationProvider = ({ children }) => {
     const existing = listRef.current.find((n) => n._id === notif._id);
     setList((prev) => [notif, ...prev.filter((n) => n._id !== notif._id)]);
     if (!existing || existing.isRead) setUnreadCount((c) => c + 1);
-    playSound("message", 0.4);
-    const text = notificationText(notif);
-    // Au premier plan : un toast. En arrière-plan, c'est le push du serveur qui prend le relais.
-    if (document.visibilityState === "visible") {
-      toast(text, { toastId: `${notif._id}-${notif.count || 1}`, autoClose: 3500 });
+    // Au premier plan : une bannière. En arrière-plan, c'est le push du serveur qui prend le relais.
+    if (document.visibilityState !== "visible") return;
+    // Un seul son et une seule vibration par rafale (pas de cacophonie quand tout arrive d'un coup).
+    const now = Date.now();
+    if (now - lastSound.current > 5000) {
+      playSound("message", 0.35);
+      vibrate(8);
+      lastSound.current = now;
     }
+    setBanner((prev) => {
+      // Même notification regroupée (ex. « X et 2 autres ont réagi ») : simple mise à jour.
+      if (!prev || prev.notif._id === notif._id) return { notif, extra: prev?.extra || 0, at: now };
+      return { notif, extra: prev.extra + 1, at: now };
+    });
   });
 
   const markRead = useCallback((id) => {
@@ -79,8 +89,8 @@ export const NotificationProvider = ({ children }) => {
   }, []);
 
   const value = useMemo(
-    () => ({ list, unreadCount, loading, refresh, markRead, markAllRead, remove }),
-    [list, unreadCount, loading, refresh, markRead, markAllRead, remove]
+    () => ({ list, unreadCount, loading, refresh, markRead, markAllRead, remove, banner, dismissBanner }),
+    [list, unreadCount, loading, refresh, markRead, markAllRead, remove, banner, dismissBanner]
   );
 
   return <NotificationContext.Provider value={value}>{children}</NotificationContext.Provider>;

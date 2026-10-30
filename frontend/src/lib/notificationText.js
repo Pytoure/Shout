@@ -43,7 +43,7 @@ export function notificationText(n) {
         ? t("Ta publication a touché {n} personnes 🚀", { n: Number(d.count).toLocaleString() })
         : t("Ton shout a touché {n} personnes 🚀", { n: Number(d.count).toLocaleString() });
     case "checkin":
-      return t("Comment tu te sens aujourd'hui ? Prends une minute pour toi 💛");
+      return t("C'est quoi ta vibe aujourd'hui ? Dis-le en 2 secondes ✨");
     default:
       return n.content || "";
   }

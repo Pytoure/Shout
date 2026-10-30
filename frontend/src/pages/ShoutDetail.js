@@ -85,7 +85,7 @@ export default function ShoutDetail() {
       )}
       {shout && !isAuthenticated && (
         <div className="p-6 text-center">
-          <p className="font-display text-lg font-bold">{t("Toi aussi, exprime ce que tu ressens")}</p>
+          <p className="font-display text-lg font-bold">{t("Toi aussi, balance ce que t'as en tête")}</p>
           <Link to="/register" className="btn btn-spark btn-md mt-4">{t("Rejoindre Shout")}</Link>
         </div>
       )}

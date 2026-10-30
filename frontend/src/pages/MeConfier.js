@@ -85,7 +85,7 @@ export default function MeConfier() {
 
   return (
     <AppShell>
-      <PageHeader title={t("Me confier")} subtitle={t("Anonyme · Éphémère · Bienveillant")} back={false} />
+      <PageHeader title={t("Tchatche")} subtitle={t("Anonyme · Éphémère · Zéro jugement")} back={false} />
 
       <AnimatePresence mode="wait">
         {searching ? (
@@ -109,9 +109,9 @@ export default function MeConfier() {
               <span className="flex h-16 w-16 items-center justify-center rounded-3xl bg-spark text-white shadow-lg shadow-pink-500/25">
                 <HeartHandshake size={32} />
               </span>
-              <h2 className="mt-4 font-display text-[26px] font-extrabold leading-tight">{t("Comment te sens-tu ?")}</h2>
+              <h2 className="mt-4 font-display text-[26px] font-extrabold leading-tight">{t("C'est quoi ta vibe ?")}</h2>
               <p className="mt-2 max-w-sm text-[15px] text-muted">
-                {t("On te met en relation avec quelqu'un qui ressent la même chose, pour en parler librement.")}
+                {t("On te connecte avec quelqu'un sur la même vibe. Vous tchatchez librement, en anonyme.")}
               </p>
             </div>
 
@@ -165,7 +165,7 @@ export default function MeConfier() {
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2"><UsersRound size={20} /></span>
               <span className="flex-1">
                 <span className="block font-semibold">{t("Plutôt parler à plusieurs ?")}</span>
-                <span className="block text-sm text-muted">{t("Rejoins un cercle de personnes qui vivent la même chose.")}</span>
+                <span className="block text-sm text-muted">{t("Rejoins un cercle et parle à plusieurs, en direct.")}</span>
               </span>
               <ChevronRight size={18} className="text-subtle" />
             </button>

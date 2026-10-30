@@ -217,7 +217,7 @@ export default function Conversation() {
               <span className="min-w-0">
                 <span className="block truncate text-[16px] font-bold leading-tight">{other.username}</span>
                 <span className="block truncate text-[13px] text-muted">
-                  {peerTyping ? <span className="text-accent">{t("en train d'écrire…")}</span> : conv.origin === "confide" ? `🎭 ${t("Rencontré·e via Me confier")}` : t("Voir le profil")}
+                  {peerTyping ? <span className="text-accent">{t("en train d'écrire…")}</span> : conv.origin === "confide" ? `🎭 ${t("Rencontré·e via Tchatche")}` : t("Voir le profil")}
                 </span>
               </span>
             </Link>

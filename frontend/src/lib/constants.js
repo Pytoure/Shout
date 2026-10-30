@@ -15,7 +15,7 @@ export const EMOTIONS = [
   { key: "colere", label: t("Colère"), emoji: "😡", color: "#dc2626", tint: "from-red-600/15 to-orange-400/5", score: -2 },
   { key: "peur", label: t("Peur"), emoji: "😱", color: "#6366f1", tint: "from-indigo-500/15 to-violet-300/5", score: -2 },
   { key: "degout", label: t("Dégoût"), emoji: "🤢", color: "#16a34a", tint: "from-green-600/15 to-emerald-300/5", score: -2 },
-  { key: "depression", label: t("Dépression"), emoji: "🖤", color: "#475569", tint: "from-slate-700/20 to-slate-500/5", score: -3 },
+  { key: "depression", label: t("Au plus bas"), emoji: "🖤", color: "#475569", tint: "from-slate-700/20 to-slate-500/5", score: -3 },
   { key: "autre", label: t("Autre"), emoji: "✨", color: "#8b98a5", tint: "from-slate-400/10 to-slate-200/5", score: 0 },
 ];
 

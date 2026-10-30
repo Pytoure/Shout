@@ -16,7 +16,7 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
           <div>
             <p className="font-display text-5xl font-extrabold leading-tight">{t("Libère ta voix.")}<br />{t("Trouve les tiens.")}</p>
             <p className="mt-4 max-w-md text-lg text-white/80">
-              {t("Un espace bienveillant où chaque émotion compte. Partage, réagis, confie-toi.")}
+              {t("Ton spot pour dire les vrais trucs. Partage, réagis, tchatche.")}
             </p>
           </div>
         </div>

@@ -74,7 +74,7 @@ export default function InterestsSheet({ open, onClose }) {
             <Chip key={key} active={topics.includes(key)} onClick={() => toggle(setTopics, 10)(key)}>{emoji} {t(label)}</Chip>
           ))}
         </div>
-        <h3 className="mt-5 text-[13px] font-semibold uppercase tracking-wide text-muted">{t("Les émotions que tu veux lire")}</h3>
+        <h3 className="mt-5 text-[13px] font-semibold uppercase tracking-wide text-muted">{t("Les vibes que tu veux voir")}</h3>
         <div className="mt-2 flex flex-wrap gap-2">
           {EMOTIONS.map((e) => (
             <Chip key={e.key} color={e.color} active={emotions.includes(e.key)} onClick={() => toggle(setEmotions, 6)(e.key)}>{e.emoji} {e.label}</Chip>

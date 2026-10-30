@@ -77,7 +77,7 @@ export default function Sidebar({ onCreate }) {
             <div className="absolute bottom-16 left-0 z-50 w-64 overflow-hidden rounded-2xl border border-line bg-surface py-2 shadow-pop">
               {[
                 { to: "/edit-profile", icon: UserRound, label: t("Modifier le profil") },
-                { to: "/gem", icon: ChartSpline, label: t("Mon GEM émotionnel") },
+                { to: "/meteo", icon: ChartSpline, label: t("Ma Météo") },
                 { to: "/settings", icon: Settings, label: t("Paramètres") },
                 { to: "/aide", icon: LifeBuoy, label: t("Besoin d'aide ?") },
                 ...(user?.role === "admin" || user?.role === "moderator" ? [{ to: "/admin", icon: ShieldCheck, label: t("Console d'administration") }] : []),

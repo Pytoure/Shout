@@ -31,7 +31,7 @@ export default function BottomNav({ onCreate, dark = false }) {
             <Plus size={22} strokeWidth={2.6} />
           </button>
         </div>
-        <Tab to="/meconfier" label={t("Me confier")} icon={HeartHandshake} />
+        <Tab to="/tchatche" label={t("Tchatche")} icon={HeartHandshake} />
         <NavLink to="/profile" aria-label={t("Profil")} className="flex flex-1 items-center justify-center py-3">
           {({ isActive }) => (
             <span className={`rounded-full ${isActive ? (dark ? "ring-2 ring-white" : "ring-2 ring-ink") : ""}`}>

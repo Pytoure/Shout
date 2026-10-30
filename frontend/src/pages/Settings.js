@@ -139,8 +139,8 @@ export default function Settings() {
 
         <div className="mt-3 rounded-2xl border border-line p-4">
           <Toggle
-            label={t("Check-in quotidien")}
-            description={t("Un rappel doux pour noter ton humeur, à l'heure de ton choix")}
+            label={t("Vibe du jour")}
+            description={t("Un petit rappel pour donner ta vibe, à l'heure de ton choix")}
             checked={prefs.checkin}
             onChange={(v) => setPref("checkin", v)}
           />

@@ -167,7 +167,7 @@ export default function ChatConfie() {
   const leave = () => {
     socket?.emit("leaveChat", { roomId });
     confideRoom.clear();
-    navigate("/meconfier", { replace: true });
+    navigate("/tchatche", { replace: true });
   };
 
   // Signaler : le pair est signalé et bloqué, la conversation se termine.
@@ -177,23 +177,23 @@ export default function ChatConfie() {
       if (err || !res?.ok) return toast.error(t("Le signalement n'a pas pu être envoyé, réessaie"));
       toast(t("Merci. Cette personne a été signalée et bloquée."));
       confideRoom.clear();
-      navigate("/meconfier", { replace: true });
+      navigate("/tchatche", { replace: true });
     });
   };
 
   const newChat = () => {
     confideRoom.clear();
-    navigate("/meconfier", { replace: true });
+    navigate("/tchatche", { replace: true });
   };
 
-  if (!room) return <Navigate to="/meconfier" replace />;
+  if (!room) return <Navigate to="/tchatche" replace />;
 
   return (
     <div className="flex h-screen-d flex-col bg-bg">
       {/* En-tête */}
       <header className="glass z-20 border-b border-line pt-safe">
         <div className="mx-auto flex h-[60px] max-w-3xl items-center gap-2 px-2">
-          <button className="icon-btn" onClick={() => navigate("/meconfier")} aria-label={t("Retour")}><ArrowLeft size={22} /></button>
+          <button className="icon-btn" onClick={() => navigate("/tchatche")} aria-label={t("Retour")}><ArrowLeft size={22} /></button>
           {peer ? (
             <Avatar user={peer} size="md" />
           ) : (
@@ -218,7 +218,7 @@ export default function ChatConfie() {
             <span className="flex h-20 w-20 items-center justify-center rounded-full text-4xl" style={{ backgroundColor: `${emotion.color}1f` }}>🎭</span>
             <p className="mt-3 font-display text-lg font-bold">{t("Vous êtes connectés")}</p>
             <p className="mt-1 text-[14px] text-muted">
-              {t("Vous ressentez tous les deux : {emotion}. Soyez bienveillants l'un envers l'autre.", { emotion: `${emotion.emoji} ${emotion.label.toLowerCase()}` })}
+              {t("Vous êtes tous les deux en mode {emotion}. Restez cool l'un avec l'autre 🤝", { emotion: `${emotion.emoji} ${emotion.label.toLowerCase()}` })}
             </p>
             <p className="mt-3 flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 text-[12px] text-muted">
               <Clock3 size={13} /> {t("Messages effacés après 24 h")}
@@ -300,7 +300,7 @@ export default function ChatConfie() {
           {ended && (
             <div className="mx-auto my-6 flex max-w-sm flex-col items-center rounded-2xl border border-line p-5 text-center">
               <p className="font-semibold">{t("L'autre personne a quitté la conversation")}</p>
-              <p className="mt-1 text-[14px] text-muted">{t("Merci d'avoir partagé ce moment. Prends soin de toi 💛")}</p>
+              <p className="mt-1 text-[14px] text-muted">{t("Merci pour la tchatche. Prends soin de toi ✌️")}</p>
               <button className="btn btn-primary btn-md mt-4" onClick={newChat}>{t("Nouvelle conversation")}</button>
             </div>
           )}

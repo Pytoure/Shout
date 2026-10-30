@@ -140,8 +140,8 @@ export default function Content() {
           <option value="reported">{t("Signalés")}</option>
         </select>
         {type === "shout" && (
-          <select className="input h-9 w-auto py-0 text-[13px]" value={emotion} onChange={(e) => set({ emotion: e.target.value })} aria-label={t("Émotion")}>
-            <option value="">{t("Toutes les émotions")}</option>
+          <select className="input h-9 w-auto py-0 text-[13px]" value={emotion} onChange={(e) => set({ emotion: e.target.value })} aria-label={t("Vibe")}>
+            <option value="">{t("Toutes les vibes")}</option>
             {EMOTIONS.map((em) => (
               <option key={em.key} value={em.key}>{em.emoji} {em.label}</option>
             ))}
