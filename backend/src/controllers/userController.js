@@ -3,6 +3,7 @@ const { uploadBuffer } = require("../config/cloudinary");
 const { notify } = require("../utils/notify");
 const { getHiddenUserIds } = require("../services/blocks");
 const { safeZone } = require("../services/time");
+const { privacyOf } = require("../services/directMessages");
 const { asyncHandler, HttpError, isValidId } = require("../utils/http");
 
 // --- Mon profil ---
@@ -11,6 +12,7 @@ const settingsOf = (user) => ({
   timezone: user.timezone,
   dmPolicy: user.dmPolicy,
   notificationPrefs: user.notificationPrefs,
+  privacy: privacyOf(user),
 });
 
 exports.getMe = asyncHandler(async (req, res) => {
@@ -31,7 +33,7 @@ exports.getMe = asyncHandler(async (req, res) => {
 exports.updateSettings = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user.id);
   if (!user) throw new HttpError(404, "Utilisateur introuvable");
-  const { language, timezone, dmPolicy, notificationPrefs } = req.body;
+  const { language, timezone, dmPolicy, notificationPrefs, privacy } = req.body;
 
   if (language && User.LANGUAGES.includes(language)) user.language = language;
   if (timezone) user.timezone = safeZone(timezone);
@@ -45,7 +47,13 @@ exports.updateSettings = asyncHandler(async (req, res) => {
       if (time.test(notificationPrefs[k] || "")) user.notificationPrefs[k] = notificationPrefs[k];
     });
   }
+  if (privacy && typeof privacy === "object") {
+    ["readReceipts", "showPresence"].forEach((k) => {
+      if (typeof privacy[k] === "boolean") user.set(`privacy.${k}`, privacy[k]);
+    });
+  }
   await user.save();
+  if (typeof privacy?.showPresence === "boolean") require("../socket").setPresencePrivacy(user._id, privacy.showPresence);
   res.json({ settings: settingsOf(user) });
 });
 

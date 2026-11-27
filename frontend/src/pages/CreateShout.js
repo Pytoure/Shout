@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import EmotionPicker from "../components/mood/EmotionPicker";
 import { useLocation, useNavigate } from "react-router-dom";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -13,7 +14,7 @@ import { useAuth } from "../context/AuthContext";
 import useRecorder from "../hooks/useRecorder";
 import { shoutsApi } from "../lib/api";
 import { enqueue } from "../lib/outbox";
-import { CATEGORIES, EMOTIONS, SHOUT_MAX_CHARS, getEmotion } from "../lib/constants";
+import { CATEGORIES, SHOUT_MAX_CHARS, getEmotion } from "../lib/constants";
 import { formatDuration } from "../lib/format";
 import { t } from "../i18n";
 
@@ -235,22 +236,7 @@ export default function CreateShout() {
             <h2 className="mb-2.5 text-[13px] font-semibold uppercase tracking-wide text-muted">
               {t("Ta vibe")} {!emotion && <span className="normal-case tracking-normal text-danger">· {t("requis")}</span>}
             </h2>
-            <div className="flex flex-wrap gap-2">
-              {EMOTIONS.map((e) => {
-                const active = emotion === e.key;
-                return (
-                  <button
-                    key={e.key}
-                    onClick={() => setEmotion(e.key)}
-                    className="chip"
-                    style={active ? { backgroundColor: e.color, borderColor: e.color, color: "#fff" } : undefined}
-                    aria-pressed={active}
-                  >
-                    <span aria-hidden="true">{e.emoji}</span> {e.label}
-                  </button>
-                );
-              })}
-            </div>
+            <EmotionPicker variant="chips" isActive={(k) => emotion === k} onSelect={setEmotion} />
           </section>
 
           {/* Catégorie */}

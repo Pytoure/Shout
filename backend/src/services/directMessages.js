@@ -33,4 +33,22 @@ function parseMedia(raw, cloudName = process.env.CLOUD_NAME) {
   };
 }
 
-module.exports = { VOICE_PREVIEW, MEDIA_PREVIEW, messagePreview, parseMedia };
+// Réglages par défaut quand un compte n'a jamais touché à sa confidentialité.
+const privacyOf = (user) => ({
+  readReceipts: user?.privacy?.readReceipts !== false,
+  showPresence: user?.privacy?.showPresence !== false,
+});
+
+/** Confirmations visibles par `me` sur ses messages : la lecture n'apparaît que si les deux l'acceptent. */
+function receiptView(me, other, { readAt = null, deliveredAt = null } = {}) {
+  const share = privacyOf(me).readReceipts && privacyOf(other).readReceipts;
+  return { readAt: share ? readAt : null, deliveredAt: deliveredAt || readAt || null, readReceipts: share };
+}
+
+/** Présence de `other` vue par `me` : null si l'un des deux la masque. */
+function presenceView(me, other, { online = false, lastSeenAt = null } = {}) {
+  if (!privacyOf(me).showPresence || !privacyOf(other).showPresence) return null;
+  return { online: Boolean(online), lastSeenAt: online ? null : lastSeenAt || null };
+}
+
+module.exports = { VOICE_PREVIEW, MEDIA_PREVIEW, messagePreview, parseMedia, privacyOf, receiptView, presenceView };

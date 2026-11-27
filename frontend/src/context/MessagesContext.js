@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { conversationsApi } from "../lib/api";
 import { useAuth } from "./AuthContext";
-import { useSocketEvent } from "./SocketContext";
+import { useSocket, useSocketEvent } from "./SocketContext";
 
 const MessagesContext = createContext({ unread: 0, requests: 0, refresh: () => {} });
 
@@ -10,6 +10,7 @@ export const MessagesProvider = ({ children }) => {
   const { isAuthenticated, user } = useAuth();
   const [counts, setCounts] = useState({ unread: 0, requests: 0 });
   const [activeConversation, setActiveConversation] = useState(null);
+  const { socket } = useSocket();
 
   const refresh = useCallback(() => {
     if (!isAuthenticated) return;
@@ -22,8 +23,10 @@ export const MessagesProvider = ({ children }) => {
   }, [isAuthenticated, refresh]);
 
   useSocketEvent("dm:message", ({ conversationId, message }) => {
-    if (message.sender === user?._id || conversationId === activeConversation) return;
-    refresh();
+    if (message.sender === user?._id) return;
+    // Le message est arrivé sur cet appareil : l'expéditeur voit ✓✓ (où que l'on soit dans l'app).
+    socket?.emit("dm:delivered", { conversationId });
+    if (conversationId !== activeConversation) refresh();
   });
   useSocketEvent("dm:accepted", refresh);
   useSocketEvent("connect", refresh);

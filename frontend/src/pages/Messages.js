@@ -14,6 +14,7 @@ import { t } from "../i18n";
 import { conversationsApi } from "../lib/api";
 import { readCache, writeCache } from "../lib/cache";
 import { timeAgo } from "../lib/format";
+import MessageStatus, { messageStatus } from "../components/messages/MessageStatus";
 
 // Aperçu traduit du dernier message (vocal, photo, vidéo ou texte).
 const preview = (last) => {
@@ -30,6 +31,9 @@ function Row({ conv, me }) {
     <Link to={`/messages/${conv._id}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-surface-2/60">
       <div className="relative">
         <Avatar user={conv.other} size="lg" className="!h-14 !w-14" />
+        {conv.presence?.online && (
+          <span className="absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full bg-success ring-2 ring-bg" aria-label={t("en ligne")} />
+        )}
         {conv.origin === "confide" && (
           <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-surface text-[11px] ring-2 ring-bg" title={t("Rencontré·e via Tchatche")}>🎭</span>
         )}
@@ -38,7 +42,16 @@ function Row({ conv, me }) {
         <p className={`truncate text-[15px] ${unread ? "font-bold" : "font-semibold"}`}>{conv.other?.username || t("Compte supprimé")}</p>
         <p className={`truncate text-[14px] ${unread ? "font-semibold text-ink" : "text-muted"}`}>
           {conv.lastMessage
-            ? `${mine ? t("Toi : ") : ""}${preview(conv.lastMessage)}`
+            ? (
+              <>
+                {mine && (
+                  <span className="mr-1 inline-block align-[-3px]">
+                    <MessageStatus status={messageStatus({ createdAt: conv.lastMessage.at }, conv.receipts || {})} />
+                  </span>
+                )}
+                {`${mine ? t("Toi : ") : ""}${preview(conv.lastMessage)}`}
+              </>
+            )
             : conv.pendingMine
             ? t("Demande envoyée")
             : t("Dis bonjour 👋")}
@@ -91,6 +104,16 @@ export default function Messages() {
     });
   });
   useSocketEvent("dm:accepted", load);
+  const bump = ({ conversationId, readAt, deliveredAt }) =>
+    setItems((list) =>
+      list?.map((c) =>
+        c._id === conversationId && c.receipts
+          ? { ...c, receipts: { ...c.receipts, readAt: readAt || c.receipts.readAt, deliveredAt: deliveredAt || readAt || c.receipts.deliveredAt } }
+          : c
+      )
+    );
+  useSocketEvent("dm:read", bump);
+  useSocketEvent("dm:delivered", bump);
 
   return (
     <AppShell>

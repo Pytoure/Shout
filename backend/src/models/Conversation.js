@@ -16,6 +16,9 @@ const conversationSchema = new mongoose.Schema(
       media: { type: String, enum: ["image", "video", null], default: null },
     },
     unread: { type: Map, of: Number, default: {} },
+    // Par participant : jusqu'où les messages de l'autre sont arrivés sur son appareil / ont été lus.
+    deliveredAt: { type: Map, of: Date, default: {} },
+    readAt: { type: Map, of: Date, default: {} },
     // Conversation masquée de la boîte de réception (jusqu'au prochain message)
     hiddenFor: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
   },

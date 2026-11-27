@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowUp, Ban, Copy, CornerUpLeft, EyeOff, Flag, ImagePlus, R
 import { toast } from "react-toastify";
 import EmojiPicker from "../components/messages/EmojiPicker";
 import MediaBubble from "../components/messages/MediaBubble";
+import MessageStatus, { latest, messageStatus } from "../components/messages/MessageStatus";
 import SwipeReply from "../components/messages/SwipeReply";
 import ReportSheet from "../components/safety/ReportSheet";
 import AudioPlayer from "../components/shout/AudioPlayer";
@@ -20,7 +21,7 @@ import { conversationsApi, usersApi } from "../lib/api";
 import { readCache, writeCache } from "../lib/cache";
 import { sendOrQueue } from "../lib/outbox";
 import { MEDIA_LIMITS, SOURCE_IMAGE_LIMIT, uploadMedia } from "../lib/cloudinaryUpload";
-import { clockTime, relativeDay } from "../lib/format";
+import { clockTime, lastSeenLabel, relativeDay } from "../lib/format";
 import { playSound } from "../lib/sound";
 
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
@@ -75,7 +76,9 @@ export default function Conversation() {
   const [error, setError] = useState(null);
   const [input, setInput] = useState("");
   const [peerTyping, setPeerTyping] = useState(false);
-  const [seenAt, setSeenAt] = useState(null);
+  const [receipts, setReceipts] = useState({}); // { readAt, deliveredAt } de l'autre personne
+  const [presence, setPresence] = useState(null); // { online, lastSeenAt } ou null si masquée
+  const presencePeer = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirm, setConfirm] = useState(null); // block | hide
   const [reportOpen, setReportOpen] = useState(false);
@@ -110,6 +113,8 @@ export default function Conversation() {
       .then(([c, page]) => {
         if (!alive) return;
         setConv(c);
+        setReceipts((r) => ({ readAt: latest(r.readAt, c.receipts?.readAt), deliveredAt: latest(r.deliveredAt, c.receipts?.deliveredAt) }));
+        if (c.presence !== undefined) setPresence((p) => p || c.presence);
         setMessages((prev) => [...page.items, ...prev.filter((m) => m.pending || m.queued)]);
         setCursor(page.nextCursor);
         writeCache(`conv:${id}`, { conv: c, messages: page.items.slice(-50) });
@@ -149,7 +154,34 @@ export default function Conversation() {
     }
   });
   useSocketEvent("dm:typing", ({ conversationId, isTyping }) => conversationId === id && setPeerTyping(isTyping));
-  useSocketEvent("dm:read", ({ conversationId, readAt }) => conversationId === id && setSeenAt(readAt));
+  const bumpReceipts = ({ conversationId, readAt, deliveredAt }) => {
+    if (conversationId !== id) return;
+    setReceipts((r) => ({ readAt: latest(r.readAt, readAt), deliveredAt: latest(latest(r.deliveredAt, deliveredAt), readAt) }));
+  };
+  useSocketEvent("dm:read", bumpReceipts);
+  useSocketEvent("dm:delivered", bumpReceipts);
+
+  // Présence de l'autre personne : « en ligne » / « vu·e à … », mise à jour en direct.
+  const watchPresence = useCallback(() => {
+    if (!socket?.connected) return;
+    socket.emit("presence:watch", { conversationId: id }, (res) => {
+      if (!res?.ok) return;
+      presencePeer.current = res.userId;
+      setPresence(res.presence);
+    });
+  }, [socket, id]);
+  useEffect(() => {
+    watchPresence();
+    return () => {
+      if (presencePeer.current) socket?.emit("presence:unwatch", { userId: presencePeer.current });
+      presencePeer.current = null;
+    };
+  }, [watchPresence, socket]);
+  useSocketEvent("connect", watchPresence);
+  useSocketEvent("presence", (p) => {
+    if (p.userId !== presencePeer.current) return;
+    setPresence(p.hidden ? null : { online: p.online, lastSeenAt: p.lastSeenAt });
+  });
   useSocketEvent("dm:accepted", ({ conversationId }) => conversationId === id && setConv((c) => ({ ...c, status: "active", pendingMine: false })));
 
   useLayoutEffect(() => {
@@ -213,7 +245,6 @@ export default function Conversation() {
     stickToBottom.current = true;
     setMessages((list) => [...list, msg]);
     setReplyTo(null);
-    setSeenAt(null);
     if (msg.file) uploadAndDeliver(msg);
     else deliver(msg);
   };
@@ -365,7 +396,6 @@ export default function Conversation() {
   }
 
   const other = conv?.other;
-  const lastMineIndex = messages.map((m) => m.sender).lastIndexOf(me);
 
   return (
     <div className="flex h-screen-d flex-col bg-bg">
@@ -374,11 +404,24 @@ export default function Conversation() {
           <button className="icon-btn" onClick={() => navigate("/messages")} aria-label={t("Retour")}><ArrowLeft size={22} /></button>
           {other && (
             <Link to={`/u/${other._id}`} className="flex min-w-0 flex-1 items-center gap-2.5">
-              <Avatar user={other} size="md" />
+              <span className="relative shrink-0">
+                <Avatar user={other} size="md" />
+                {presence?.online && <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-success ring-2 ring-bg" aria-hidden />}
+              </span>
               <span className="min-w-0">
                 <span className="block truncate text-[16px] font-bold leading-tight">{other.username}</span>
                 <span className="block truncate text-[13px] text-muted">
-                  {peerTyping ? <span className="text-accent">{t("en train d'écrire…")}</span> : conv.origin === "confide" ? `🎭 ${t("Rencontré·e via Tchatche")}` : t("Voir le profil")}
+                  {peerTyping ? (
+                    <span className="text-accent">{t("en train d'écrire…")}</span>
+                  ) : presence?.online ? (
+                    <span className="font-medium text-success">{t("en ligne")}</span>
+                  ) : presence?.lastSeenAt ? (
+                    lastSeenLabel(presence.lastSeenAt)
+                  ) : conv.origin === "confide" ? (
+                    `🎭 ${t("Rencontré·e via Tchatche")}`
+                  ) : (
+                    t("Voir le profil")
+                  )}
                 </span>
               </span>
             </Link>
@@ -423,7 +466,7 @@ export default function Conversation() {
             return (
               <React.Fragment key={m.clientId || m._id}>
                 {newDay && <p className="my-3 text-center text-[12px] font-medium text-subtle">{relativeDay(m.createdAt)}</p>}
-                <SwipeReply onReply={() => startReply(m)} disabled={m.pending || m.failed} className={first ? "mt-2" : ""}>
+                <SwipeReply onReply={() => startReply(m)} onLongPress={() => setActiveMsg(m._id)} disabled={m.pending || m.failed} className={first ? "mt-2" : ""}>
                 <div id={`msg-${m._id}`} className={`group flex items-end gap-2 ${mine ? "flex-row-reverse" : ""}`}>
                   {!mine && <div className="w-7 shrink-0">{last && <Avatar user={other} size="xs" className="!h-7 !w-7" />}</div>}
                   <div className={`flex min-w-0 max-w-[78%] flex-col ${mine ? "items-end" : "items-start"}`}>
@@ -480,8 +523,9 @@ export default function Conversation() {
                       </button>
                     ) : (
                       last && activeMsg !== m._id && (
-                        <span className="mt-1 px-1 text-[11px] text-subtle">
-                          {m.queued ? t("En attente de réseau") : m.uploading ? t("Envoi du média…") : m.pending ? t("Envoi…") : i === lastMineIndex && seenAt ? t("Vu") : clockTime(m.createdAt)}
+                        <span className="mt-1 flex items-center gap-1 px-1 text-[11px] text-subtle">
+                          {m.queued ? t("En attente de réseau") : m.uploading ? t("Envoi du média…") : m.pending ? t("Envoi…") : clockTime(m.createdAt)}
+                          {mine && !m.queued && !m.uploading && <MessageStatus status={messageStatus(m, receipts)} />}
                         </span>
                       )
                     )}

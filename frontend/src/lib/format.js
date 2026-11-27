@@ -35,6 +35,19 @@ export function clockTime(date) {
   return new Date(date).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
 }
 
+/** « vu·e aujourd'hui à 14:32 », « vu·e hier à 09:05 », puis le jour ou la date (jours calendaires). */
+export function lastSeenLabel(date, now = new Date()) {
+  const d = new Date(date);
+  if (isNaN(d)) return "";
+  const midnight = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((midnight(now) - midnight(d)) / 86400000);
+  const time = clockTime(d);
+  if (days <= 0) return t("vu·e aujourd'hui à {time}", { time });
+  if (days === 1) return t("vu·e hier à {time}", { time });
+  if (days < 7) return t("vu·e {day} à {time}", { day: d.toLocaleDateString(locale, { weekday: "long" }), time });
+  return t("vu·e le {date}", { date: d.toLocaleDateString(locale, { day: "numeric", month: "long" }) });
+}
+
 // 1 234 → « 1,2 k », 1 200 000 → « 1,2 M »
 export function compactNumber(n = 0) {
   if (n < 1000) return String(n);
