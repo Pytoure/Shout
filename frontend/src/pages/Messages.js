@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { MessageSquarePlus, Send } from "lucide-react";
@@ -30,7 +30,7 @@ function Row({ conv, me }) {
         <p className={`truncate text-[15px] ${unread ? "font-bold" : "font-semibold"}`}>{conv.other?.username || t("Compte supprimé")}</p>
         <p className={`truncate text-[14px] ${unread ? "font-semibold text-ink" : "text-muted"}`}>
           {conv.lastMessage
-            ? `${mine ? t("Toi : ") : ""}${conv.lastMessage.text}`
+            ? `${mine ? t("Toi : ") : ""}${conv.lastMessage.audio ? t("🎤 Message vocal") : conv.lastMessage.text}`
             : conv.pendingMine
             ? t("Demande envoyée")
             : t("Dis bonjour 👋")}
@@ -48,6 +48,8 @@ export default function Messages() {
   const { requests, refresh: refreshBadge } = useMessages();
   const [box, setBox] = useState("primary");
   const [items, setItems] = useState(() => readCache("inbox:primary")?.data || null);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
 
   const load = useCallback(() => {
     conversationsApi
@@ -65,7 +67,21 @@ export default function Messages() {
     refreshBadge();
   }, [box, load, refreshBadge]);
 
-  useSocketEvent("dm:message", load);
+  // Mise à jour immédiate de la liste à partir de l'événement, sans attendre un rechargement.
+  useSocketEvent("dm:message", ({ conversationId, message }) => {
+    if (!itemsRef.current?.some((c) => c._id === conversationId)) return load();
+    const mine = message.sender === user?._id;
+    setItems((list) => {
+      const conv = list?.find((c) => c._id === conversationId);
+      if (!conv) return list;
+      const updated = {
+        ...conv,
+        lastMessage: { text: message.text, audio: Boolean(message.audio && !message.text), sender: message.sender, at: message.createdAt },
+        unread: mine ? conv.unread : (conv.unread || 0) + 1,
+      };
+      return [updated, ...list.filter((c) => c._id !== conversationId)];
+    });
+  });
   useSocketEvent("dm:accepted", load);
 
   return (

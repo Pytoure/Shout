@@ -6,6 +6,8 @@ const { emitToUser } = require("../socket");
 const { pushDirectMessage } = require("../utils/notify");
 const { canStartConversation, isMinor, MAX_PENDING_REQUEST_MESSAGES } = require("../services/policy");
 const { isBlockedBetween } = require("../services/blocks");
+const { parseVoice } = require("../services/voice");
+const { messagePreview } = require("../services/directMessages");
 const { asyncHandler, HttpError, isValidId, parsePagination } = require("../utils/http");
 
 const REASON_MESSAGES = {
@@ -27,7 +29,9 @@ function formatConversation(conv, me) {
     isRequest: o.status === "request" && o.requestedBy?.toString() !== me,
     pendingMine: o.status === "request" && o.requestedBy?.toString() === me,
     other: other && other.username ? { _id: other._id, username: other.username, avatar: other.avatar } : null,
-    lastMessage: o.lastMessage?.at ? { text: o.lastMessage.text, sender: o.lastMessage.sender, at: o.lastMessage.at } : null,
+    lastMessage: o.lastMessage?.at
+      ? { text: o.lastMessage.text, sender: o.lastMessage.sender, at: o.lastMessage.at, audio: Boolean(o.lastMessage.audio) }
+      : null,
     unread: (o.unread instanceof Map ? o.unread.get(me) : o.unread?.[me]) || 0,
     updatedAt: o.updatedAt,
   };
@@ -123,23 +127,46 @@ exports.listMessages = asyncHandler(async (req, res) => {
   res.json({ items, nextCursor: hasMore ? items[0].createdAt : null });
 });
 
-/** Ajoute un message (utilisé par l'API et par la continuité des confidences). */
-async function appendMessage(conv, senderId, text, { notifyPush = true } = {}) {
-  const message = await Message.create({ conversation: conv._id, sender: senderId, text });
+/**
+ * Ajoute un message (utilisé par l'API et par la continuité des confidences).
+ * Le message et la conversation sont écrits en parallèle (un seul aller-retour MongoDB)
+ * puis le temps réel part immédiatement : c'est ce qui rend l'affichage instantané.
+ */
+async function appendMessage(conv, senderId, text, { notifyPush = true, voice = null, replyTo = null, clientId = null } = {}) {
   const other = otherOf(conv, senderId);
   const otherId = (other._id || other).toString();
+  const message = new Message({
+    conversation: conv._id,
+    sender: senderId,
+    text: text || "",
+    audio: voice?.audio || null,
+    audioDuration: voice?.audioDuration || null,
+    replyTo,
+    createdAt: new Date(),
+  });
+  await message.validate(); // validation locale avant toute écriture
 
-  conv.lastMessage = { text: text.slice(0, 140), sender: senderId, at: message.createdAt };
-  conv.unread.set(otherId, (conv.unread.get(otherId) || 0) + 1);
-  conv.hiddenFor = [];
-  await conv.save();
+  const preview = messagePreview(message);
+  const set = {
+    lastMessage: { text: preview, sender: senderId, at: message.createdAt, audio: Boolean(message.audio) },
+    hiddenFor: [],
+  };
+  // Réponse à une demande : la conversation devient active dans la même écriture.
+  if (conv.isModified("status")) Object.assign(set, { status: conv.status, requestedBy: conv.requestedBy });
+  await Promise.all([
+    message.save(),
+    Conversation.updateOne({ _id: conv._id }, { $set: set, $inc: { [`unread.${otherId}`]: 1 } }),
+  ]);
 
-  const payload = { conversationId: conv._id.toString(), message: message.toObject() };
+  const payload = { conversationId: conv._id.toString(), message: { ...message.toObject(), clientId } };
   emitToUser(otherId, "dm:message", payload);
   emitToUser(senderId.toString(), "dm:message", payload);
   if (notifyPush) {
-    const sender = await User.findById(senderId).select("username").lean();
-    pushDirectMessage(otherId, sender, conv._id, text.slice(0, 120));
+    User.findById(senderId)
+      .select("username")
+      .lean()
+      .then((sender) => sender && pushDirectMessage(otherId, sender, conv._id, messagePreview(message, 120)))
+      .catch((err) => console.error("❌ pushDirectMessage:", err.message));
   }
   return message;
 }
@@ -147,17 +174,29 @@ exports.appendMessage = appendMessage;
 
 exports.sendMessage = asyncHandler(async (req, res) => {
   const me = req.user.id;
-  const text = (req.body.text || "").trim();
-  if (!text) throw new HttpError(400, "Message vide");
+  const text = typeof req.body.text === "string" ? req.body.text.trim() : "";
+  const voice = parseVoice(req.body);
+  if (voice?.error) throw new HttpError(400, voice.error);
+  if (!text && !voice) throw new HttpError(400, "Message vide");
   if (text.length > 2000) throw new HttpError(400, "2000 caractères maximum");
+  const clientId = typeof req.body.clientId === "string" ? req.body.clientId.slice(0, 64) : null;
+  const replyId = isValidId(req.body.replyTo) ? req.body.replyTo : null;
 
   const conv = await loadConversation(req.params.id, me);
   const other = otherOf(conv, me);
-  if (await isBlockedBetween(me, other._id)) throw new HttpError(403, REASON_MESSAGES.blocked);
+  const mustCount = conv.status === "request" && conv.requestedBy?.toString() === me;
+
+  // Vérifications indépendantes lancées ensemble pour ne pas cumuler les allers-retours.
+  const [blocked, sent, quoted] = await Promise.all([
+    isBlockedBetween(me, other._id),
+    mustCount ? Message.countDocuments({ conversation: conv._id, sender: me }) : 0,
+    replyId ? Message.findOne({ _id: replyId, conversation: conv._id }).select("sender text audio").lean() : null,
+  ]);
+  if (blocked) throw new HttpError(403, REASON_MESSAGES.blocked);
+  if (replyId && !quoted) throw new HttpError(404, "Message introuvable");
 
   if (conv.status === "request") {
-    if (conv.requestedBy?.toString() === me) {
-      const sent = await Message.countDocuments({ conversation: conv._id, sender: me });
+    if (mustCount) {
       if (sent >= MAX_PENDING_REQUEST_MESSAGES) {
         throw new HttpError(403, "Attends que cette personne accepte ta demande pour envoyer d'autres messages");
       }
@@ -168,8 +207,11 @@ exports.sendMessage = asyncHandler(async (req, res) => {
     }
   }
 
-  const message = await appendMessage(conv, me, text);
-  res.status(201).json(message);
+  const replyTo = quoted
+    ? { _id: quoted._id, sender: quoted.sender, text: messagePreview({ text: quoted.text }, 200), audio: Boolean(quoted.audio) }
+    : null;
+  const message = await appendMessage(conv, me, text, { voice, replyTo, clientId });
+  res.status(201).json({ ...message.toObject(), clientId });
 });
 
 exports.acceptRequest = asyncHandler(async (req, res) => {

@@ -987,5 +987,12 @@ const EN = {
   "Plusieurs médias": "Multiple items",
   "Impossible de lire ce fichier sur ton appareil. S'il est stocké dans le cloud (Google Photos, iCloud…), télécharge-le d'abord sur ton téléphone, puis réessaie.": "Can't read this file on your device. If it's stored in the cloud (Google Photos, iCloud…), download it to your phone first, then try again.",
   "Météo": "Weather",
+  "🎤 Message vocal": "🎤 Voice message",
+  "Réponse à {name}": "Replying to {name}",
+  "Réponse à toi-même": "Replying to yourself",
+  "Ce message est plus ancien que l'historique affiché": "This message is older than the loaded history",
+  "Copier": "Copy",
+  "Copié": "Copied",
+  "Toi": "You",
 };
 export default EN;
