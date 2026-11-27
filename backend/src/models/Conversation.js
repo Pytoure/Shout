@@ -13,6 +13,7 @@ const conversationSchema = new mongoose.Schema(
       sender: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
       at: { type: Date, default: null },
       audio: { type: Boolean, default: false },
+      media: { type: String, enum: ["image", "video", null], default: null },
     },
     unread: { type: Map, of: Number, default: {} },
     // Conversation masquée de la boîte de réception (jusqu'au prochain message)
