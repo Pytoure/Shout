@@ -37,6 +37,14 @@ const userSchema = new mongoose.Schema(
     timezone: { type: String, default: "UTC" },
     // Qui peut m'écrire en privé : tout le monde (via demandes), les personnes que je suis, personne.
     dmPolicy: { type: String, enum: ["everyone", "following", "none"], default: "everyone" },
+    // Confidentialité de la messagerie, réciproque comme sur WhatsApp : qui masque ses confirmations
+    // de lecture (ou sa présence) ne voit pas non plus celles des autres.
+    privacy: {
+      readReceipts: { type: Boolean, default: true },
+      showPresence: { type: Boolean, default: true },
+    },
+    // Dernière fois que l'app était ouverte au premier plan (« vu·e à … »).
+    lastSeenAt: { type: Date, default: null },
 
     notificationPrefs: {
       reactions: { type: Boolean, default: true },

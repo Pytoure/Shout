@@ -3,12 +3,13 @@ import { Link, useNavigate } from "react-router-dom";
 import { Lock } from "lucide-react";
 import { toast } from "react-toastify";
 import AppShell from "../components/layout/AppShell";
+import EmotionPicker from "../components/mood/EmotionPicker";
 import PageHeader from "../components/layout/PageHeader";
 import Spinner from "../components/ui/Spinner";
 import { locale, t } from "../i18n";
 import { moodApi } from "../lib/api";
 import { sendOrQueue } from "../lib/outbox";
-import { EMOTIONS, getEmotion } from "../lib/constants";
+import { getEmotion } from "../lib/constants";
 
 export default function Checkin() {
   const navigate = useNavigate();
@@ -60,23 +61,7 @@ export default function Checkin() {
           {t("Un mot, une vibe : c'est tout ce qu'il faut.")}
         </p>
 
-        <div className="mt-6 grid grid-cols-3 gap-2 sm:grid-cols-5">
-          {EMOTIONS.map((e) => {
-            const active = emotion === e.key;
-            return (
-              <button
-                key={e.key}
-                onClick={() => setEmotion(e.key)}
-                aria-pressed={active}
-                className={`flex flex-col items-center gap-1 rounded-2xl border p-3 transition active:scale-95 ${active ? "shadow-card" : "border-line hover:bg-surface-2"}`}
-                style={active ? { borderColor: e.color, backgroundColor: `${e.color}14` } : undefined}
-              >
-                <span className="text-[28px]">{e.emoji}</span>
-                <span className="text-[12px] font-semibold" style={active ? { color: e.color } : undefined}>{e.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <EmotionPicker className="mt-6" isActive={(k) => emotion === k} onSelect={setEmotion} />
 
         <label className="label mt-6" htmlFor="note">{t("Un mot pour toi (facultatif)")}</label>
         <textarea

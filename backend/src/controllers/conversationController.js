@@ -2,12 +2,12 @@
 const Conversation = require("../models/Conversation");
 const Message = require("../models/Message");
 const User = require("../models/User");
-const { emitToUser } = require("../socket");
+const { emitToUser, isActive } = require("../socket");
 const { pushDirectMessage } = require("../utils/notify");
 const { canStartConversation, isMinor, MAX_PENDING_REQUEST_MESSAGES } = require("../services/policy");
 const { isBlockedBetween } = require("../services/blocks");
 const { parseVoice } = require("../services/voice");
-const { messagePreview, parseMedia } = require("../services/directMessages");
+const { messagePreview, parseMedia, receiptView, presenceView } = require("../services/directMessages");
 const { asyncHandler, HttpError, isValidId, parsePagination } = require("../utils/http");
 
 const REASON_MESSAGES = {
@@ -17,11 +17,18 @@ const REASON_MESSAGES = {
   following_only: "Cette personne n'accepte que les messages des personnes qu'elle suit",
 };
 
+// Champs des participants : profil public + ce qu'il faut pour la confidentialité (jamais renvoyé tel quel).
+const PARTICIPANT_FIELDS = "username avatar privacy lastSeenAt";
+const viewerOf = (me) => User.findById(me).select("privacy").lean();
+const mapGet = (m, key) => (m instanceof Map ? m.get(key) : m?.[key]) || null;
+
 const otherOf = (conv, me) => conv.participants.find((p) => (p._id || p).toString() !== me);
 
-function formatConversation(conv, me) {
+/** @param viewer le compte qui regarde (pour ses réglages de confidentialité) */
+function formatConversation(conv, me, viewer) {
   const o = conv.toObject ? conv.toObject() : conv;
   const other = otherOf(o, me);
+  const otherId = other?._id?.toString();
   return {
     _id: o._id,
     status: o.status,
@@ -32,14 +39,17 @@ function formatConversation(conv, me) {
     lastMessage: o.lastMessage?.at
       ? { text: o.lastMessage.text, sender: o.lastMessage.sender, at: o.lastMessage.at, audio: Boolean(o.lastMessage.audio), media: o.lastMessage.media || null }
       : null,
-    unread: (o.unread instanceof Map ? o.unread.get(me) : o.unread?.[me]) || 0,
+    unread: mapGet(o.unread, me) || 0,
+    // Jusqu'où l'autre a reçu / lu mes messages (✓✓ gris / bleu).
+    receipts: other?.username ? receiptView(viewer, other, { readAt: mapGet(o.readAt, otherId), deliveredAt: mapGet(o.deliveredAt, otherId) }) : null,
+    presence: other?.username ? presenceView(viewer, other, { online: isActive(otherId), lastSeenAt: other.lastSeenAt }) : null,
     updatedAt: o.updatedAt,
   };
 }
 
 async function loadConversation(id, me) {
   if (!isValidId(id)) throw new HttpError(404, "Conversation introuvable");
-  const conv = await Conversation.findOne({ _id: id, participants: me }).populate("participants", "username avatar");
+  const conv = await Conversation.findOne({ _id: id, participants: me }).populate("participants", PARTICIPANT_FIELDS);
   if (!conv) throw new HttpError(404, "Conversation introuvable");
   return conv;
 }
@@ -54,8 +64,11 @@ exports.listConversations = asyncHandler(async (req, res) => {
       : { participants: me, $or: [{ status: "active" }, { status: "request", requestedBy: me }] };
   filter.hiddenFor = { $ne: me };
 
-  const convs = await Conversation.find(filter).sort({ updatedAt: -1 }).limit(100).populate("participants", "username avatar");
-  res.json(convs.map((c) => formatConversation(c, me)));
+  const [convs, viewer] = await Promise.all([
+    Conversation.find(filter).sort({ updatedAt: -1 }).limit(100).populate("participants", PARTICIPANT_FIELDS),
+    viewerOf(me),
+  ]);
+  res.json(convs.map((c) => formatConversation(c, me, viewer)));
 });
 
 exports.unreadSummary = asyncHandler(async (req, res) => {
@@ -76,13 +89,13 @@ exports.startConversation = asyncHandler(async (req, res) => {
   const { userId } = req.body;
   if (!isValidId(userId) || userId === me) throw new HttpError(400, "Destinataire invalide");
 
-  const existing = await Conversation.findOne({ participants: { $all: [me, userId], $size: 2 } }).populate("participants", "username avatar");
+  const existing = await Conversation.findOne({ participants: { $all: [me, userId], $size: 2 } }).populate("participants", PARTICIPANT_FIELDS);
   if (existing) {
     if (existing.hiddenFor.some((h) => h.toString() === me)) {
       existing.hiddenFor = existing.hiddenFor.filter((h) => h.toString() !== me);
       await existing.save();
     }
-    return res.json(formatConversation(existing, me));
+    return res.json(formatConversation(existing, me, await viewerOf(me)));
   }
 
   const [sender, recipient] = await Promise.all([
@@ -106,13 +119,13 @@ exports.startConversation = asyncHandler(async (req, res) => {
     status: decision.status,
     requestedBy: decision.status === "request" ? me : null,
   });
-  await conv.populate("participants", "username avatar");
-  res.status(201).json(formatConversation(conv, me));
+  await conv.populate("participants", PARTICIPANT_FIELDS);
+  res.status(201).json(formatConversation(conv, me, await viewerOf(me)));
 });
 
 exports.getConversation = asyncHandler(async (req, res) => {
-  const conv = await loadConversation(req.params.id, req.user.id);
-  res.json(formatConversation(conv, req.user.id));
+  const [conv, viewer] = await Promise.all([loadConversation(req.params.id, req.user.id), viewerOf(req.user.id)]);
+  res.json(formatConversation(conv, req.user.id, viewer));
 });
 
 // ---------------- Messages ----------------
@@ -226,7 +239,7 @@ exports.acceptRequest = asyncHandler(async (req, res) => {
   await conv.save();
   const other = otherOf(conv, req.user.id);
   emitToUser(other._id.toString(), "dm:accepted", { conversationId: conv._id.toString() });
-  res.json(formatConversation(conv, req.user.id));
+  res.json(formatConversation(conv, req.user.id, await viewerOf(req.user.id)));
 });
 
 // Refuser une demande la supprime ; sinon on masque simplement la conversation pour soi.
@@ -245,10 +258,17 @@ exports.removeConversation = asyncHandler(async (req, res) => {
 
 exports.markRead = asyncHandler(async (req, res) => {
   const me = req.user.id;
-  const conv = await loadConversation(req.params.id, me);
-  conv.unread.set(me, 0);
-  await conv.save();
+  const [conv, viewer] = await Promise.all([loadConversation(req.params.id, me), viewerOf(me)]);
+  const at = new Date();
+  // Lu implique distribué. Écriture atomique : pas de conflit avec un message qui arrive en même temps.
+  await Conversation.updateOne(
+    { _id: conv._id },
+    { $set: { [`unread.${me}`]: 0 }, $max: { [`readAt.${me}`]: at, [`deliveredAt.${me}`]: at } }
+  );
   const other = otherOf(conv, me);
-  emitToUser(other._id.toString(), "dm:read", { conversationId: conv._id.toString(), readAt: new Date() });
+  const otherId = other._id.toString();
+  // Confirmations de lecture réciproques : rien n'est envoyé si l'un des deux les a désactivées.
+  const { readAt } = receiptView(other, viewer, { readAt: at });
+  emitToUser(otherId, readAt ? "dm:read" : "dm:delivered", { conversationId: conv._id.toString(), readAt, deliveredAt: at });
   res.json({ ok: true });
 });

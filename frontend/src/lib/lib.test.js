@@ -1,8 +1,16 @@
 import { applyReaction } from "../hooks/useShoutActions";
-import { compactNumber, formatDuration, timeAgo } from "./format";
+import { compactNumber, formatDuration, lastSeenLabel, timeAgo } from "./format";
 import { htmlToText, sanitizeHtml } from "./sanitize";
 
 describe("format", () => {
+  it("« vu·e à » suit les jours du calendrier, pas des tranches de 24 h", () => {
+    const now = new Date(2026, 10, 27, 0, 30);
+    expect(lastSeenLabel(new Date(2026, 10, 27, 0, 10), now)).toMatch(/aujourd'hui|today/);
+    expect(lastSeenLabel(new Date(2026, 10, 26, 23, 50), now)).toMatch(/hier|yesterday/);
+    expect(lastSeenLabel(new Date(2026, 10, 1, 12, 0), now)).toMatch(/le|on/);
+    expect(lastSeenLabel("pas une date")).toBe("");
+  });
+
   it("affiche des durées relatives courtes", () => {
     expect(timeAgo(new Date())).toBe("à l'instant");
     expect(timeAgo(new Date(Date.now() - 5 * 60000))).toBe("5 min");

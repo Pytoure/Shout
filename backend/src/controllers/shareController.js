@@ -18,6 +18,8 @@ const EMOTION_UI = {
   nostalgie: ["Nostalgie", "#c084fc"], stress: ["Stress", "#f97316"], jalousie: ["Jalousie", "#84cc16"], tristesse: ["Tristesse", "#3b82f6"],
   coeur_brise: ["Cœur brisé", "#ef4444"], solitude: ["Solitude", "#64748b"], colere: ["Colère", "#dc2626"], peur: ["Peur", "#6366f1"],
   degout: ["Dégoût", "#16a34a"], depression: ["Au plus bas", "#475569"], autre: ["Autre", "#8b98a5"],
+  calme: ["Apaisé·e", "#0ea5e9"], neutre: ["Ni bien ni mal", "#94a3b8"], mitige: ["Partagé·e", "#a78bfa"],
+  flou: ["Dans le flou", "#9ca3af"], fatigue: ["Fatigué·e", "#a8a29e"],
 };
 const emotionUi = (k) => EMOTION_UI[k] || EMOTION_UI.autre;
 const BOTS = /facebookexternalhit|facebot|whatsapp|twitterbot|telegrambot|slackbot|linkedinbot|discordbot|pinterest|instagram|snapchat|skypeuripreview|applebot|googlebot|bingbot|redditbot|embedly|iframely|vkshare|mastodon|signal|bluesky|cardyb/i;

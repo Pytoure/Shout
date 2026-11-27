@@ -32,3 +32,24 @@ test("média joint : uniquement notre compte Cloudinary, dimensions bornées", (
   assert.ok(parseMedia({ url, type: "pdf" }, "demo").error);
   assert.ok(parseMedia({ url }, undefined).error);
 });
+
+test("confirmations de lecture : réciproques, la distribution reste visible", () => {
+  const { receiptView } = require("../src/services/directMessages");
+  const read = new Date("2026-01-01T10:00:00Z");
+  const delivered = new Date("2026-01-01T09:00:00Z");
+  const on = {};
+  const off = { privacy: { readReceipts: false } };
+  assert.deepEqual(receiptView(on, on, { readAt: read, deliveredAt: delivered }), { readAt: read, deliveredAt: delivered, readReceipts: true });
+  assert.equal(receiptView(off, on, { readAt: read }).readAt, null); // je les masque : je ne vois pas celles des autres
+  assert.equal(receiptView(on, off, { readAt: read }).readAt, null);
+  assert.equal(receiptView(on, off, { readAt: read }).deliveredAt, read); // lu implique distribué
+});
+
+test("présence : masquée si l'un des deux la cache, « vu à » seulement hors ligne", () => {
+  const { presenceView } = require("../src/services/directMessages");
+  const seen = new Date("2026-01-01T10:00:00Z");
+  assert.deepEqual(presenceView({}, {}, { online: true, lastSeenAt: seen }), { online: true, lastSeenAt: null });
+  assert.deepEqual(presenceView({}, {}, { online: false, lastSeenAt: seen }), { online: false, lastSeenAt: seen });
+  assert.equal(presenceView({ privacy: { showPresence: false } }, {}, { online: true }), null);
+  assert.equal(presenceView({}, { privacy: { showPresence: false } }, { online: true }), null);
+});

@@ -3,10 +3,11 @@ import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronRight, HeartHandshake, Lock, MessagesSquare, ShieldCheck, Timer, UsersRound } from "lucide-react";
 import AppShell from "../components/layout/AppShell";
+import EmotionPicker from "../components/mood/EmotionPicker";
 import PageHeader from "../components/layout/PageHeader";
 import { useSocket, useSocketEvent } from "../context/SocketContext";
 import { confideRoom } from "../lib/confideRoom";
-import { EMOTIONS, getEmotion } from "../lib/constants";
+import { getEmotion } from "../lib/constants";
 import { formatDuration } from "../lib/format";
 import { playSound, vibrate } from "../lib/sound";
 import { t } from "../i18n";
@@ -115,23 +116,7 @@ export default function MeConfier() {
               </p>
             </div>
 
-            <div className="mt-8 grid grid-cols-3 gap-2 sm:grid-cols-5">
-              {EMOTIONS.map((e) => {
-                const active = emotion === e.key;
-                return (
-                  <button
-                    key={e.key}
-                    onClick={() => setEmotion(e.key)}
-                    aria-pressed={active}
-                    className={`flex flex-col items-center gap-1 rounded-2xl border p-3 transition active:scale-95 ${active ? "shadow-card" : "border-line hover:bg-surface-2"}`}
-                    style={active ? { borderColor: e.color, backgroundColor: `${e.color}14` } : undefined}
-                  >
-                    <span className="text-[28px]">{e.emoji}</span>
-                    <span className="text-[12px] font-semibold" style={active ? { color: e.color } : undefined}>{e.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <EmotionPicker className="mt-8" isActive={(k) => emotion === k} onSelect={setEmotion} />
 
             <div className="mt-8">
               <span className="label">{t("Je préfère parler avec")}</span>

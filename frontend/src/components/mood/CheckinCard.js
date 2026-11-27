@@ -7,7 +7,7 @@ import { moodApi, shoutsApi } from "../../lib/api";
 import { sendOrQueue } from "../../lib/outbox";
 import { EMOTIONS, getEmotion } from "../../lib/constants";
 
-const QUICK = ["joie", "amour", "humour", "stress", "tristesse", "solitude", "colere", "nostalgie"];
+const QUICK = ["joie", "calme", "neutre", "mitige", "fatigue", "stress", "tristesse", "solitude"];
 const dismissKey = () => `checkin:dismissed:${new Date().toDateString()}`;
 
 /** Check-in d'humeur en un geste, en haut du fil (privé, une fois par jour). */

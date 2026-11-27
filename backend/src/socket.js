@@ -5,11 +5,13 @@ const User = require("./models/User");
 const ConfideMessage = require("./models/ConfideMessage");
 const { allowedOrigins } = require("./config/env");
 const { accountBlock } = require("./services/accountStatus");
+const { presenceView } = require("./services/directMessages");
 
 let io = null;
 
 const onlineUsers = new Map(); // userId -> Set<socketId>
 const visibleSockets = new Map(); // userId -> Set<socketId> des onglets au premier plan
+const presenceHidden = new Set(); // comptes qui masquent leur présence (cache des réglages)
 const waitingQueue = new Map(); // userId -> { userId, gender, preferredGender, emotion, since }
 const activeRooms = new Map(); // roomId -> { members: [idA, idB], emotion, revealed: Set<userId> }
 const userRoom = new Map(); // userId -> roomId
@@ -27,10 +29,44 @@ const isOnline = (userId) => onlineUsers.has(userId?.toString());
 const isActive = (userId) => (visibleSockets.get(userId?.toString())?.size || 0) > 0;
 
 function setVisible(userId, socketId, visible) {
+  const before = isActive(userId);
   if (!visibleSockets.has(userId)) visibleSockets.set(userId, new Set());
   const set = visibleSockets.get(userId);
   visible ? set.add(socketId) : set.delete(socketId);
   if (!set.size) visibleSockets.delete(userId);
+  const after = isActive(userId);
+  if (before !== after) onPresenceChange(userId, after);
+}
+
+// « En ligne » = l'app est ouverte au premier plan. Les personnes qui regardent une conversation
+// avec cet utilisateur (salle presence:<id>) sont prévenues aussitôt.
+function onPresenceChange(userId, online) {
+  const at = new Date();
+  if (!online) User.updateOne({ _id: userId }, { $set: { lastSeenAt: at } }).catch((err) => console.error("❌ lastSeenAt:", err.message));
+  if (io && !presenceHidden.has(userId)) io.to(`presence:${userId}`).emit("presence", { userId, online, lastSeenAt: online ? null : at });
+}
+
+/** Réglage de présence modifié : cache mis à jour et observateurs prévenus. */
+function setPresencePrivacy(userId, showPresence) {
+  const id = userId.toString();
+  if (showPresence) presenceHidden.delete(id);
+  else presenceHidden.add(id);
+  if (!io) return;
+  if (!showPresence) io.to(`presence:${id}`).emit("presence", { userId: id, hidden: true });
+  else io.to(`presence:${id}`).emit("presence", { userId: id, online: isActive(id), lastSeenAt: null });
+}
+
+// À la connexion : les messages en attente sont désormais distribués sur un appareil (✓✓ gris).
+async function markAllDelivered(userId) {
+  const Conversation = require("./models/Conversation");
+  const convs = await Conversation.find({ participants: userId, [`unread.${userId}`]: { $gt: 0 } }).select("participants").lean();
+  if (!convs.length) return;
+  const at = new Date();
+  await Conversation.updateMany({ _id: { $in: convs.map((c) => c._id) } }, { $max: { [`deliveredAt.${userId}`]: at } });
+  convs.forEach((c) => {
+    const peer = c.participants.map(String).find((p) => p !== userId);
+    if (peer) emitToUser(peer, "dm:delivered", { conversationId: c._id.toString(), deliveredAt: at });
+  });
 }
 
 const isCompatible = (a, b) => {
@@ -117,8 +153,10 @@ function initializeSocket(server) {
       const token = socket.handshake.auth?.token;
       if (!token) return next(new Error("unauthorized"));
       const { id } = jwt.verify(token, process.env.JWT_SECRET);
-      const user = await User.findById(id).select("_id username avatar gender status suspendedUntil");
+      const user = await User.findById(id).select("_id username avatar gender status suspendedUntil privacy");
       if (!user || accountBlock(user)) return next(new Error("unauthorized"));
+      if (user.privacy?.showPresence === false) presenceHidden.add(user._id.toString());
+      else presenceHidden.delete(user._id.toString());
       socket.user = {
         id: user._id.toString(),
         username: user.username,
@@ -138,6 +176,7 @@ function initializeSocket(server) {
     onlineUsers.get(me.id).add(socket.id);
     setVisible(me.id, socket.id, socket.handshake.auth?.visible !== false);
     socket.on("presence", ({ visible } = {}) => setVisible(me.id, socket.id, Boolean(visible)));
+    markAllDelivered(me.id).catch((err) => console.error("❌ markAllDelivered:", err.message));
 
     // Reprise d'une conversation en cours (rafraîchissement, reconnexion mobile).
     const currentRoom = roomOf(me.id);
@@ -316,6 +355,37 @@ function initializeSocket(server) {
       if (otherId) emitToUser(otherId, "dm:typing", { conversationId, isTyping: !!isTyping });
     });
 
+    // Message reçu par l'appareil : la personne qui l'a envoyé voit ✓✓.
+    socket.on("dm:delivered", async ({ conversationId } = {}) => {
+      try {
+        const otherId = await conversationPeer(conversationId, me.id);
+        if (!otherId) return;
+        const at = new Date();
+        await require("./models/Conversation").updateOne({ _id: conversationId }, { $max: { [`deliveredAt.${me.id}`]: at } });
+        emitToUser(otherId, "dm:delivered", { conversationId, deliveredAt: at });
+      } catch (err) {
+        console.error("❌ dm:delivered:", err.message);
+      }
+    });
+
+    // Présence de l'autre personne d'une conversation (« en ligne », « vu·e à … »).
+    socket.on("presence:watch", async ({ conversationId } = {}, ack) => {
+      const reply = typeof ack === "function" ? ack : () => {};
+      try {
+        const otherId = await conversationPeer(conversationId, me.id);
+        if (!otherId) return reply({ ok: false });
+        const users = await User.find({ _id: { $in: [me.id, otherId] } }).select("privacy lastSeenAt").lean();
+        const byId = Object.fromEntries(users.map((u) => [u._id.toString(), u]));
+        const view = presenceView(byId[me.id], byId[otherId], { online: isActive(otherId), lastSeenAt: byId[otherId]?.lastSeenAt });
+        if (view) socket.join(`presence:${otherId}`);
+        reply({ ok: true, userId: otherId, presence: view });
+      } catch (err) {
+        console.error("❌ presence:watch:", err.message);
+        reply({ ok: false });
+      }
+    });
+    socket.on("presence:unwatch", ({ userId } = {}) => typeof userId === "string" && socket.leave(`presence:${userId}`));
+
     // Présence des cercles : recalculée quand l'onglet se ferme.
     socket.on("disconnecting", () => {
       const circles = [...socket.rooms].filter((r) => r.startsWith("circle:")).map((r) => r.slice(7));
@@ -394,4 +464,4 @@ function realtimeStats() {
   };
 }
 
-module.exports = { initializeSocket, getIo, emitToUser, isOnline, isActive, isRoomMember, getRoom, disconnectUser, realtimeStats, circleOnline };
+module.exports = { initializeSocket, getIo, emitToUser, isOnline, isActive, setPresencePrivacy, isRoomMember, getRoom, disconnectUser, realtimeStats, circleOnline };

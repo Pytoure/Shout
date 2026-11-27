@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import EmotionPicker from "../components/mood/EmotionPicker";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, Camera, ChevronLeft, ChevronRight, ImagePlus, Layers, Plus, Star, X } from "lucide-react";
@@ -7,7 +8,6 @@ import Avatar from "../components/ui/Avatar";
 import { useAuth } from "../context/AuthContext";
 import { postsApi } from "../lib/api";
 import { MEDIA_LIMITS, SOURCE_IMAGE_LIMIT, uploadMedia } from "../lib/cloudinaryUpload";
-import { EMOTIONS } from "../lib/constants";
 import { t } from "../i18n";
 
 const MAX_FILES = 10;
@@ -305,18 +305,7 @@ export default function Upload() {
 
                   <div>
                     <h3 className="label">{t("Ambiance (3 max)")}</h3>
-                    <div className="flex flex-wrap gap-1.5">
-                      {EMOTIONS.map((e) => (
-                        <button
-                          key={e.key}
-                          onClick={() => toggleEmotion(e.key)}
-                          className="chip !px-3 !py-1 text-[13px]"
-                          style={emotions.includes(e.key) ? { backgroundColor: e.color, borderColor: e.color, color: "#fff" } : undefined}
-                        >
-                          {e.emoji} {e.label}
-                        </button>
-                      ))}
-                    </div>
+                    <EmotionPicker variant="chips" isActive={(k) => emotions.includes(k)} onSelect={toggleEmotion} />
                   </div>
 
                   <button className="btn btn-accent btn-lg w-full" onClick={publish} disabled={progress !== null}>

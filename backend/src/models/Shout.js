@@ -3,6 +3,8 @@ const mongoose = require("mongoose");
 const EMOTIONS = [
   "amour", "coeur_brise", "joie", "tristesse", "depression", "colere", "jalousie",
   "stress", "nostalgie", "solitude", "surprise", "humour", "peur", "degout", "autre",
+  // Vibes nuancées : quand on ne se sent ni bien ni mal, ou les deux à la fois.
+  "calme", "neutre", "mitige", "flou", "fatigue",
 ];
 const CATEGORIES = ["confession", "campus life", "humour", "quotidien", "amitié"];
 const REACTIONS = ["like", "empathie", "compassion", "soutien"];

@@ -64,6 +64,7 @@ export default function Settings() {
   const settings = user?.settings || {};
   const [prefs, setPrefs] = useState({ ...DEFAULT_PREFS, ...(settings.notificationPrefs || {}) });
   const [dmPolicy, setDmPolicy] = useState(settings.dmPolicy || "everyone");
+  const [privacy, setPrivacy] = useState({ readReceipts: true, showPresence: true, ...(settings.privacy || {}) });
   const [blocked, setBlocked] = useState(null);
   const [push, setPush] = useState(() => pushStatus());
   const [iosHelp, setIosHelp] = useState(false);
@@ -99,6 +100,11 @@ export default function Settings() {
     } catch (err) {
       toast.error(err.message);
     }
+  };
+
+  const setPrivacyPref = (key, value) => {
+    setPrivacy((p) => ({ ...p, [key]: value }));
+    save({ privacy: { [key]: value } });
   };
 
   const setPref = (key, value) => {
@@ -204,6 +210,21 @@ export default function Settings() {
             ? t("Pour ta sécurité, seules les personnes que tu suis et qui te suivent peuvent t'écrire.")
             : t("Les personnes que tu ne suis pas arrivent dans tes demandes de message.")}
         </p>
+      </Section>
+
+      <Section title={t("Confidentialité des messages")} description={t("Comme sur WhatsApp, ces réglages sont réciproques.")}>
+        <Toggle
+          label={t("Confirmations de lecture")}
+          description={t("Les ✓✓ bleus. Si tu les désactives, tu ne verras pas non plus quand les autres lisent tes messages.")}
+          checked={privacy.readReceipts}
+          onChange={(v) => setPrivacyPref("readReceipts", v)}
+        />
+        <Toggle
+          label={t("Statut en ligne")}
+          description={t("« En ligne » et « vu·e à … ». Si tu le masques, tu ne verras pas non plus celui des autres.")}
+          checked={privacy.showPresence}
+          onChange={(v) => setPrivacyPref("showPresence", v)}
+        />
       </Section>
 
       <Section title={t("Comptes bloqués")}>
