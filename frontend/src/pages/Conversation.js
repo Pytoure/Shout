@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowUp, Ban, EyeOff, Flag, RotateCcw, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowUp, Ban, Copy, CornerUpLeft, EyeOff, Flag, RotateCcw, UserRound, X } from "lucide-react";
 import { toast } from "react-toastify";
+import SwipeReply from "../components/messages/SwipeReply";
 import ReportSheet from "../components/safety/ReportSheet";
+import AudioPlayer from "../components/shout/AudioPlayer";
 import Avatar from "../components/ui/Avatar";
 import Confirm from "../components/ui/Confirm";
 import Sheet, { SheetAction } from "../components/ui/Sheet";
 import Spinner from "../components/ui/Spinner";
+import { MicButton, RecordingBar, useVoiceNote } from "../components/voice/VoiceNote";
 import { useAuth } from "../context/AuthContext";
 import { useMessages } from "../context/MessagesContext";
 import { useSocket, useSocketEvent } from "../context/SocketContext";
@@ -18,6 +21,18 @@ import { clockTime, relativeDay } from "../lib/format";
 import { playSound } from "../lib/sound";
 
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+
+// Aperçu d'un message cité (barre de réponse et bulle).
+const quoteText = (m) => (m.text ? m.text.replace(/\s+/g, " ").slice(0, 200) : m.audio ? t("🎤 Message vocal") : "");
+
+/** Ajoute un message reçu en temps réel en remplaçant sa version temporaire (évite les doublons). */
+function mergeIncoming(list, message) {
+  if (list.some((m) => m._id === message._id)) return list;
+  let tmp = message.clientId ? list.findIndex((m) => m.pending && m.clientId === message.clientId) : -1;
+  if (tmp === -1) tmp = list.findIndex((m) => m.pending && !m.audio && m.sender === message.sender && m.text === message.text);
+  if (tmp !== -1) return list.map((m, i) => (i === tmp ? { ...message, clientId: m.clientId } : m));
+  return [...list, message];
+}
 
 export default function Conversation() {
   const { id } = useParams();
@@ -36,6 +51,10 @@ export default function Conversation() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirm, setConfirm] = useState(null); // block | hide
   const [reportOpen, setReportOpen] = useState(false);
+  const [replyTo, setReplyTo] = useState(null); // message cité
+  const [activeMsg, setActiveMsg] = useState(null); // message dont les actions sont ouvertes
+  const [highlight, setHighlight] = useState(null);
+  const voice = useVoiceNote();
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
   const stickToBottom = useRef(true);
@@ -90,13 +109,7 @@ export default function Conversation() {
 
   useSocketEvent("dm:message", ({ conversationId, message }) => {
     if (conversationId !== id) return;
-    setMessages((list) => {
-      if (list.some((m) => m._id === message._id)) return list;
-      // Mon propre message revenu par le temps réel : on remplace la version temporaire.
-      const tmp = list.findIndex((m) => m.pending && m.sender === message.sender && m.text === message.text);
-      if (tmp !== -1) return list.map((m, i) => (i === tmp ? message : m));
-      return [...list, message];
-    });
+    setMessages((list) => mergeIncoming(list, message));
     if (message.sender !== me) {
       setPeerTyping(false);
       stickToBottom.current = true;
@@ -129,7 +142,10 @@ export default function Conversation() {
 
   const deliver = async (msg) => {
     try {
-      const { queued, data: saved } = await sendOrQueue({ method: "post", url: `/conversations/${id}/messages`, data: { text: msg.text } });
+      const data = { text: msg.text, clientId: msg.clientId };
+      if (msg.audio) Object.assign(data, { audio: msg.audio, audioDuration: msg.audioDuration });
+      if (msg.replyTo?._id) data.replyTo = msg.replyTo._id;
+      const { queued, data: saved } = await sendOrQueue({ method: "post", url: `/conversations/${id}/messages`, data });
       if (queued) {
         // Hors ligne : le message part tout seul au retour du réseau.
         setMessages((list) => list.map((m) => (m._id === msg._id ? { ...m, pending: true, queued: true } : m)));
@@ -139,7 +155,7 @@ export default function Conversation() {
         // Le temps réel a pu livrer le message avant la réponse HTTP : on évite le doublon.
         list.some((m) => m._id === saved._id)
           ? list.filter((m) => m._id !== msg._id)
-          : list.map((m) => (m._id === msg._id ? saved : m))
+          : list.map((m) => (m._id === msg._id ? { ...saved, clientId: msg.clientId } : m))
       );
       if (conv?.isRequest) setConv((c) => ({ ...c, isRequest: false, status: "active" }));
     } catch (err) {
@@ -148,17 +164,65 @@ export default function Conversation() {
     }
   };
 
+  const push = (fields) => {
+    const clientId = `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const msg = {
+      _id: clientId,
+      clientId,
+      sender: me,
+      text: "",
+      createdAt: new Date().toISOString(),
+      pending: true,
+      replyTo: replyTo ? { _id: replyTo._id, sender: replyTo.sender, text: quoteText(replyTo), audio: Boolean(replyTo.audio && !replyTo.text) } : null,
+      ...fields,
+    };
+    stickToBottom.current = true;
+    setMessages((list) => [...list, msg]);
+    setReplyTo(null);
+    setSeenAt(null);
+    deliver(msg);
+  };
+
   const send = () => {
     const text = input.trim();
     if (!text) return;
-    const msg = { _id: `tmp-${Date.now()}`, sender: me, text, createdAt: new Date().toISOString(), pending: true };
-    setMessages((list) => [...list, msg]);
     setInput("");
     clearTimeout(typingTimer.current);
     sendTyping(false);
-    setSeenAt(null);
-    deliver(msg);
+    push({ text });
     inputRef.current?.focus();
+  };
+
+  const sendVoice = async () => {
+    const note = await voice.send();
+    if (note) push(note);
+  };
+
+  const startReply = (m) => {
+    if (m.pending || m.failed) return;
+    setActiveMsg(null);
+    const el = scrollRef.current;
+    const nearBottom = el && el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    setReplyTo(m);
+    requestAnimationFrame(() => {
+      // La barre de réponse réduit la zone de lecture : on garde le dernier message visible.
+      if (nearBottom && el) el.scrollTop = el.scrollHeight;
+      inputRef.current?.focus();
+    });
+  };
+
+  const copyText = (m) => {
+    setActiveMsg(null);
+    navigator.clipboard?.writeText(m.text).then(() => toast(t("Copié"))).catch(() => {});
+  };
+
+  // Cliquer sur une citation ramène au message d'origine et le met en évidence.
+  const jumpTo = (msgId) => {
+    const el = document.getElementById(`msg-${msgId}`);
+    if (!el) return toast.info(t("Ce message est plus ancien que l'historique affiché"));
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setHighlight(msgId);
+    setTimeout(() => setHighlight((h) => (h === msgId ? null : h)), 1600);
   };
 
   const accept = async () => {
@@ -260,30 +324,80 @@ export default function Conversation() {
               !last && (mine ? "rounded-br-md" : "rounded-bl-md"),
             ].filter(Boolean).join(" ");
             return (
-              <React.Fragment key={m._id}>
+              <React.Fragment key={m.clientId || m._id}>
                 {newDay && <p className="my-3 text-center text-[12px] font-medium text-subtle">{relativeDay(m.createdAt)}</p>}
-                <div className={`flex items-end gap-2 ${mine ? "justify-end" : "justify-start"} ${first ? "mt-2" : ""}`}>
+                <SwipeReply onReply={() => startReply(m)} disabled={m.pending || m.failed} className={first ? "mt-2" : ""}>
+                <div id={`msg-${m._id}`} className={`group flex items-end gap-2 ${mine ? "flex-row-reverse" : ""}`}>
                   {!mine && <div className="w-7 shrink-0">{last && <Avatar user={other} size="xs" className="!h-7 !w-7" />}</div>}
-                  <div className={`flex max-w-[78%] flex-col ${mine ? "items-end" : "items-start"}`}>
+                  <div className={`flex min-w-0 max-w-[78%] flex-col ${mine ? "items-end" : "items-start"}`}>
+                    {m.replyTo && (
+                      <button
+                        type="button"
+                        onClick={() => jumpTo(m.replyTo._id)}
+                        className={`mb-0.5 max-w-full truncate rounded-2xl border-l-4 px-3 py-1.5 text-left text-[13px] ${mine ? "border-accent/60 bg-accent/10" : "border-subtle/60 bg-surface-2/70"} text-muted`}
+                      >
+                        <span className="block text-[12px] font-semibold text-ink">
+                          {m.replyTo.sender === me ? t("Toi") : other?.username}
+                        </span>
+                        <span className="block truncate">{m.replyTo.text || (m.replyTo.audio ? t("🎤 Message vocal") : "")}</span>
+                      </button>
+                    )}
                     <div
+                      role="button"
+                      tabIndex={0}
                       title={clockTime(m.createdAt)}
-                      className={`whitespace-pre-wrap break-words px-4 py-2.5 text-[15px] leading-snug ${radius} ${mine ? "bg-accent text-white" : "bg-surface-2 text-ink"} ${m.pending ? "opacity-70" : ""} ${m.failed ? "!bg-danger/80" : ""}`}
+                      onClick={() => {
+                        // Ne pas gêner une sélection de texte en cours.
+                        if (m.pending || window.getSelection?.().toString()) return;
+                        setActiveMsg(activeMsg === m._id ? null : m._id);
+                      }}
+                      onDoubleClick={(e) => { e.preventDefault(); window.getSelection?.().removeAllRanges(); startReply(m); }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") setActiveMsg(activeMsg === m._id ? null : m._id);
+                        if (e.key === "r" || e.key === "R") startReply(m);
+                      }}
+                      className={`whitespace-pre-wrap break-words text-[15px] leading-snug transition-shadow ${m.audio ? "p-1" : "px-4 py-2.5"} ${radius} ${mine ? "bg-accent text-white" : "bg-surface-2 text-ink"} ${m.pending ? "opacity-70" : ""} ${m.failed ? "!bg-danger/80" : ""} ${highlight === m._id ? "ring-4 ring-accent/40" : ""}`}
                     >
-                      {m.text}
+                      {m.audio ? (
+                        <AudioPlayer src={m.audio} duration={m.audioDuration} accent={mine ? "#1e40af" : undefined} className="!border-0 !bg-transparent min-w-[220px]" />
+                      ) : (
+                        m.text
+                      )}
                     </div>
+                    {activeMsg === m._id && (
+                      <div className="mt-1 flex gap-1">
+                        <button className="btn btn-sm btn-ghost gap-1 !px-2" onClick={() => startReply(m)}><CornerUpLeft size={13} /> {t("Répondre")}</button>
+                        {m.text && (
+                          <button className="btn btn-sm btn-ghost gap-1 !px-2" onClick={() => copyText(m)}><Copy size={13} /> {t("Copier")}</button>
+                        )}
+                      </div>
+                    )}
                     {m.failed ? (
                       <button onClick={() => { setMessages((l) => l.map((x) => (x._id === m._id ? { ...x, failed: false, pending: true } : x))); deliver(m); }} className="mt-1 flex items-center gap-1 text-[12px] font-medium text-danger">
                         <RotateCcw size={12} /> {t("Échec de l'envoi · Réessayer")}
                       </button>
                     ) : (
-                      last && (
+                      last && activeMsg !== m._id && (
                         <span className="mt-1 px-1 text-[11px] text-subtle">
                           {m.queued ? t("En attente de réseau") : m.pending ? t("Envoi…") : i === lastMineIndex && seenAt ? t("Vu") : clockTime(m.createdAt)}
                         </span>
                       )
                     )}
                   </div>
+                  {/* Bureau : bouton « Répondre » au survol */}
+                  {!m.pending && !m.failed && (
+                    <button
+                      type="button"
+                      onClick={() => startReply(m)}
+                      className="mb-1 hidden h-8 w-8 shrink-0 items-center justify-center self-center rounded-full text-muted opacity-0 transition hover:bg-surface-2 focus:opacity-100 group-hover:opacity-100 md:flex"
+                      aria-label={t("Répondre")}
+                      title={t("Répondre")}
+                    >
+                      <CornerUpLeft size={16} />
+                    </button>
+                  )}
                 </div>
+                </SwipeReply>
               </React.Fragment>
             );
           })}
@@ -314,30 +428,58 @@ export default function Conversation() {
             {conv.pendingMine && (
               <p className="px-4 pt-2 text-center text-[12px] text-subtle">{t("Demande envoyée · tu pourras écrire librement une fois acceptée")}</p>
             )}
+            {replyTo && (
+              <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 pt-2.5">
+                <CornerUpLeft size={16} className="shrink-0 text-accent" />
+                <div className="min-w-0 flex-1 border-l-4 border-accent/60 pl-3">
+                  <p className="text-[12px] font-semibold text-accent">
+                    {replyTo.sender === me ? t("Réponse à toi-même") : t("Réponse à {name}", { name: other?.username })}
+                  </p>
+                  <p className="truncate text-[13px] text-muted">{quoteText(replyTo)}</p>
+                </div>
+                <button type="button" className="icon-btn !h-8 !w-8" onClick={() => setReplyTo(null)} aria-label={t("Annuler la réponse")}>
+                  <X size={16} />
+                </button>
+              </div>
+            )}
             <form className="mx-auto flex max-w-3xl items-end gap-2 px-3 py-2.5" onSubmit={(e) => { e.preventDefault(); send(); }}>
-              <textarea
-                ref={inputRef}
-                rows={1}
-                value={input}
-                onChange={(e) => {
-                  setInput(e.target.value.slice(0, 2000));
-                  sendTyping(true);
-                  clearTimeout(typingTimer.current);
-                  typingTimer.current = setTimeout(() => sendTyping(false), 2000);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    send();
-                  }
-                }}
-                placeholder={t("Écris un message…")}
-                aria-label={t("Message")}
-                className="max-h-[140px] flex-1 resize-none rounded-3xl border border-line bg-surface-2/60 px-4 py-2.5 text-[15px] leading-snug placeholder:text-subtle focus:border-accent focus:outline-none"
-              />
-              <button type="submit" disabled={!input.trim()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-white transition active:scale-90 disabled:bg-surface-3 disabled:text-subtle" aria-label={t("Envoyer")}>
-                <ArrowUp size={20} strokeWidth={2.6} />
-              </button>
+              {voice.recording || voice.uploading ? (
+                <RecordingBar voice={voice} onSend={sendVoice} />
+              ) : (
+                <>
+                  <textarea
+                    ref={inputRef}
+                    rows={1}
+                    value={input}
+                    onChange={(e) => {
+                      setInput(e.target.value.slice(0, 2000));
+                      sendTyping(true);
+                      clearTimeout(typingTimer.current);
+                      typingTimer.current = setTimeout(() => sendTyping(false), 2000);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape" && replyTo) {
+                        e.preventDefault();
+                        setReplyTo(null);
+                      }
+                      if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        send();
+                      }
+                    }}
+                    placeholder={t("Écris un message…")}
+                    aria-label={t("Message")}
+                    className="max-h-[140px] flex-1 resize-none rounded-3xl border border-line bg-surface-2/60 px-4 py-2.5 text-[15px] leading-snug placeholder:text-subtle focus:border-accent focus:outline-none"
+                  />
+                  {input.trim() ? (
+                    <button type="submit" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-white transition active:scale-90" aria-label={t("Envoyer")}>
+                      <ArrowUp size={20} strokeWidth={2.6} />
+                    </button>
+                  ) : (
+                    <MicButton onClick={voice.start} />
+                  )}
+                </>
+              )}
             </form>
           </div>
         )
