@@ -7,7 +7,7 @@ const { pushDirectMessage } = require("../utils/notify");
 const { canStartConversation, isMinor, MAX_PENDING_REQUEST_MESSAGES } = require("../services/policy");
 const { isBlockedBetween } = require("../services/blocks");
 const { parseVoice } = require("../services/voice");
-const { messagePreview } = require("../services/directMessages");
+const { messagePreview, parseMedia } = require("../services/directMessages");
 const { asyncHandler, HttpError, isValidId, parsePagination } = require("../utils/http");
 
 const REASON_MESSAGES = {
@@ -30,7 +30,7 @@ function formatConversation(conv, me) {
     pendingMine: o.status === "request" && o.requestedBy?.toString() === me,
     other: other && other.username ? { _id: other._id, username: other.username, avatar: other.avatar } : null,
     lastMessage: o.lastMessage?.at
-      ? { text: o.lastMessage.text, sender: o.lastMessage.sender, at: o.lastMessage.at, audio: Boolean(o.lastMessage.audio) }
+      ? { text: o.lastMessage.text, sender: o.lastMessage.sender, at: o.lastMessage.at, audio: Boolean(o.lastMessage.audio), media: o.lastMessage.media || null }
       : null,
     unread: (o.unread instanceof Map ? o.unread.get(me) : o.unread?.[me]) || 0,
     updatedAt: o.updatedAt,
@@ -132,7 +132,7 @@ exports.listMessages = asyncHandler(async (req, res) => {
  * Le message et la conversation sont écrits en parallèle (un seul aller-retour MongoDB)
  * puis le temps réel part immédiatement : c'est ce qui rend l'affichage instantané.
  */
-async function appendMessage(conv, senderId, text, { notifyPush = true, voice = null, replyTo = null, clientId = null } = {}) {
+async function appendMessage(conv, senderId, text, { notifyPush = true, voice = null, media = null, replyTo = null, clientId = null } = {}) {
   const other = otherOf(conv, senderId);
   const otherId = (other._id || other).toString();
   const message = new Message({
@@ -141,6 +141,7 @@ async function appendMessage(conv, senderId, text, { notifyPush = true, voice = 
     text: text || "",
     audio: voice?.audio || null,
     audioDuration: voice?.audioDuration || null,
+    media,
     replyTo,
     createdAt: new Date(),
   });
@@ -148,7 +149,7 @@ async function appendMessage(conv, senderId, text, { notifyPush = true, voice = 
 
   const preview = messagePreview(message);
   const set = {
-    lastMessage: { text: preview, sender: senderId, at: message.createdAt, audio: Boolean(message.audio) },
+    lastMessage: { text: preview, sender: senderId, at: message.createdAt, audio: Boolean(message.audio), media: message.media?.type || null },
     hiddenFor: [],
   };
   // Réponse à une demande : la conversation devient active dans la même écriture.
@@ -177,7 +178,10 @@ exports.sendMessage = asyncHandler(async (req, res) => {
   const text = typeof req.body.text === "string" ? req.body.text.trim() : "";
   const voice = parseVoice(req.body);
   if (voice?.error) throw new HttpError(400, voice.error);
-  if (!text && !voice) throw new HttpError(400, "Message vide");
+  const media = parseMedia(req.body.media);
+  if (media?.error) throw new HttpError(400, media.error);
+  if (voice && media) throw new HttpError(400, "Données invalides");
+  if (!text && !voice && !media) throw new HttpError(400, "Message vide");
   if (text.length > 2000) throw new HttpError(400, "2000 caractères maximum");
   const clientId = typeof req.body.clientId === "string" ? req.body.clientId.slice(0, 64) : null;
   const replyId = isValidId(req.body.replyTo) ? req.body.replyTo : null;
@@ -190,7 +194,7 @@ exports.sendMessage = asyncHandler(async (req, res) => {
   const [blocked, sent, quoted] = await Promise.all([
     isBlockedBetween(me, other._id),
     mustCount ? Message.countDocuments({ conversation: conv._id, sender: me }) : 0,
-    replyId ? Message.findOne({ _id: replyId, conversation: conv._id }).select("sender text audio").lean() : null,
+    replyId ? Message.findOne({ _id: replyId, conversation: conv._id }).select("sender text audio media.type").lean() : null,
   ]);
   if (blocked) throw new HttpError(403, REASON_MESSAGES.blocked);
   if (replyId && !quoted) throw new HttpError(404, "Message introuvable");
@@ -208,9 +212,9 @@ exports.sendMessage = asyncHandler(async (req, res) => {
   }
 
   const replyTo = quoted
-    ? { _id: quoted._id, sender: quoted.sender, text: messagePreview({ text: quoted.text }, 200), audio: Boolean(quoted.audio) }
+    ? { _id: quoted._id, sender: quoted.sender, text: messagePreview({ text: quoted.text }, 200), audio: Boolean(quoted.audio), media: quoted.media?.type || null }
     : null;
-  const message = await appendMessage(conv, me, text, { voice, replyTo, clientId });
+  const message = await appendMessage(conv, me, text, { voice, media, replyTo, clientId });
   res.status(201).json({ ...message.toObject(), clientId });
 });
 

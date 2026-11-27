@@ -15,6 +15,14 @@ import { conversationsApi } from "../lib/api";
 import { readCache, writeCache } from "../lib/cache";
 import { timeAgo } from "../lib/format";
 
+// Aperçu traduit du dernier message (vocal, photo, vidéo ou texte).
+const preview = (last) => {
+  // Sans texte, le serveur enregistre une étiquette en français : on la traduit ici.
+  if (last.media && (!last.text || ["📷 Photo", "🎥 Vidéo"].includes(last.text))) return last.media === "video" ? t("🎥 Vidéo") : t("📷 Photo");
+  if (last.audio && (!last.text || last.text === "🎤 Message vocal")) return t("🎤 Message vocal");
+  return last.text;
+};
+
 function Row({ conv, me }) {
   const mine = conv.lastMessage?.sender === me;
   const unread = conv.unread > 0;
@@ -30,7 +38,7 @@ function Row({ conv, me }) {
         <p className={`truncate text-[15px] ${unread ? "font-bold" : "font-semibold"}`}>{conv.other?.username || t("Compte supprimé")}</p>
         <p className={`truncate text-[14px] ${unread ? "font-semibold text-ink" : "text-muted"}`}>
           {conv.lastMessage
-            ? `${mine ? t("Toi : ") : ""}${conv.lastMessage.audio ? t("🎤 Message vocal") : conv.lastMessage.text}`
+            ? `${mine ? t("Toi : ") : ""}${preview(conv.lastMessage)}`
             : conv.pendingMine
             ? t("Demande envoyée")
             : t("Dis bonjour 👋")}
@@ -76,7 +84,7 @@ export default function Messages() {
       if (!conv) return list;
       const updated = {
         ...conv,
-        lastMessage: { text: message.text, audio: Boolean(message.audio && !message.text), sender: message.sender, at: message.createdAt },
+        lastMessage: { text: message.text, audio: Boolean(message.audio), media: message.media?.type || null, sender: message.sender, at: message.createdAt },
         unread: mine ? conv.unread : (conv.unread || 0) + 1,
       };
       return [updated, ...list.filter((c) => c._id !== conversationId)];

@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowUp, Ban, Copy, CornerUpLeft, EyeOff, Flag, RotateCcw, UserRound, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, Ban, Copy, CornerUpLeft, EyeOff, Flag, ImagePlus, RotateCcw, Smile, UserRound, X } from "lucide-react";
 import { toast } from "react-toastify";
+import EmojiPicker from "../components/messages/EmojiPicker";
+import MediaBubble from "../components/messages/MediaBubble";
 import SwipeReply from "../components/messages/SwipeReply";
 import ReportSheet from "../components/safety/ReportSheet";
 import AudioPlayer from "../components/shout/AudioPlayer";
@@ -17,19 +19,45 @@ import { t } from "../i18n";
 import { conversationsApi, usersApi } from "../lib/api";
 import { readCache, writeCache } from "../lib/cache";
 import { sendOrQueue } from "../lib/outbox";
+import { MEDIA_LIMITS, SOURCE_IMAGE_LIMIT, uploadMedia } from "../lib/cloudinaryUpload";
 import { clockTime, relativeDay } from "../lib/format";
 import { playSound } from "../lib/sound";
 
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
 
 // Aperçu d'un message cité (barre de réponse et bulle).
-const quoteText = (m) => (m.text ? m.text.replace(/\s+/g, " ").slice(0, 200) : m.audio ? t("🎤 Message vocal") : "");
+const mediaLabel = (type) => (type === "video" ? t("🎥 Vidéo") : t("📷 Photo"));
+const quoteText = (m) => {
+  if (m.text) return m.text.replace(/\s+/g, " ").slice(0, 200);
+  const media = typeof m.media === "string" ? m.media : m.media?.type;
+  if (media) return mediaLabel(media);
+  return m.audio ? t("🎤 Message vocal") : "";
+};
+
+/** Dimensions d'une photo/vidéo locale, pour réserver la bonne place pendant l'envoi. */
+const readDims = (url, type) =>
+  new Promise((resolve) => {
+    const done = (w, h) => resolve(w && h ? { width: w, height: h } : {});
+    if (type === "video") {
+      const v = document.createElement("video");
+      v.preload = "metadata";
+      v.onloadedmetadata = () => done(v.videoWidth, v.videoHeight);
+      v.onerror = () => done();
+      v.src = url;
+    } else {
+      const img = new Image();
+      img.onload = () => done(img.naturalWidth, img.naturalHeight);
+      img.onerror = () => done();
+      img.src = url;
+    }
+    setTimeout(() => done(), 3000);
+  });
 
 /** Ajoute un message reçu en temps réel en remplaçant sa version temporaire (évite les doublons). */
 function mergeIncoming(list, message) {
   if (list.some((m) => m._id === message._id)) return list;
   let tmp = message.clientId ? list.findIndex((m) => m.pending && m.clientId === message.clientId) : -1;
-  if (tmp === -1) tmp = list.findIndex((m) => m.pending && !m.audio && m.sender === message.sender && m.text === message.text);
+  if (tmp === -1) tmp = list.findIndex((m) => m.pending && !m.audio && !m.media && m.sender === message.sender && m.text === message.text);
   if (tmp !== -1) return list.map((m, i) => (i === tmp ? { ...message, clientId: m.clientId } : m));
   return [...list, message];
 }
@@ -55,6 +83,9 @@ export default function Conversation() {
   const [activeMsg, setActiveMsg] = useState(null); // message dont les actions sont ouvertes
   const [highlight, setHighlight] = useState(null);
   const voice = useVoiceNote();
+  const [attachment, setAttachment] = useState(null); // { file, url, type, width, height } avant envoi
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const fileRef = useRef(null);
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
   const stickToBottom = useRef(true);
@@ -144,6 +175,7 @@ export default function Conversation() {
     try {
       const data = { text: msg.text, clientId: msg.clientId };
       if (msg.audio) Object.assign(data, { audio: msg.audio, audioDuration: msg.audioDuration });
+      if (msg.media) data.media = msg.media;
       if (msg.replyTo?._id) data.replyTo = msg.replyTo._id;
       const { queued, data: saved } = await sendOrQueue({ method: "post", url: `/conversations/${id}/messages`, data });
       if (queued) {
@@ -173,23 +205,88 @@ export default function Conversation() {
       text: "",
       createdAt: new Date().toISOString(),
       pending: true,
-      replyTo: replyTo ? { _id: replyTo._id, sender: replyTo.sender, text: quoteText(replyTo), audio: Boolean(replyTo.audio && !replyTo.text) } : null,
+      replyTo: replyTo
+        ? { _id: replyTo._id, sender: replyTo.sender, text: replyTo.text ? quoteText(replyTo) : "", audio: Boolean(replyTo.audio), media: replyTo.media?.type || null }
+        : null,
       ...fields,
     };
     stickToBottom.current = true;
     setMessages((list) => [...list, msg]);
     setReplyTo(null);
     setSeenAt(null);
-    deliver(msg);
+    if (msg.file) uploadAndDeliver(msg);
+    else deliver(msg);
+  };
+
+  // Photo/vidéo : envoi direct vers Cloudinary (avec progression), puis message.
+  const uploadAndDeliver = async (msg) => {
+    const patch = (fields) => setMessages((list) => list.map((m) => (m._id === msg._id ? { ...m, ...fields } : m)));
+    let last = -1;
+    try {
+      patch({ uploading: true, progress: 0, failed: false, pending: true });
+      const uploaded = await uploadMedia(msg.file, (sent, total) => {
+        const pct = total ? Math.floor((sent / total) * 100) : 0;
+        if (pct !== last) {
+          last = pct;
+          patch({ progress: pct / 100 });
+        }
+      }, msg.resume || (msg.resume = {}));
+      const media = { url: uploaded.url, type: uploaded.type, width: uploaded.width, height: uploaded.height, duration: uploaded.duration };
+      URL.revokeObjectURL(msg.media.url);
+      const ready = { ...msg, media, file: null, uploading: false, progress: null };
+      patch(ready);
+      await deliver(ready);
+    } catch (err) {
+      patch({ uploading: false, pending: false, failed: true });
+      toast.error(err.message);
+    }
+  };
+
+  const pickFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const type = file.type.startsWith("video") ? "video" : file.type.startsWith("image") ? "image" : null;
+    if (!type) return toast.error(t("Choisis une photo ou une vidéo"));
+    if (file.size > (type === "video" ? MEDIA_LIMITS.video : SOURCE_IMAGE_LIMIT)) return toast.error(t("Fichier trop volumineux pour être publié"));
+    if (attachment) URL.revokeObjectURL(attachment.url);
+    const url = URL.createObjectURL(file);
+    setAttachment({ file, url, type, ...(await readDims(url, type)) });
+    inputRef.current?.focus();
+  };
+
+  const clearAttachment = () => {
+    if (attachment) URL.revokeObjectURL(attachment.url);
+    setAttachment(null);
+  };
+
+  // Insère l'emoji à la position du curseur.
+  const insertEmoji = (emoji) => {
+    const el = inputRef.current;
+    const start = el?.selectionStart ?? input.length;
+    const end = el?.selectionEnd ?? input.length;
+    const next = (input.slice(0, start) + emoji + input.slice(end)).slice(0, 2000);
+    setInput(next);
+    requestAnimationFrame(() => {
+      if (!el) return;
+      el.selectionStart = el.selectionEnd = start + emoji.length;
+      // Sur ordinateur on garde le focus ; sur mobile, cela ouvrirait le clavier par-dessus le sélecteur.
+      if (window.matchMedia?.("(pointer: fine)").matches) el.focus();
+    });
   };
 
   const send = () => {
     const text = input.trim();
-    if (!text) return;
+    if (!text && !attachment) return;
     setInput("");
+    setEmojiOpen(false);
     clearTimeout(typingTimer.current);
     sendTyping(false);
-    push({ text });
+    if (attachment) {
+      const { file, url, type, width, height } = attachment;
+      setAttachment(null); // l'URL locale sert d'aperçu jusqu'à la fin de l'envoi
+      push({ text, file, media: { url, type, width, height, local: true }, uploading: true, progress: 0 });
+    } else push({ text });
     inputRef.current?.focus();
   };
 
@@ -339,7 +436,7 @@ export default function Conversation() {
                         <span className="block text-[12px] font-semibold text-ink">
                           {m.replyTo.sender === me ? t("Toi") : other?.username}
                         </span>
-                        <span className="block truncate">{m.replyTo.text || (m.replyTo.audio ? t("🎤 Message vocal") : "")}</span>
+                        <span className="block truncate">{quoteText(m.replyTo)}</span>
                       </button>
                     )}
                     <div
@@ -356,9 +453,14 @@ export default function Conversation() {
                         if (e.key === "Enter") setActiveMsg(activeMsg === m._id ? null : m._id);
                         if (e.key === "r" || e.key === "R") startReply(m);
                       }}
-                      className={`whitespace-pre-wrap break-words text-[15px] leading-snug transition-shadow ${m.audio ? "p-1" : "px-4 py-2.5"} ${radius} ${mine ? "bg-accent text-white" : "bg-surface-2 text-ink"} ${m.pending ? "opacity-70" : ""} ${m.failed ? "!bg-danger/80" : ""} ${highlight === m._id ? "ring-4 ring-accent/40" : ""}`}
+                      className={`whitespace-pre-wrap break-words text-[15px] leading-snug transition-shadow ${m.audio || m.media ? "p-1" : "px-4 py-2.5"} ${radius} ${mine ? "bg-accent text-white" : "bg-surface-2 text-ink"} ${m.pending ? "opacity-70" : ""} ${m.failed ? "!bg-danger/80" : ""} ${highlight === m._id ? "ring-4 ring-accent/40" : ""}`}
                     >
-                      {m.audio ? (
+                      {m.media ? (
+                        <>
+                          <MediaBubble media={m.media} progress={m.uploading ? m.progress || 0 : null} className="rounded-[20px]" />
+                          {m.text && <p className="max-w-[240px] px-3 pb-1.5 pt-2 sm:max-w-[280px]">{m.text}</p>}
+                        </>
+                      ) : m.audio ? (
                         <AudioPlayer src={m.audio} duration={m.audioDuration} accent={mine ? "#1e40af" : undefined} className="!border-0 !bg-transparent min-w-[220px]" />
                       ) : (
                         m.text
@@ -373,13 +475,13 @@ export default function Conversation() {
                       </div>
                     )}
                     {m.failed ? (
-                      <button onClick={() => { setMessages((l) => l.map((x) => (x._id === m._id ? { ...x, failed: false, pending: true } : x))); deliver(m); }} className="mt-1 flex items-center gap-1 text-[12px] font-medium text-danger">
+                      <button onClick={() => { setMessages((l) => l.map((x) => (x._id === m._id ? { ...x, failed: false, pending: true } : x))); m.file ? uploadAndDeliver(m) : deliver(m); }} className="mt-1 flex items-center gap-1 text-[12px] font-medium text-danger">
                         <RotateCcw size={12} /> {t("Échec de l'envoi · Réessayer")}
                       </button>
                     ) : (
                       last && activeMsg !== m._id && (
                         <span className="mt-1 px-1 text-[11px] text-subtle">
-                          {m.queued ? t("En attente de réseau") : m.pending ? t("Envoi…") : i === lastMineIndex && seenAt ? t("Vu") : clockTime(m.createdAt)}
+                          {m.queued ? t("En attente de réseau") : m.uploading ? t("Envoi du média…") : m.pending ? t("Envoi…") : i === lastMineIndex && seenAt ? t("Vu") : clockTime(m.createdAt)}
                         </span>
                       )
                     )}
@@ -424,7 +526,7 @@ export default function Conversation() {
         </div>
       ) : (
         conv && (
-          <div className="border-t border-line bg-bg pb-safe">
+          <div className="relative border-t border-line bg-bg pb-safe">
             {conv.pendingMine && (
               <p className="px-4 pt-2 text-center text-[12px] text-subtle">{t("Demande envoyée · tu pourras écrire librement une fois acceptée")}</p>
             )}
@@ -442,11 +544,51 @@ export default function Conversation() {
                 </button>
               </div>
             )}
-            <form className="mx-auto flex max-w-3xl items-end gap-2 px-3 py-2.5" onSubmit={(e) => { e.preventDefault(); send(); }}>
+            {attachment && (
+              <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 pt-2.5">
+                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-surface-3">
+                  {attachment.type === "video" ? (
+                    <video src={attachment.url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+                  ) : (
+                    <img src={attachment.url} alt="" className="h-full w-full object-cover" />
+                  )}
+                </div>
+                <p className="min-w-0 flex-1 text-[13px] text-muted">
+                  <span className="block font-semibold text-ink">{attachment.type === "video" ? t("🎥 Vidéo") : t("📷 Photo")}</span>
+                  {t("Ajoute une légende ou envoie directement")}
+                </p>
+                <button type="button" className="icon-btn !h-8 !w-8" onClick={clearAttachment} aria-label={t("Retirer le média")}>
+                  <X size={16} />
+                </button>
+              </div>
+            )}
+            <EmojiPicker open={emojiOpen} onClose={() => setEmojiOpen(false)} onPick={insertEmoji} />
+            <input ref={fileRef} type="file" accept="image/*,video/*" className="hidden" onChange={pickFile} />
+            <form className="mx-auto flex max-w-3xl items-end gap-1.5 px-3 py-2.5" onSubmit={(e) => { e.preventDefault(); send(); }}>
               {voice.recording || voice.uploading ? (
                 <RecordingBar voice={voice} onSend={sendVoice} />
               ) : (
                 <>
+                  <button
+                    type="button"
+                    data-emoji-toggle
+                    onClick={() => setEmojiOpen((o) => !o)}
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition hover:bg-surface-2 active:scale-90 ${emojiOpen ? "text-accent" : "text-muted"}`}
+                    aria-label={t("Emojis")}
+                    aria-expanded={emojiOpen}
+                    title={t("Emojis")}
+                  >
+                    <Smile size={21} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface-2 active:scale-90"
+                    aria-label={t("Envoyer une photo ou une vidéo")}
+                    title={t("Envoyer une photo ou une vidéo")}
+                  >
+                    <ImagePlus size={21} />
+                  </button>
                   <textarea
                     ref={inputRef}
                     rows={1}
@@ -467,11 +609,11 @@ export default function Conversation() {
                         send();
                       }
                     }}
-                    placeholder={t("Écris un message…")}
+                    placeholder={attachment ? t("Ajouter une légende…") : t("Écris un message…")}
                     aria-label={t("Message")}
-                    className="max-h-[140px] flex-1 resize-none rounded-3xl border border-line bg-surface-2/60 px-4 py-2.5 text-[15px] leading-snug placeholder:text-subtle focus:border-accent focus:outline-none"
+                    className="max-h-[140px] min-w-0 flex-1 resize-none rounded-3xl border border-line bg-surface-2/60 px-4 py-2.5 text-[15px] leading-snug placeholder:text-subtle focus:border-accent focus:outline-none"
                   />
-                  {input.trim() ? (
+                  {input.trim() || attachment ? (
                     <button type="submit" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-white transition active:scale-90" aria-label={t("Envoyer")}>
                       <ArrowUp size={20} strokeWidth={2.6} />
                     </button>
