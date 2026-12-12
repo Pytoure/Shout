@@ -141,3 +141,7 @@ vite.config.ts.timestamp-*
 # Secrets & artefacts du projet Shout
 serviceAccountKey.json
 frontend/build/
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+*.pem
+*.p12
